@@ -1604,37 +1604,120 @@ const DEFAULT_STATE = {
   ]
 };
 
+const RP_AUTH_STORAGE_KEY = 'RP_PERSISTENT_AUTH_USER_V1';
+const RP_AUTH_COOKIE_NAME = 'rp_persistent_auth_v1';
+
+function buildCompactAuthPayload(userObj) {
+  if (!userObj || !userObj.isLoggedIn || !userObj.email) return null;
+  const rawPhoto = typeof userObj.photo === 'string' ? userObj.photo : (typeof userObj.avatar === 'string' ? userObj.avatar : '');
+  const safePhoto = rawPhoto && !rawPhoto.startsWith('data:') && rawPhoto.length <= 500 ? rawPhoto : '';
+  return {
+    email: String(userObj.email).trim().toLowerCase(),
+    name: userObj.name || userObj.nickname || '',
+    nickname: userObj.nickname || userObj.name || '',
+    role: userObj.role || 'GENERAL',
+    photo: safePhoto,
+    isLoggedIn: true,
+    calendarConnected: userObj.calendarConnected !== false,
+    calendarEmail: userObj.calendarEmail || userObj.email,
+    authProvider: userObj.authProvider || 'persistent',
+    savedAt: Date.now()
+  };
+}
+
+function savePersistentAuthUser(userObj) {
+  const compact = buildCompactAuthPayload(userObj);
+  if (!compact) return;
+  const encoded = JSON.stringify(compact);
+  try {
+    localStorage.setItem(RP_AUTH_STORAGE_KEY, encoded);
+  } catch (e) {
+    console.warn('Persistent auth localStorage fallback:', e);
+  }
+  try {
+    document.cookie = `${RP_AUTH_COOKIE_NAME}=${encodeURIComponent(encoded)}; max-age=31536000; path=/; SameSite=Lax`;
+  } catch (e) {}
+}
+
+function loadPersistentAuthUser() {
+  try {
+    const raw = localStorage.getItem(RP_AUTH_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.isLoggedIn && parsed.email) return parsed;
+    }
+  } catch (e) {}
+  try {
+    const prefix = `${RP_AUTH_COOKIE_NAME}=`;
+    const parts = (document.cookie || '').split(';');
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith(prefix)) {
+        const val = decodeURIComponent(trimmed.slice(prefix.length));
+        const parsed = JSON.parse(val);
+        if (parsed && parsed.isLoggedIn && parsed.email) return parsed;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function clearPersistentAuthUser() {
+  try {
+    localStorage.removeItem(RP_AUTH_STORAGE_KEY);
+    localStorage.removeItem('rp_session_time');
+  } catch (e) {}
+  try {
+    document.cookie = `${RP_AUTH_COOKIE_NAME}=; max-age=0; path=/; SameSite=Lax`;
+  } catch (e) {}
+}
+
 let APP_STATE = loadState();
 
 function loadState() {
+  let merged = null;
   try {
     const raw = localStorage.getItem(APP_STORAGE_KEY);
     if (!raw) {
-      const initial = structuredClone(DEFAULT_STATE);
+      merged = structuredClone(DEFAULT_STATE);
       try {
         const rawBanners = localStorage.getItem('RP_WIDESCREEN_BANNERS');
         if (rawBanners) {
           const b = JSON.parse(rawBanners);
-          if (Array.isArray(b) && b.length > 0) initial.widescreenBanners = b;
+          if (Array.isArray(b) && b.length > 0) merged.widescreenBanners = b;
         }
       } catch(e) {}
-      return initial;
+    } else {
+      const parsed = JSON.parse(raw);
+      merged = {
+        ...structuredClone(DEFAULT_STATE),
+        ...parsed,
+        monthlyTheme: {
+          ...structuredClone(DEFAULT_STATE.monthlyTheme),
+          ...(parsed.monthlyTheme || {})
+        },
+        currentUser: {
+          ...structuredClone(DEFAULT_STATE.currentUser),
+          ...(parsed.currentUser || {})
+        }
+      };
     }
-    const parsed = JSON.parse(raw);
-    const merged = {
-      ...structuredClone(DEFAULT_STATE),
-      ...parsed,
-      monthlyTheme: {
-        ...structuredClone(DEFAULT_STATE.monthlyTheme),
-        ...(parsed.monthlyTheme || {})
-      },
-      currentUser: {
-        ...structuredClone(DEFAULT_STATE.currentUser),
-        ...(parsed.currentUser || {})
-      }
-    };
+
     if (!merged.currentUser?.isLoggedIn || !merged.currentUser?.email) {
-      merged.currentUser = structuredClone(DEFAULT_STATE.currentUser);
+      const savedAuth = loadPersistentAuthUser();
+      if (savedAuth) {
+        const matchedMem = (merged.teamMembers || []).find(
+          m => (m.email || '').toLowerCase() === savedAuth.email.toLowerCase()
+        );
+        merged.currentUser = {
+          ...structuredClone(DEFAULT_STATE.currentUser),
+          ...savedAuth,
+          photo: savedAuth.photo || matchedMem?.photo || matchedMem?.avatarUrl || matchedMem?.avatar || APP_ASSETS.FAVICON_LOGO,
+          isLoggedIn: true
+        };
+      } else {
+        merged.currentUser = structuredClone(DEFAULT_STATE.currentUser);
+      }
     }
 
     // Fallback restoration for widescreenBanners from dedicated local storage key
@@ -1682,18 +1765,56 @@ function loadState() {
     });
     return merged;
   } catch (e) {
-    return structuredClone(DEFAULT_STATE);
+    const fallback = structuredClone(DEFAULT_STATE);
+    const savedAuth = loadPersistentAuthUser();
+    if (savedAuth) {
+      fallback.currentUser = {
+        ...fallback.currentUser,
+        ...savedAuth,
+        photo: savedAuth.photo || APP_ASSETS.FAVICON_LOGO,
+        isLoggedIn: true
+      };
+    }
+    return fallback;
   }
 }
 
 let __cloudSyncTimer = null;
 let __isCloudSyncing = false;
 
+function buildQuotaSafeLocalSnapshot(state) {
+  const clone = structuredClone(state);
+  if (Array.isArray(clone.widescreenBanners)) {
+    clone.widescreenBanners = clone.widescreenBanners.map(b => ({
+      ...b,
+      imageUrl: (b.imageUrl && String(b.imageUrl).startsWith('data:') && String(b.imageUrl).length > 50000) ? '' : b.imageUrl
+    }));
+  }
+  if (Array.isArray(clone.schedules)) {
+    clone.schedules = clone.schedules.map(s => ({
+      ...s,
+      dresscodeImages: (s.dresscodeImages || []).filter(u => !(String(u).startsWith('data:') && String(u).length > 50000))
+    }));
+  }
+  return clone;
+}
+
 function saveState(skipCloudSync = false) {
+  // Always persist tiny login session first so heavy media never causes unexpected logout
+  if (APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email) {
+    savePersistentAuthUser(APP_STATE.currentUser);
+  }
+
   try {
     localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(APP_STATE));
   } catch (e) {
-    console.warn('Storage save warning:', e);
+    console.warn('Storage save warning, saving compact local snapshot:', e);
+    try {
+      const compact = buildQuotaSafeLocalSnapshot(APP_STATE);
+      localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(compact));
+    } catch (e2) {
+      console.warn('Compact storage fallback warning:', e2);
+    }
   }
 
   // Extra safeguard for widescreen banners so it is never lost even if main key hits storage quota
@@ -1782,6 +1903,20 @@ async function loadStateFromCloud() {
             if (typeof renderWidescreenBanner === 'function') {
               renderWidescreenBanner();
             }
+          }
+          if (APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email) {
+            const curEmail = APP_STATE.currentUser.email.toLowerCase();
+            const syncedMember = (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === curEmail);
+            if (syncedMember) {
+              const memberPhoto = syncedMember.photo || syncedMember.avatarUrl || syncedMember.avatar;
+              if (memberPhoto && (!APP_STATE.currentUser.photo || APP_STATE.currentUser.photo === APP_ASSETS.FAVICON_LOGO)) {
+                APP_STATE.currentUser.photo = memberPhoto;
+              }
+            }
+            if ((APP_STATE.rpmEmails || []).some(e => e.toLowerCase() === curEmail) || curEmail === MASTER_SUPER_ADMIN.toLowerCase()) {
+              APP_STATE.currentUser.role = 'RPM';
+            }
+            savePersistentAuthUser(APP_STATE.currentUser);
           }
           saveState(true);
           renderCurrentView();
@@ -2608,22 +2743,8 @@ function recordFailedLogin() {
 }
 
 function checkSessionExpiry() {
-  const sessionStart = localStorage.getItem("rp_session_time");
-  if (sessionStart) {
-    const elapsed = Date.now() - parseInt(sessionStart, 10);
-    const maxSession = 12 * 60 * 60 * 1000;
-    if (elapsed > maxSession) {
-      localStorage.removeItem("rp_session_time");
-      localStorage.removeItem("rp_guest_mode");
-      if (APP_STATE.currentUser) {
-        APP_STATE.currentUser.isLoggedIn = false;
-        saveState();
-      }
-      showToast("Masa berlaku sesi (12 jam) telah berakhir. Silakan login kembali.");
-      openLoginGateModal(false);
-      return false;
-    }
-  }
+  // Persistent login enabled: session never auto-expires; user remains logged in until explicit Sign Out
+  try { localStorage.removeItem("rp_session_time"); } catch (e) {}
   return true;
 }
 
@@ -3319,9 +3440,28 @@ function handleTripleTapAdmin() {
 }
 
 function checkLoginGateOnLoad() {
+  if (APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email) {
+    savePersistentAuthUser(APP_STATE.currentUser);
+    return;
+  }
+  const savedAuth = loadPersistentAuthUser();
+  if (savedAuth) {
+    const matchedMem = (APP_STATE.teamMembers || []).find(
+      m => (m.email || '').toLowerCase() === savedAuth.email.toLowerCase()
+    );
+    APP_STATE.currentUser = {
+      ...structuredClone(DEFAULT_STATE.currentUser),
+      ...savedAuth,
+      photo: savedAuth.photo || matchedMem?.photo || matchedMem?.avatarUrl || matchedMem?.avatar || APP_ASSETS.FAVICON_LOGO,
+      isLoggedIn: true
+    };
+    saveState(true);
+    renderAuthHeader();
+    renderCurrentView();
+    return;
+  }
   const isGuestDismissed = sessionStorage.getItem('RP_GUEST_DISMISSED') === 'true';
-  const isLogged = !!(APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email);
-  if (!isLogged && !isGuestDismissed) {
+  if (!isGuestDismissed) {
     openLoginGateModal(false);
   }
 }
@@ -3515,6 +3655,7 @@ function openProfileModal() {
           <div class="text-base font-bold truncate">${u.name}</div>
           <div class="text-xs opacity-70 truncate">${u.email}</div>
           <div class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold font-bold text-[11px]">${roleBadge}</div>
+          <div class="text-[11px] text-emerald-300 font-semibold mt-1">🔒 Tetap Login Permanen (kecuali klik Keluar)</div>
         </div>
       </div>
 
@@ -3575,6 +3716,7 @@ function signOutGoogle() {
   }
   googleAccessToken = null;
   sessionStorage.removeItem('RP_GUEST_DISMISSED');
+  clearPersistentAuthUser();
   APP_STATE.currentUser = {
     email: '',
     name: 'Tamu',
