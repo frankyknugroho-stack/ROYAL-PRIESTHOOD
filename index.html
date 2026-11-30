@@ -1781,6 +1781,7 @@ function loadState() {
 
 let __cloudSyncTimer = null;
 let __isCloudSyncing = false;
+let __queuedCloudSync = false;
 window.__hasLoadedCloudData = false;
 window.__cloudBaseUpdatedAt = null;
 window.__hasPendingLocalEdits = false;
@@ -1894,7 +1895,11 @@ function triggerDebouncedCloudSync() {
 
 async function syncStateToCloud(options = {}) {
   const { forceOverwrite = false } = options || {};
-  if (__isCloudSyncing) return;
+  clearTimeout(__cloudSyncTimer);
+  if (__isCloudSyncing) {
+    __queuedCloudSync = true;
+    return;
+  }
 
   // Never allow unauthenticated guest browsers to overwrite Cloud master data
   if (!APP_STATE.currentUser?.isLoggedIn || !APP_STATE.currentUser?.email) {
@@ -1910,6 +1915,7 @@ async function syncStateToCloud(options = {}) {
   }
 
   __isCloudSyncing = true;
+  __queuedCloudSync = false;
   updateCloudSyncBadge('syncing');
   try {
     const newUpdatedAt = new Date().toISOString();
@@ -1968,6 +1974,10 @@ async function syncStateToCloud(options = {}) {
     updateCloudSyncBadge('local');
   } finally {
     __isCloudSyncing = false;
+    if (__queuedCloudSync) {
+      __queuedCloudSync = false;
+      triggerDebouncedCloudSync();
+    }
   }
 }
 
