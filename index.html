@@ -5680,8 +5680,9 @@ function renderSetlistTab() {
           </div>
         </div>
 
-        <div class="no-print text-xs bg-black/20 rounded-xl p-3">
-          <span class="font-bold text-rpGoldSoft">Tujuan Lagu:</span> ${song.purpose || "-"}
+        <div class="no-print text-xs bg-black/20 rounded-xl p-3 space-y-1">
+          <div><span class="font-bold text-rpGoldSoft">Tujuan Lagu:</span> ${song.purpose || "-"}</div>
+          ${(typeof getSongChords === 'function' && getSongChords(song)) ? `<div><span class="font-bold text-rpGold">🎹 Kunci / Chord:</span> <span class="font-mono">${getSongChords(song)}</span></div>` : ''}
         </div>
 
         <div class="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-black/25 rounded-2xl p-4 sm:p-5 border border-white/[0.06] md:columns-2 lg:columns-3 md:gap-8 lg:gap-10 [column-fill:balance]">${song.lyrics || ""}</div>
@@ -6046,6 +6047,10 @@ function selectSongFromBank(schId, songBankId) {
         <input id="setNuance" type="text" placeholder="Contoh: Teduh, penuh pengharapan / Sukacita & deklaratif" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
       <div>
+        <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
+        <input id="setChords" type="text" value="${sb.chords || ''}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
+      </div>
+      <div>
         <label class="block text-xs font-semibold mb-1">Tujuan Lagu (Konteks Ibadah & Tema Minggu Ini)</label>
         <textarea id="setPurpose" rows="2" placeholder="Tujuan spesifik lagu ini untuk tema/subtema ibadah minggu ini..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15"></textarea>
       </div>
@@ -6067,6 +6072,7 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
   const leadBy = document.getElementById('setLead').value.trim() || 'WL';
   const key = document.getElementById('setKey').value.trim() || 'C';
   const nuance = document.getElementById('setNuance').value.trim() || (sb.tempoCategory === 'Lagu Cepat' ? 'Sukacita & penuh semangat' : 'Teduh & reflektif');
+  const chords = document.getElementById('setChords')?.value.trim() || sb.chords || '';
   const purpose = document.getElementById('setPurpose').value.trim() || 'Mengarahkan hati jemaat merespons firman dan penyertaan Tuhan.';
 
   sl.songs.push({
@@ -6076,9 +6082,11 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
     title: sb.title,
     leadBy,
     key,
+    chords,
     nuance,
     purpose,
     youtubeUrl: sb.youtubeUrl,
+    versions: getSongVersions(sb),
     lyrics: sb.lyrics,
     comments: []
   });
@@ -6156,11 +6164,15 @@ function openAddCustomSongModal(schId) {
       </div>
 
       <div>
+        <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
+        <input id="newSongChords" type="text" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
+      </div>
+      <div>
         <label class="block text-xs font-semibold mb-1">Tujuan Lagu</label>
         <input id="newSongPurpose" type="text" placeholder="Tujuan lagu untuk ibadah minggu ini..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
       <div>
-        <label class="block text-xs font-semibold mb-1">Lirik Lengkap</label>
+        <label class="block text-xs font-semibold mb-1">Lirik Lengkap (Bisa sertakan chord di atas/dalam lirik)</label>
         <textarea id="newSongLyrics" rows="5" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
@@ -6179,6 +6191,7 @@ function saveCustomSongToSetlist(schId) {
   const leadBy = document.getElementById('newSongLead').value.trim() || 'WL';
   const key = document.getElementById('newSongKey').value.trim() || 'C';
   const nuance = document.getElementById('newSongNuance').value.trim() || '-';
+  const chords = document.getElementById('newSongChords')?.value.trim() || '';
   const purpose = document.getElementById('newSongPurpose').value.trim() || '-';
   const lyrics = document.getElementById('newSongLyrics').value;
 
@@ -6199,6 +6212,7 @@ function saveCustomSongToSetlist(schId) {
     title,
     artist: 'MDC Worship',
     tempoCategory,
+    chords,
     youtubeUrl: primaryYt,
     versions: versions,
     lyrics,
@@ -6219,6 +6233,7 @@ function saveCustomSongToSetlist(schId) {
     title,
     leadBy,
     key,
+    chords,
     nuance,
     purpose,
     youtubeUrl: primaryYt,
@@ -6259,12 +6274,16 @@ function openEditSetlistSongModal(schId, itemId) {
         <input id="edSongNuance" type="text" value="${item.nuance || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
       <div>
+        <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
+        <input id="edSongChords" type="text" value="${(typeof getSongChords === 'function' ? getSongChords(item) : (item.chords || ''))}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
+      </div>
+      <div>
         <label class="block text-xs font-semibold mb-1">Tujuan Lagu</label>
         <input id="edSongPurpose" type="text" value="${item.purpose || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
       <div>
-        <label class="block text-xs font-semibold mb-1">Lirik</label>
-        <textarea id="edSongLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">${item.lyrics || ''}</textarea>
+        <label class="block text-xs font-semibold mb-1">Lirik (Bisa sertakan chord di atas/dalam lirik)</label>
+        <textarea id="edSongLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs">${item.lyrics || ''}</textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
@@ -6282,6 +6301,7 @@ function saveEditedSetlistSong(schId, itemId) {
   item.leadBy = document.getElementById('edSongLead').value.trim() || item.leadBy;
   item.key = document.getElementById('edSongKey').value.trim() || item.key;
   item.nuance = document.getElementById('edSongNuance').value.trim();
+  item.chords = document.getElementById('edSongChords')?.value.trim() || '';
   item.purpose = document.getElementById('edSongPurpose').value.trim();
   item.lyrics = document.getElementById('edSongLyrics').value;
   saveState();
@@ -6762,22 +6782,190 @@ function printLyricsCompact() {
   window.print();
 }
 
-function shareSetlistWhatsApp(schId) {
-  const sch = APP_STATE.schedules.find(s => s.id === schId);
-  const sl = ensureSetlistRecord(schId);
+function getSongChords(song) {
+  if (!song) return '';
+  if (song.chords && String(song.chords).trim()) return String(song.chords).trim();
+  if (song.songId) {
+    const bankItem = (APP_STATE.songBank || []).find(x => x.id === song.songId);
+    if (bankItem && bankItem.chords && String(bankItem.chords).trim()) {
+      return String(bankItem.chords).trim();
+    }
+  }
+  return '';
+}
+
+function buildSetlistShareText(schId, mode = 'full') {
+  const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
+  const sl = ensureSetlistRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
+  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const wls = (sch.assignments?.['Worship Leader'] || []).join(', ') || '-';
+  const mds = (sch.assignments?.['Music Director'] || []).join(', ') || '-';
+  const kbs = (sch.assignments?.['Keyboardist'] || []).join(', ') || '-';
+  const sgs = (sch.assignments?.['Singers'] || []).join(', ') || '-';
+  const songs = sl.songs || [];
+
   let txt = `*SETLIST IBADAH — ${sch.dateLabel}*\n`;
   txt += `Cabang: *${br ? br.name : sch.branchId}* (${sch.time})\n`;
-  txt += `Tema: *${APP_STATE.monthlyTheme.title}*\n\n`;
-  (sl.songs || []).forEach((s, i) => {
-    txt += `${i + 1}. *${s.title}* [${s.segment}] — Key: *${s.key}* (Lead: ${s.leadBy})\n`;
-    txt += `   Nuansa: ${s.nuance || '-'}\n`;
-    txt += `   Tujuan: ${s.purpose || '-'}\n`;
-    if (s.youtubeUrl) txt += `   Link: ${s.youtubeUrl}\n`;
-    txt += `\n`;
+  txt += `Tema: *${APP_STATE.monthlyTheme.title}*`;
+  if (ed?.subtheme) txt += ` — _${ed.subtheme}_`;
+  txt += `\n`;
+  txt += `Formasi: WL *${wls}* | MD *${mds}*\n`;
+  txt += `Keyboard: ${kbs} | Singers: ${sgs}\n`;
+  if (ed?.dresscode?.palette) txt += `Dresscode: ${ed.dresscode.palette}\n`;
+  txt += `\n`;
+
+  if (!songs.length) {
+    txt += `_(Belum ada lagu terdaftar di setlist ini)_\n\n`;
+  } else if (mode === 'compact') {
+    txt += `📋 *DAFTAR LAGU & KUNCI (VERSI RINGKAS):*\n\n`;
+    songs.forEach((s, i) => {
+      const chords = getSongChords(s);
+      const vers = getSongVersions(s);
+      txt += `${i + 1}. *${s.title}* [${s.segment || 'Pujian'}]\n`;
+      txt += `   🎹 Nada Dasar (Key): *${s.key || '-'}* | Lead: *${s.leadBy || '-'}*\n`;
+      if (chords) txt += `   🎼 Kunci / Chord: ${chords}\n`;
+      txt += `   Nuansa: ${s.nuance || '-'}\n`;
+      txt += `   Tujuan: ${s.purpose || '-'}\n`;
+      if (vers.length > 0) {
+        txt += `   Link: ${vers.map(v => `${v.label}: ${v.url}`).join(' | ')}\n`;
+      } else if (s.youtubeUrl) {
+        txt += `   Link: ${s.youtubeUrl}\n`;
+      }
+      txt += `\n`;
+    });
+  } else {
+    txt += `🎵 *DAFTAR LAGU, KUNCI & LIRIK LENGKAP:*\n\n`;
+    songs.forEach((s, i) => {
+      const chords = getSongChords(s);
+      const vers = getSongVersions(s);
+      txt += `━━━━━━━━━━━━━━━━━━\n`;
+      txt += `*${i + 1}. ${s.title.toUpperCase()}* [${s.segment || 'Pujian'}]\n`;
+      txt += `• *Nada Dasar (Key):* *${s.key || '-'}*\n`;
+      txt += `• *Kunci / Chord:* ${chords ? chords : `Sesuai Key ${s.key || '-'}`}\n`;
+      txt += `• *Lead Vocal:* ${s.leadBy || '-'}\n`;
+      txt += `• *Nuansa:* ${s.nuance || '-'}\n`;
+      txt += `• *Tujuan:* ${s.purpose || '-'}\n`;
+      if (vers.length > 0) {
+        txt += `• *Referensi:* ${vers.map(v => `${v.label} (${v.url})`).join(' | ')}\n`;
+      } else if (s.youtubeUrl) {
+        txt += `• *Referensi:* ${s.youtubeUrl}\n`;
+      }
+      txt += `\n*Lirik Lagu:*\n${(s.lyrics || '_(Lirik belum diisi)_').trim()}\n\n`;
+    });
+  }
+
+  txt += `🔗 *Buka Setlist & Lirik di Aplikasi:*\n${window.location.href}`;
+  return txt;
+}
+
+window.__shareSetlistSchId = null;
+window.__shareSetlistMode = 'full';
+
+function switchShareSetlistMode(mode) {
+  window.__shareSetlistMode = mode === 'compact' ? 'compact' : 'full';
+  const schId = window.__shareSetlistSchId;
+  const txtArea = document.getElementById('shareSetlistTextOutput');
+  const modeHint = document.getElementById('shareSetlistModeHint');
+  const lenHint = document.getElementById('shareSetlistLenHint');
+  if (!txtArea || !schId) return;
+
+  const text = buildSetlistShareText(schId, window.__shareSetlistMode);
+  txtArea.value = text;
+
+  if (modeHint) {
+    modeHint.textContent = window.__shareSetlistMode === 'compact'
+      ? '📋 Versi Ringkas: Urutan lagu, Key, Kunci/Chord, Lead, Nuansa, Tujuan & Link YouTube (tanpa lirik).'
+      : '🎵 Versi Lengkap: Termasuk Nada Dasar (Key), Kunci/Chord, Referensi YouTube & Lirik Lengkap seluruh lagu.';
+  }
+  if (lenHint) {
+    lenHint.innerHTML = text.length > 3500
+      ? `<span class="text-amber-300 font-semibold">⚠️ Teks ${text.length} karakter — jika terpotong saat klik Kirim WA, gunakan tombol 📋 Salin Teks lalu tempel langsung di WhatsApp.</span>`
+      : `<span class="opacity-70">Panjang pesan: ${text.length} karakter • Siap dikirim ke WA Group atau disalin.</span>`;
+  }
+
+  ['full', 'compact'].forEach(m => {
+    const btn = document.getElementById(`shareSetlistBtn_${m}`);
+    if (!btn) return;
+    if (m === window.__shareSetlistMode) {
+      btn.className = 'px-3.5 py-2 rounded-xl bg-rpGold text-black font-extrabold text-xs transition shadow flex items-center gap-1.5 shrink-0';
+    } else {
+      btn.className = 'px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 text-xs font-semibold transition flex items-center gap-1.5 shrink-0';
+    }
   });
-  txt += `Buka Setlist & Lirik di Aplikasi:\n${window.location.href}`;
-  window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener,noreferrer');
+}
+
+function copyShareSetlistText() {
+  const txtArea = document.getElementById('shareSetlistTextOutput');
+  if (!txtArea) return;
+  copyTextToClipboard(txtArea.value, 'Teks setlist berhasil disalin! Silakan tempel ke WhatsApp.');
+}
+
+function sendShareSetlistWhatsApp() {
+  const txtArea = document.getElementById('shareSetlistTextOutput');
+  if (!txtArea || !txtArea.value) return;
+  window.open(`https://wa.me/?text=${encodeURIComponent(txtArea.value)}`, '_blank', 'noopener,noreferrer');
+}
+
+function shareSetlistWhatsApp(schId, defaultMode = 'full') {
+  const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
+  const br = APP_STATE.branches.find(b => b.id === sch.branchId);
+  window.__shareSetlistSchId = sch.id;
+  window.__shareSetlistMode = defaultMode === 'compact' ? 'compact' : 'full';
+  const initialText = buildSetlistShareText(sch.id, window.__shareSetlistMode);
+
+  openModal('📲 Bagikan Setlist Ibadah (WA / Lirik & Kunci)', `
+    <div class="space-y-4 text-xs sm:text-sm">
+      <div class="apple-card-soft p-3.5 border border-rpGold/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="text-[10px] font-bold text-rpGold uppercase tracking-widest">Setlist yang Dibagikan</div>
+          <div class="font-extrabold text-sm text-white mt-0.5">${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})</div>
+          <div class="text-xs opacity-75">Tema: <strong>${APP_STATE.monthlyTheme.title}</strong></div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="copyShareSetlistText()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition flex items-center gap-1">
+            <span>📋</span><span>Salin Teks</span>
+          </button>
+          <button type="button" onclick="sendShareSetlistWhatsApp()" class="px-4 py-2 rounded-xl wa-green-btn text-xs font-bold transition shadow flex items-center gap-1.5">
+            <span>📲</span><span>Kirim WA</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="shareSetlistBtn_full" type="button" onclick="switchShareSetlistMode('full')" class="px-3.5 py-2 rounded-xl ${window.__shareSetlistMode === 'full' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80 font-semibold'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
+          <span>🎵</span><span>Versi Lengkap (Lirik & Kunci)</span>
+        </button>
+        <button id="shareSetlistBtn_compact" type="button" onclick="switchShareSetlistMode('compact')" class="px-3.5 py-2 rounded-xl ${window.__shareSetlistMode === 'compact' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80 font-semibold'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
+          <span>📋</span><span>Versi Ringkas</span>
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div id="shareSetlistModeHint" class="text-xs font-bold text-rpGoldSoft">
+          ${window.__shareSetlistMode === 'compact'
+            ? '📋 Versi Ringkas: Urutan lagu, Key, Kunci/Chord, Lead, Nuansa, Tujuan & Link YouTube (tanpa lirik).'
+            : '🎵 Versi Lengkap: Termasuk Nada Dasar (Key), Kunci/Chord, Referensi YouTube & Lirik Lengkap seluruh lagu.'}
+        </div>
+        <textarea id="shareSetlistTextOutput" rows="12" class="w-full p-3.5 rounded-2xl bg-black/40 border border-white/15 font-mono text-xs leading-relaxed text-gray-200 focus:outline-none focus:border-rpGold resize-y">${initialText}</textarea>
+        <div id="shareSetlistLenHint" class="text-[11px]">
+          ${initialText.length > 3500
+            ? `<span class="text-amber-300 font-semibold">⚠️ Teks ${initialText.length} karakter — jika terpotong saat klik Kirim WA, gunakan tombol 📋 Salin Teks lalu tempel langsung di WhatsApp.</span>`
+            : `<span class="opacity-70">Panjang pesan: ${initialText.length} karakter • Siap dikirim ke WA Group atau disalin.</span>`}
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold">Tutup</button>
+        <button type="button" onclick="copyShareSetlistText()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5">
+          <span>📋</span><span>Salin Teks</span>
+        </button>
+        <button type="button" onclick="sendShareSetlistWhatsApp()" class="px-5 py-2 rounded-xl wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow">
+          <span>📲</span><span>Buka WhatsApp</span>
+        </button>
+      </div>
+    </div>
+  `);
 }
 
 // ----------------------------------------------------
@@ -7199,6 +7387,7 @@ function openSongBankLyricsModal(id) {
       <div class="flex flex-wrap gap-1.5">
         ${(sb.usageHistory || []).map(h => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${h.wl} • Key ${h.keyUsed} (${h.date})</span>`).join('')}
       </div>
+      ${sb.chords ? `<div class="p-3 rounded-xl bg-rpGold/10 border border-rpGold/25 text-xs font-mono"><span class="font-bold text-rpGold font-sans">🎹 Kunci / Progresi Chord:</span> ${sb.chords}</div>` : ''}
       <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed bg-black/25 p-4 rounded-2xl border border-white/10">${sb.lyrics || ''}</pre>
     </div>
   `);
@@ -7243,7 +7432,11 @@ function openNewSongBankModal() {
       </div>
 
       <div>
-        <label class="block text-xs font-semibold mb-1">Lirik Lengkap</label>
+        <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord Dasar (Opsional)</label>
+        <input id="sbNewChords" type="text" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Lirik Lengkap (Bisa sertakan chord di atas/dalam lirik)</label>
         <textarea id="sbNewLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
@@ -7271,6 +7464,7 @@ function saveNewSongBank() {
     title,
     artist: document.getElementById('sbNewArtist').value.trim() || 'MDC Worship',
     tempoCategory: document.getElementById('sbNewTempo').value,
+    chords: document.getElementById('sbNewChords')?.value.trim() || '',
     youtubeUrl: primaryYt,
     versions: versions,
     lyrics: document.getElementById('sbNewLyrics').value,
@@ -7330,7 +7524,11 @@ function openEditSongBankModal(id) {
       </div>
 
       <div>
-        <label class="block text-xs font-semibold mb-1">Lirik Lengkap</label>
+        <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord Dasar (Opsional)</label>
+        <input id="sbEdChords" type="text" value="${sb.chords || ''}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Lirik Lengkap (Bisa sertakan chord di atas/dalam lirik)</label>
         <textarea id="sbEdLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs">${sb.lyrics || ''}</textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
@@ -7347,6 +7545,7 @@ function saveEditedSongBank(id) {
   sb.title = document.getElementById('sbEdTitle').value.trim() || sb.title;
   sb.tempoCategory = document.getElementById('sbEdTempo').value;
   sb.artist = document.getElementById('sbEdArtist').value.trim();
+  sb.chords = document.getElementById('sbEdChords')?.value.trim() || '';
   sb.lyrics = document.getElementById('sbEdLyrics').value;
 
   const versions = [];
