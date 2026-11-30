@@ -5845,8 +5845,11 @@ function renderSetlistTab() {
                 ${ed.dresscode?.imageUrl ? '<span class="px-2 py-0.5 rounded-full bg-rpGold/20 text-rpGold font-bold text-[10px]">Foto Tersedia</span>' : ''}
               </div>
               ${ed.dresscode?.imageUrl ? `
-                <div class="my-2 relative rounded-xl overflow-hidden border border-white/15 bg-black/30 group max-h-48 flex items-center justify-center">
-                  <img src="${ed.dresscode.imageUrl}" alt="Dresscode Guide" class="w-full h-auto max-h-44 object-contain rounded-xl hover:scale-105 transition duration-300" />
+                <div onclick="openSetlistDresscodeZoomModal('${sch.id}')" class="my-2 relative rounded-xl overflow-hidden border border-white/15 hover:border-rpGold/60 bg-black/30 group max-h-48 flex items-center justify-center cursor-pointer transition" title="Klik untuk memperbesar gambar dresscode">
+                  <img src="${ed.dresscode.imageUrl}" alt="Dresscode Guide" class="w-full h-auto max-h-44 object-contain rounded-xl group-hover:scale-105 transition duration-300" />
+                  <span class="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-black/75 text-white text-[10px] font-bold border border-white/20 opacity-85 group-hover:opacity-100 group-hover:border-rpGold/60 transition flex items-center gap-1 shadow">
+                    <span>🔍</span><span>Klik untuk Perbesar</span>
+                  </span>
                 </div>
               ` : ''}
               <div class="text-xs font-bold mt-1">${ed.dresscode?.palette || "Earth tone (cream, beige, cokelat, atau warna natural)"}</div>
@@ -6664,11 +6667,16 @@ function openEditEdifikasiSetlistModal(schId) {
         </div>
       </div>
 
-      <div class="p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-2">
-        <div class="text-xs font-bold text-rpGold flex items-center gap-1.5">
-          <span>👗</span> <span>Upload Foto Contoh Dresscode</span>
+      <div id="dresscodeDropZone"
+           ondragover="handleDresscodeDragOver(event)"
+           ondragleave="handleDresscodeDragLeave(event)"
+           ondrop="handleDresscodeDrop(event)"
+           class="p-3.5 rounded-2xl bg-black/25 border-2 border-dashed border-white/20 space-y-2 transition">
+        <div class="text-xs font-bold text-rpGold flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5"><span>👗</span> <span>Upload Foto Contoh Dresscode</span></div>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-300 font-semibold">Support Drag & Drop</span>
         </div>
-        <p class="text-[11px] opacity-70">Unggah foto/palet warna panduan dresscode agar tim dapat melihat visual pakaian secara langsung.</p>
+        <p class="text-[11px] opacity-75">Tarik & lepas (*Drag & Drop*) file gambar ke kotak ini, atau klik tombol di bawah untuk memilih foto panduan dresscode.</p>
         <div class="flex items-center gap-4 pt-1">
           <div class="w-20 h-20 rounded-xl bg-black/40 border border-white/20 flex items-center justify-center overflow-hidden shrink-0">
             <img id="edDresscodeImagePreview" src="${ed.dresscode?.imageUrl || ''}" alt="Dresscode" class="w-full h-full object-cover ${ed.dresscode?.imageUrl ? '' : 'hidden'}" />
@@ -6676,13 +6684,13 @@ function openEditEdifikasiSetlistModal(schId) {
           </div>
           <div class="space-y-1.5 flex-1">
             <input type="hidden" id="edDresscodeImageUrl" value="${ed.dresscode?.imageUrl || ''}" />
-            <label class="px-3.5 py-1.5 rounded-full bg-rpGold text-black font-bold text-xs cursor-pointer hover:brightness-105 inline-flex items-center gap-1 shadow">
-              <span>📷</span> <span>Pilih Gambar Dresscode</span>
-              <input type="file" accept="image/*" onchange="handleDresscodeImageUpload(this)" class="hidden" />
-            </label>
-            ${ed.dresscode?.imageUrl ? `
-              <button type="button" onclick="document.getElementById('edDresscodeImageUrl').value=''; document.getElementById('edDresscodeImagePreview').src=''; document.getElementById('edDresscodeImagePreview').classList.add('hidden'); document.getElementById('edDresscodeNoImage').classList.remove('hidden');" class="px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 text-xs font-semibold hover:bg-rose-500/30 ml-2">Hapus Foto</button>
-            ` : ''}
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="px-3.5 py-1.5 rounded-full bg-rpGold text-black font-bold text-xs cursor-pointer hover:brightness-105 inline-flex items-center gap-1 shadow">
+                <span>📷</span> <span>Pilih Gambar Dresscode</span>
+                <input type="file" accept="image/*" onchange="handleDresscodeImageUpload(this)" class="hidden" />
+              </label>
+              <button id="edDresscodeDeleteBtn" type="button" onclick="clearDresscodeImagePreview()" class="px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 text-xs font-semibold hover:bg-rose-500/30 ${ed.dresscode?.imageUrl ? '' : 'hidden'}">Hapus Foto</button>
+            </div>
           </div>
         </div>
       </div>
@@ -6695,11 +6703,88 @@ function openEditEdifikasiSetlistModal(schId) {
   `);
 }
 
+function openSetlistDresscodeZoomModal(schId) {
+  const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
+  const sl = ensureSetlistRecord(sch.id);
+  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const imgUrl = ed.dresscode?.imageUrl;
+  if (!imgUrl) return;
+
+  const modalBox = document.getElementById('modalBox');
+  if (modalBox) {
+    modalBox.classList.remove('max-w-2xl', 'max-w-3xl');
+    modalBox.classList.add('max-w-4xl');
+  }
+
+  openModal(`👗 Panduan Dresscode — ${sch.dateLabel || ''}`, `
+    <div class="space-y-4 text-xs sm:text-sm">
+      <div class="rounded-2xl bg-black/40 border border-white/15 p-2 sm:p-4 flex items-center justify-center">
+        <img src="${imgUrl}" alt="Panduan Dresscode" class="max-h-[74vh] w-auto max-w-full object-contain rounded-xl shadow-2xl mx-auto" />
+      </div>
+      <div class="apple-card-soft p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-rpGold text-xs sm:text-sm">${ed.dresscode?.palette || 'Rekomendasi Dresscode Ibadah'}</div>
+          <div class="text-xs opacity-75">${ed.dresscode?.style || 'Semi-formal, rapi, dan sederhana'}</div>
+        </div>
+        <button onclick="closeModal()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold shrink-0">Tutup</button>
+      </div>
+    </div>
+  `);
+}
+
+function handleDresscodeDragOver(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const dz = document.getElementById('dresscodeDropZone');
+  if (dz) {
+    dz.classList.add('border-rpGold', 'bg-amber-500/10');
+    dz.classList.remove('border-white/20');
+  }
+}
+
+function handleDresscodeDragLeave(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const dz = document.getElementById('dresscodeDropZone');
+  if (dz) {
+    dz.classList.remove('border-rpGold', 'bg-amber-500/10');
+    dz.classList.add('border-white/20');
+  }
+}
+
+function handleDresscodeDrop(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  handleDresscodeDragLeave(e);
+  const files = e.dataTransfer?.files;
+  if (files && files[0]) {
+    processDresscodeImageFile(files[0]);
+  }
+}
+
+function clearDresscodeImagePreview() {
+  const valEl = document.getElementById('edDresscodeImageUrl');
+  const previewEl = document.getElementById('edDresscodeImagePreview');
+  const noImgEl = document.getElementById('edDresscodeNoImage');
+  const delBtn = document.getElementById('edDresscodeDeleteBtn');
+  if (valEl) valEl.value = '';
+  if (previewEl) {
+    previewEl.src = '';
+    previewEl.classList.add('hidden');
+  }
+  if (noImgEl) noImgEl.classList.remove('hidden');
+  if (delBtn) delBtn.classList.add('hidden');
+}
 
 function handleDresscodeImageUpload(input) {
   if (!input || !input.files || !input.files[0]) return;
-  const file = input.files[0];
-  if (!file.type.startsWith("image/")) return showToast("Pilih file gambar (JPG/PNG).");
+  processDresscodeImageFile(input.files[0]);
+}
+
+function processDresscodeImageFile(file) {
+  if (!file || !file.type || !file.type.startsWith("image/")) {
+    return showToast("Pilih atau tarik file gambar (JPG/PNG/WEBP).");
+  }
 
   const reader = new FileReader();
   reader.onload = function(e) {
@@ -6728,12 +6813,14 @@ function handleDresscodeImageUpload(input) {
       const previewEl = document.getElementById("edDresscodeImagePreview");
       const noImgEl = document.getElementById("edDresscodeNoImage");
       const valEl = document.getElementById("edDresscodeImageUrl");
+      const delBtn = document.getElementById("edDresscodeDeleteBtn");
       if (valEl) valEl.value = compressedData;
       if (previewEl) {
         previewEl.src = compressedData;
         previewEl.classList.remove("hidden");
       }
       if (noImgEl) noImgEl.classList.add("hidden");
+      if (delBtn) delBtn.classList.remove("hidden");
       showToast("Foto dresscode siap disimpan.");
     };
     img.src = rawData;
