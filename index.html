@@ -1781,6 +1781,58 @@ function loadState() {
 
 let __cloudSyncTimer = null;
 let __isCloudSyncing = false;
+window.__hasLoadedCloudData = false;
+window.__cloudBaseUpdatedAt = null;
+window.__hasPendingLocalEdits = false;
+
+function applyCloudDataSnapshot(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.monthlyTheme) APP_STATE.monthlyTheme = d.monthlyTheme;
+  if (Array.isArray(d.schedules)) APP_STATE.schedules = d.schedules;
+  if (d.setlists && typeof d.setlists === 'object') {
+    APP_STATE.setlists = d.setlists;
+  }
+  if (d.rundowns && typeof d.rundowns === 'object') {
+    APP_STATE.rundowns = d.rundowns;
+  }
+  if (Array.isArray(d.songBank)) APP_STATE.songBank = d.songBank;
+  if (Array.isArray(d.teamMembers)) APP_STATE.teamMembers = d.teamMembers;
+  if (Array.isArray(d.prayerRequests)) APP_STATE.prayerRequests = d.prayerRequests;
+  if (Array.isArray(d.swapRequests)) APP_STATE.swapRequests = d.swapRequests;
+  if (Array.isArray(d.servicePositions) && d.servicePositions.length > 0) {
+    APP_STATE.servicePositions = d.servicePositions;
+  }
+  if (Array.isArray(d.branches)) APP_STATE.branches = d.branches;
+  if (Array.isArray(d.rpmEmails)) APP_STATE.rpmEmails = d.rpmEmails;
+  if (Array.isArray(d.widescreenBanners) && d.widescreenBanners.length > 0) {
+    APP_STATE.widescreenBanners = d.widescreenBanners;
+    if (typeof renderWidescreenBanner === 'function') {
+      renderWidescreenBanner();
+    }
+  }
+  if (d.lastUpdated) {
+    window.__cloudBaseUpdatedAt = d.lastUpdated;
+  }
+  window.__hasLoadedCloudData = true;
+  window.__hasPendingLocalEdits = false;
+
+  if (APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email) {
+    const curEmail = APP_STATE.currentUser.email.toLowerCase();
+    const syncedMember = (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === curEmail);
+    if (syncedMember) {
+      const memberPhoto = syncedMember.photo || syncedMember.avatarUrl || syncedMember.avatar;
+      if (memberPhoto && (!APP_STATE.currentUser.photo || APP_STATE.currentUser.photo === APP_ASSETS.FAVICON_LOGO)) {
+        APP_STATE.currentUser.photo = memberPhoto;
+      }
+    }
+    if ((APP_STATE.rpmEmails || []).some(e => e.toLowerCase() === curEmail) || curEmail === MASTER_SUPER_ADMIN.toLowerCase()) {
+      APP_STATE.currentUser.role = 'RPM';
+    }
+    savePersistentAuthUser(APP_STATE.currentUser);
+  }
+  saveState(true);
+  renderCurrentView();
+}
 
 function buildQuotaSafeLocalSnapshot(state) {
   const clone = structuredClone(state);
@@ -1825,7 +1877,10 @@ function saveState(skipCloudSync = false) {
   } catch (e) {}
 
   if (!skipCloudSync) {
-    triggerDebouncedCloudSync();
+    if (APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email) {
+      window.__hasPendingLocalEdits = true;
+      triggerDebouncedCloudSync();
+    }
   }
 }
 
@@ -1837,11 +1892,27 @@ function triggerDebouncedCloudSync() {
   }, 1200);
 }
 
-async function syncStateToCloud() {
+async function syncStateToCloud(options = {}) {
+  const { forceOverwrite = false } = options || {};
   if (__isCloudSyncing) return;
+
+  // Never allow unauthenticated guest browsers to overwrite Cloud master data
+  if (!APP_STATE.currentUser?.isLoggedIn || !APP_STATE.currentUser?.email) {
+    updateCloudSyncBadge('local');
+    return;
+  }
+
+  // Safety guard: never push local/default state before Cloud data has been loaded first
+  if (!window.__hasLoadedCloudData && !forceOverwrite) {
+    console.warn('Blocking premature syncStateToCloud before initial cloud load completed.');
+    await loadStateFromCloud();
+    return;
+  }
+
   __isCloudSyncing = true;
   updateCloudSyncBadge('syncing');
   try {
+    const newUpdatedAt = new Date().toISOString();
     const payload = {
       monthlyTheme: APP_STATE.monthlyTheme,
       schedules: APP_STATE.schedules,
@@ -1850,10 +1921,14 @@ async function syncStateToCloud() {
       songBank: APP_STATE.songBank,
       teamMembers: APP_STATE.teamMembers,
       prayerRequests: APP_STATE.prayerRequests,
+      swapRequests: APP_STATE.swapRequests || [],
+      servicePositions: APP_STATE.servicePositions || [],
       branches: APP_STATE.branches,
       rpmEmails: APP_STATE.rpmEmails,
       widescreenBanners: APP_STATE.widescreenBanners || (typeof getWidescreenBanners === 'function' ? getWidescreenBanners() : []),
-      lastUpdated: new Date().toISOString(),
+      lastUpdated: newUpdatedAt,
+      baseUpdatedAt: window.__cloudBaseUpdatedAt,
+      forceOverwrite: !!forceOverwrite,
       updatedBy: APP_STATE.currentUser?.email || 'RPM'
     };
 
@@ -1863,15 +1938,30 @@ async function syncStateToCloud() {
       body: JSON.stringify(payload)
     });
 
+    if (res.status === 409) {
+      const conflict = await res.json().catch(() => ({}));
+      if (conflict?.latestData) {
+        applyCloudDataSnapshot(conflict.latestData);
+        showToast('Terdeteksi data Cloud lebih baru — data diperbarui otomatis agar perubahan tidak hilang.');
+      } else {
+        await loadStateFromCloud();
+      }
+      updateCloudSyncBadge('synced');
+      return;
+    }
+
     if (res.ok) {
       const result = await res.json();
       if (result.cloud) {
+        window.__cloudBaseUpdatedAt = result.lastUpdated || newUpdatedAt;
+        window.__hasPendingLocalEdits = false;
         updateCloudSyncBadge('synced');
       } else {
         updateCloudSyncBadge('local');
       }
     } else {
       updateCloudSyncBadge('local');
+      showToast('Peringatan: Gagal menyimpan perubahan ke Cloud (HTTP ' + res.status + ').');
     }
   } catch (e) {
     console.warn('Background cloud sync:', e.message);
@@ -1883,45 +1973,20 @@ async function syncStateToCloud() {
 
 async function loadStateFromCloud() {
   try {
-    const res = await fetch('/api/sync');
+    const res = await fetch(`/api/sync?t=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache, no-store' }
+    });
     if (res.ok) {
       const result = await res.json();
       if (result.success && result.cloud) {
         if (result.hasData && result.data) {
-          const d = result.data;
-          if (d.monthlyTheme) APP_STATE.monthlyTheme = d.monthlyTheme;
-          if (Array.isArray(d.schedules)) APP_STATE.schedules = d.schedules;
-          if (d.setlists) APP_STATE.setlists = Object.assign(APP_STATE.setlists || {}, d.setlists);
-          if (d.rundowns) APP_STATE.rundowns = Object.assign(APP_STATE.rundowns || {}, d.rundowns);
-          if (Array.isArray(d.songBank)) APP_STATE.songBank = d.songBank;
-          if (Array.isArray(d.teamMembers)) APP_STATE.teamMembers = d.teamMembers;
-          if (Array.isArray(d.prayerRequests)) APP_STATE.prayerRequests = d.prayerRequests;
-          if (Array.isArray(d.branches)) APP_STATE.branches = d.branches;
-          if (Array.isArray(d.rpmEmails)) APP_STATE.rpmEmails = d.rpmEmails;
-          if (Array.isArray(d.widescreenBanners) && d.widescreenBanners.length > 0) {
-            APP_STATE.widescreenBanners = d.widescreenBanners;
-            if (typeof renderWidescreenBanner === 'function') {
-              renderWidescreenBanner();
-            }
-          }
-          if (APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email) {
-            const curEmail = APP_STATE.currentUser.email.toLowerCase();
-            const syncedMember = (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === curEmail);
-            if (syncedMember) {
-              const memberPhoto = syncedMember.photo || syncedMember.avatarUrl || syncedMember.avatar;
-              if (memberPhoto && (!APP_STATE.currentUser.photo || APP_STATE.currentUser.photo === APP_ASSETS.FAVICON_LOGO)) {
-                APP_STATE.currentUser.photo = memberPhoto;
-              }
-            }
-            if ((APP_STATE.rpmEmails || []).some(e => e.toLowerCase() === curEmail) || curEmail === MASTER_SUPER_ADMIN.toLowerCase()) {
-              APP_STATE.currentUser.role = 'RPM';
-            }
-            savePersistentAuthUser(APP_STATE.currentUser);
-          }
-          saveState(true);
-          renderCurrentView();
+          applyCloudDataSnapshot(result.data);
         } else if (!result.hasData) {
-          syncStateToCloud();
+          window.__hasLoadedCloudData = true;
+          if (APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email) {
+            syncStateToCloud({ forceOverwrite: true });
+          }
         }
         updateCloudSyncBadge('synced');
         console.log('Master data synced from Cloudflare R2 successfully.');
@@ -2260,7 +2325,7 @@ function applyAssetsAndTheme() {
 
 function toggleTheme() {
   APP_STATE.theme = APP_STATE.theme === 'dark' ? 'light' : 'dark';
-  saveState();
+  saveState(true);
   applyAssetsAndTheme();
   renderWidescreenBanner();
   resetBannerTimer();
@@ -2269,7 +2334,7 @@ function toggleTheme() {
 function adjustFontSize(delta) {
   const next = Math.min(1.28, Math.max(0.84, Number((APP_STATE.fontScale + delta).toFixed(2))));
   APP_STATE.fontScale = next;
-  saveState();
+  saveState(true);
   applyAssetsAndTheme();
   renderWidescreenBanner();
   resetBannerTimer();
@@ -2281,7 +2346,7 @@ function toggleMobileDrawer() {
 
 function navigateTo(tabName) {
   APP_STATE.activeTab = tabName;
-  saveState();
+  saveState(true);
   highlightNav();
   renderCurrentView();
   if (typeof sendPresenceHeartbeat === 'function') sendPresenceHeartbeat(true);
@@ -2505,11 +2570,16 @@ function initGoogleOAuth() {
             role = resolveRoleByEmail(email);
           }
 
+          if (!window.__hasLoadedCloudData) {
+            await loadStateFromCloud();
+          }
+
           let member = (APP_STATE.teamMembers || []).find(
             m => (m.email || '').toLowerCase() === email
           );
           const gcalEl = document.getElementById('loginGateGcal');
           const gcal = gcalEl ? gcalEl.checked : true;
+          let createdNewMember = false;
 
           if (!member) {
             const preferredName = (matchedWhitelist && matchedWhitelist.name) || profile.name || email.split('@')[0];
@@ -2532,6 +2602,7 @@ function initGoogleOAuth() {
               profileCompleted: false
             };
             APP_STATE.teamMembers.push(member);
+            createdNewMember = true;
           } else {
             if (role) member.role = role;
             if (profile.picture) member.avatar = profile.picture;
@@ -2550,8 +2621,12 @@ function initGoogleOAuth() {
           };
 
           sessionStorage.removeItem('RP_GUEST_DISMISSED');
-          saveState();
-          syncStateToCloud();
+          saveState(true);
+          if (createdNewMember) {
+            syncStateToCloud();
+          } else {
+            loadStateFromCloud();
+          }
           applyAssetsAndTheme();
   renderWidescreenBanner();
   resetBannerTimer();
@@ -2596,8 +2671,8 @@ function loginDirectlyAsSuperAdmin() {
     avatar: 'assets/team/franky.jpg'
   };
   sessionStorage.removeItem('RP_GUEST_DISMISSED');
-  saveState();
-  syncStateToCloud();
+  saveState(true);
+  loadStateFromCloud();
   renderNavigationMenu();
   renderCurrentView();
   closeLoginGateModal();
@@ -2675,8 +2750,8 @@ function confirmLoginGateSignIn() {
     calendarEmail: email
   };
   sessionStorage.removeItem('RP_GUEST_DISMISSED');
-  saveState();
-  syncStateToCloud();
+  saveState(true);
+  loadStateFromCloud();
   applyAssetsAndTheme();
   renderWidescreenBanner();
   resetBannerTimer();
@@ -2705,7 +2780,7 @@ function continueAsGuest() {
     calendarConnected: false,
     calendarEmail: ''
   };
-  saveState();
+  saveState(true);
   applyAssetsAndTheme();
   renderWidescreenBanner();
   resetBannerTimer();
@@ -3682,7 +3757,7 @@ function openProfileModal() {
 function toggleProfileGcal(checked) {
   if (APP_STATE.currentUser) {
     APP_STATE.currentUser.calendarConnected = checked;
-    saveState();
+    saveState(true);
     renderAuthHeader();
     showToast(`Google Calendar Sync ${checked ? 'diaktifkan' : 'dinonaktifkan'}.`);
   }
@@ -3727,7 +3802,7 @@ function signOutGoogle() {
     calendarConnected: false,
     calendarEmail: ''
   };
-  saveState();
+  saveState(true);
   if (emailToRevoke && Array.isArray(window.__onlineUsersCache) && typeof applyPresenceListUpdate === 'function') {
     const remaining = window.__onlineUsersCache.filter(u => (u.email || '').toLowerCase() !== emailToRevoke.toLowerCase());
     applyPresenceListUpdate(remaining, Date.now());
@@ -3821,7 +3896,7 @@ function renderHeroSlide() {
 function setHeroSlide(i) {
   APP_STATE.heroSlideIdx = i;
   APP_STATE.activeWeekId = APP_STATE.monthlyTheme.weeklySlides[i].id;
-  saveState();
+  saveState(true);
   renderHeroSlide();
   if (APP_STATE.activeTab === 'weekly') renderCurrentView();
 }
@@ -4668,7 +4743,7 @@ function selectWeekDashboard(weekId) {
   APP_STATE.activeWeekId = weekId;
   const idx = APP_STATE.monthlyTheme.weeklySlides.findIndex(s => s.id === weekId);
   if (idx >= 0) APP_STATE.heroSlideIdx = idx;
-  saveState();
+  saveState(true);
   renderHeroSlide();
   renderCurrentView();
 }
@@ -4867,7 +4942,7 @@ function renderScheduleSessionCard(sch) {
 
 function setScheduleBranch(brId) {
   APP_STATE.activeBranch = brId;
-  saveState();
+  saveState(true);
   renderCurrentView();
 }
 
@@ -7375,7 +7450,7 @@ function renderSongBankTab() {
 
 function setSongBankFilter(f) {
   APP_STATE.songBankFilter = f;
-  saveState();
+  saveState(true);
   renderCurrentView();
 }
 
@@ -8738,7 +8813,7 @@ function getFilteredTeamMembers() {
 
 function setTeamFilterBranch(brId) {
   APP_STATE.teamFilterBranch = brId;
-  saveState();
+  saveState(true);
   renderCurrentView();
 }
 
@@ -8888,7 +8963,7 @@ function renderTeamTab() {
 
 function setTeamFilterPos(pos) {
   APP_STATE.teamFilterPos = pos;
-  saveState();
+  saveState(true);
   renderCurrentView();
 }
 

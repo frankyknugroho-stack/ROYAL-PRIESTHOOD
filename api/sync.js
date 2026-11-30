@@ -1,7 +1,7 @@
 /**
  * Vercel Serverless Function: /api/sync
- * Sinkronisasi Master Data Royal Priesthood (Schedules, Setlists, Edifikasi, Team Members)
- * ke Cloudflare R2 Storage
+ * Sinkronisasi Master Data Royal Priesthood (Schedules, Setlists, Edifikasi, Team Members, SwapRequests, dll.)
+ * ke Cloudflare R2 Storage dengan proteksi anti-cache, anti-overwrite stale client, dan backup otomatis.
  */
 
 export default async function handler(req, res) {
@@ -9,6 +9,9 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -45,6 +48,19 @@ export default async function handler(req, res) {
 
   const BUCKET = R2_BUCKET_NAME || 'rp-mdc-vault';
   const KEY = 'rp_master_data.json';
+  const BACKUP_KEY = 'rp_master_data_backup.json';
+
+  async function readJsonFromR2(key) {
+    if (!s3) return null;
+    try {
+      const { GetObjectCommand } = await import('@aws-sdk/client-s3');
+      const data = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
+      const str = await data.Body.transformToString();
+      return JSON.parse(str);
+    } catch {
+      return null;
+    }
+  }
 
   if (req.method === 'GET') {
     if (!s3) {
@@ -58,9 +74,10 @@ export default async function handler(req, res) {
           : `S3 init error: ${initError}`
       });
     }
+    const targetKey = req.query?.backup === '1' ? BACKUP_KEY : KEY;
     try {
       const { GetObjectCommand } = await import('@aws-sdk/client-s3');
-      const data = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: KEY }));
+      const data = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: targetKey }));
       const str = await data.Body.transformToString();
       return res.status(200).json({ success: true, cloud: true, hasData: true, data: JSON.parse(str) });
     } catch (err) {
@@ -73,15 +90,98 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, cloud: false, message: 'Saved locally in browser only (R2 credentials not configured)' });
     }
     try {
-      const payload = req.body;
-      const { PutObjectCommand } = await import('@aws-sdk/client-s3');
+      const rawPayload = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+      const { baseUpdatedAt, forceOverwrite, ...cleanPayload } = rawPayload;
+
+      if (!cleanPayload || typeof cleanPayload !== 'object') {
+        return res.status(400).json({ success: false, message: 'Payload tidak valid.' });
+      }
+
+      const existingData = await readJsonFromR2(KEY);
+
+      // Guard 1: Prevent stale/unloaded client from blindly overwriting existing cloud data
+      if (existingData && existingData.lastUpdated && !forceOverwrite) {
+        if (!baseUpdatedAt) {
+          return res.status(409).json({
+            success: false,
+            code: 'STALE_CLIENT',
+            message: 'Browser belum memuat versi Cloud terbaru sebelum menulis.',
+            latestData: existingData
+          });
+        }
+        if (String(baseUpdatedAt) !== String(existingData.lastUpdated)) {
+          return res.status(409).json({
+            success: false,
+            code: 'VERSION_CONFLICT',
+            message: 'Ada pembaruan data lebih baru di Cloud.',
+            latestData: existingData
+          });
+        }
+      }
+
+      // Guard 2: Prevent wiping core arrays with empty payload accidentally
+      if (existingData && !forceOverwrite) {
+        const hadSchedules = Array.isArray(existingData.schedules) && existingData.schedules.length > 0;
+        const hadMembers = Array.isArray(existingData.teamMembers) && existingData.teamMembers.length > 0;
+        if ((hadSchedules && (!Array.isArray(cleanPayload.schedules) || cleanPayload.schedules.length === 0)) ||
+            (hadMembers && (!Array.isArray(cleanPayload.teamMembers) || cleanPayload.teamMembers.length === 0))) {
+          return res.status(400).json({
+            success: false,
+            code: 'EMPTY_PAYLOAD_BLOCKED',
+            message: 'Penyimpanan diblokir karena data jadwal/anggota kosong.',
+            latestData: existingData
+          });
+        }
+      }
+
+      const newLastUpdated = cleanPayload.lastUpdated || new Date().toISOString();
+      cleanPayload.lastUpdated = newLastUpdated;
+
+      const { PutObjectCommand, HeadObjectCommand } = await import('@aws-sdk/client-s3');
+
+      // Rolling backup of previous cloud state before overwriting
+      if (existingData) {
+        try {
+          await s3.send(new PutObjectCommand({
+            Bucket: BUCKET,
+            Key: BACKUP_KEY,
+            Body: JSON.stringify(existingData, null, 2),
+            ContentType: 'application/json',
+          }));
+          const dateTag = new Date().toISOString().slice(0, 10);
+          const dailyKey = `backups/rp_master_data_${dateTag}.json`;
+          let dailyExists = false;
+          try {
+            await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: dailyKey }));
+            dailyExists = true;
+          } catch {
+            dailyExists = false;
+          }
+          if (!dailyExists) {
+            await s3.send(new PutObjectCommand({
+              Bucket: BUCKET,
+              Key: dailyKey,
+              Body: JSON.stringify(existingData, null, 2),
+              ContentType: 'application/json',
+            }));
+          }
+        } catch (bkErr) {
+          console.warn('Backup warning (non-fatal):', bkErr.message);
+        }
+      }
+
       await s3.send(new PutObjectCommand({
         Bucket: BUCKET,
         Key: KEY,
-        Body: JSON.stringify(payload, null, 2),
+        Body: JSON.stringify(cleanPayload, null, 2),
         ContentType: 'application/json',
       }));
-      return res.status(200).json({ success: true, cloud: true, message: 'Data synced to Cloudflare R2 successfully' });
+      return res.status(200).json({
+        success: true,
+        cloud: true,
+        lastUpdated: newLastUpdated,
+        message: 'Data synced to Cloudflare R2 successfully'
+      });
     } catch (err) {
       return res.status(500).json({ success: false, error: err.message });
     }
