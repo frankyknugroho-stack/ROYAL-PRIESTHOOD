@@ -3826,6 +3826,102 @@ function signOutGoogle() {
   openLoginGateModal(false);
 }
 
+// ==========================================
+// YOUVERSION BIBLE VERSE URL MAPPER (TB - ID 306)
+// ==========================================
+const RP_BIBLE_BOOK_CODES = {
+  'kejadian': 'GEN', 'kej': 'GEN', 'genesis': 'GEN', 'gen': 'GEN',
+  'keluaran': 'EXO', 'kel': 'EXO', 'exodus': 'EXO', 'exo': 'EXO',
+  'imamat': 'LEV', 'im': 'LEV', 'leviticus': 'LEV', 'lev': 'LEV',
+  'bilangan': 'NUM', 'bil': 'NUM', 'numbers': 'NUM', 'num': 'NUM',
+  'ulangan': 'DEU', 'ul': 'DEU', 'deuteronomy': 'DEU', 'deu': 'DEU',
+  'yosua': 'JOS', 'yos': 'JOS', 'joshua': 'JOS', 'jos': 'JOS',
+  'hakim-hakim': 'JDG', 'hakim': 'JDG', 'hak': 'JDG', 'judges': 'JDG', 'jdg': 'JDG',
+  'rut': 'RUT', 'ruth': 'RUT',
+  '1 samuel': '1SA', '1samuel': '1SA', '1 sam': '1SA', '1sam': '1SA', '1sa': '1SA',
+  '2 samuel': '2SA', '2samuel': '2SA', '2 sam': '2SA', '2sam': '2SA', '2sa': '2SA',
+  '1 raja-raja': '1KI', '1raja-raja': '1KI', '1 raja': '1KI', '1raj': '1KI', '1 kings': '1KI', '1ki': '1KI',
+  '2 raja-raja': '2KI', '2raja-raja': '2KI', '2 raja': '2KI', '2raj': '2KI', '2 kings': '2KI', '2ki': '2KI',
+  '1 tawarikh': '1CH', '1tawarikh': '1CH', '1 taw': '1CH', '1taw': '1CH', '1 chronicles': '1CH', '1ch': '1CH',
+  '2 tawarikh': '2CH', '2tawarikh': '2CH', '2 taw': '2CH', '2taw': '2CH', '2 chronicles': '2CH', '2ch': '2CH',
+  'ezra': 'EZR', 'ezr': 'EZR',
+  'nehemia': 'NEH', 'neh': 'NEH', 'nehemiah': 'NEH',
+  'ester': 'EST', 'est': 'EST', 'esther': 'EST',
+  'ayub': 'JOB', 'ayb': 'JOB', 'job': 'JOB',
+  'mazmur': 'PSA', 'mzm': 'PSA', 'maz': 'PSA', 'psalm': 'PSA', 'psalms': 'PSA', 'psa': 'PSA',
+  'amsal': 'PRO', 'ams': 'PRO', 'proverbs': 'PRO', 'pro': 'PRO',
+  'pengkhotbah': 'ECC', 'pkh': 'ECC', 'ecclesiastes': 'ECC', 'ecc': 'ECC',
+  'kidung agung': 'SNG', 'kidung': 'SNG', 'kid': 'SNG', 'song of solomon': 'SNG', 'sng': 'SNG',
+  'yesaya': 'ISA', 'yes': 'ISA', 'isaiah': 'ISA', 'isa': 'ISA',
+  'yeremia': 'JER', 'yer': 'JER', 'jeremiah': 'JER', 'jer': 'JER',
+  'ratapan': 'LAM', 'rat': 'LAM', 'lamentations': 'LAM', 'lam': 'LAM',
+  'yehezkiel': 'EZK', 'yeh': 'EZK', 'ezekiel': 'EZK', 'ezk': 'EZK',
+  'daniel': 'DAN', 'dan': 'DAN',
+  'hosea': 'HOS', 'hos': 'HOS',
+  'yoel': 'JOL', 'yl': 'JOL', 'joel': 'JOL', 'jol': 'JOL',
+  'amos': 'AMO', 'am': 'AMO', 'amo': 'AMO',
+  'obaja': 'OBA', 'ob': 'OBA', 'obadiah': 'OBA', 'oba': 'OBA',
+  'yunus': 'JON', 'yun': 'JON', 'jonah': 'JON', 'jon': 'JON',
+  'mikha': 'MIC', 'mi': 'MIC', 'micah': 'MIC', 'mic': 'MIC',
+  'nahum': 'NAM', 'nah': 'NAM', 'nam': 'NAM',
+  'habakuk': 'HAB', 'hab': 'HAB', 'habakkuk': 'HAB',
+  'zefanya': 'ZEP', 'zef': 'ZEP', 'zephaniah': 'ZEP', 'zep': 'ZEP',
+  'hagai': 'HAG', 'hag': 'HAG', 'haggai': 'HAG',
+  'zakharia': 'ZEC', 'zak': 'ZEC', 'za': 'ZEC', 'zechariah': 'ZEC', 'zec': 'ZEC',
+  'maleakhi': 'MAL', 'mal': 'MAL', 'malachi': 'MAL',
+  'matius': 'MAT', 'mat': 'MAT', 'matthew': 'MAT', 'matt': 'MAT',
+  'markus': 'MRK', 'mrk': 'MRK', 'mark': 'MRK',
+  'lukas': 'LUK', 'luk': 'LUK', 'luke': 'LUK',
+  'yohanes': 'JHN', 'yoh': 'JHN', 'john': 'JHN', 'jhn': 'JHN',
+  'kisah para rasul': 'ACT', 'kisah rasul': 'ACT', 'kis': 'ACT', 'acts': 'ACT', 'act': 'ACT',
+  'roma': 'ROM', 'rom': 'ROM', 'romans': 'ROM',
+  '1 korintus': '1CO', '1korintus': '1CO', '1 kor': '1CO', '1kor': '1CO', '1 corinthians': '1CO', '1co': '1CO',
+  '2 korintus': '2CO', '2korintus': '2CO', '2 kor': '2CO', '2kor': '2CO', '2 corinthians': '2CO', '2co': '2CO',
+  'galatia': 'GAL', 'gal': 'GAL', 'galatians': 'GAL',
+  'efesus': 'EPH', 'ef': 'EPH', 'ephesians': 'EPH', 'eph': 'EPH',
+  'filipi': 'PHP', 'flp': 'PHP', 'fil': 'PHP', 'philippians': 'PHP', 'php': 'PHP',
+  'kolose': 'COL', 'kol': 'COL', 'colossians': 'COL', 'col': 'COL',
+  '1 tesalonika': '1TH', '1tesalonika': '1TH', '1 tes': '1TH', '1tes': '1TH', '1 thessalonians': '1TH', '1th': '1TH',
+  '2 tesalonika': '2TH', '2tesalonika': '2TH', '2 tes': '2TH', '2tes': '2TH', '2 thessalonians': '2TH', '2th': '2TH',
+  '1 timotius': '1TI', '1timotius': '1TI', '1 tim': '1TI', '1tim': '1TI', '1 timothy': '1TI', '1ti': '1TI',
+  '2 timotius': '2TI', '2timotius': '2TI', '2 tim': '2TI', '2tim': '2TI', '2 timothy': '2TI', '2ti': '2TI',
+  'titus': 'TIT', 'tit': 'TIT',
+  'filemon': 'PHM', 'flm': 'PHM', 'philemon': 'PHM', 'phm': 'PHM',
+  'ibrani': 'HEB', 'ibr': 'HEB', 'hebrews': 'HEB', 'heb': 'HEB',
+  'yakobus': 'JAS', 'yak': 'JAS', 'james': 'JAS', 'jas': 'JAS',
+  '1 petrus': '1PE', '1petrus': '1PE', '1 ptr': '1PE', '1ptr': '1PE', '1 pet': '1PE', '1 peter': '1PE', '1pe': '1PE',
+  '2 petrus': '2PE', '2petrus': '2PE', '2 ptr': '2PE', '2ptr': '2PE', '2 pet': '2PE', '2 peter': '2PE', '2pe': '2PE',
+  '1 yohanes': '1JN', '1yohanes': '1JN', '1 yoh': '1JN', '1yoh': '1JN', '1 john': '1JN', '1jn': '1JN',
+  '2 yohanes': '2JN', '2yohanes': '2JN', '2 yoh': '2JN', '2yoh': '2JN', '2 john': '2JN', '2jn': '2JN',
+  '3 yohanes': '3JN', '3yohanes': '3JN', '3 yoh': '3JN', '3yoh': '3JN', '3 john': '3JN', '3jn': '3JN',
+  'yudas': 'JUD', 'yud': 'JUD', 'jude': 'JUD', 'jud': 'JUD',
+  'wahyu': 'REV', 'why': 'REV', 'wah': 'REV', 'revelation': 'REV', 'rev': 'REV'
+};
+
+function buildYouVersionVerseUrl(verseRef) {
+  if (!verseRef || verseRef === '-') return '';
+  const firstRef = String(verseRef).split(/[;]/)[0].trim();
+  const normalized = firstRef.replace(/[–—−]/g, '-').replace(/\s+/g, ' ').trim();
+  const match = normalized.match(/^((?:[1-3]\s*)?[a-zA-Z-]+(?:\s+[a-zA-Z-]+)*)\s+(\d+)(?::(\d+(?:-\d+)?))?/);
+  if (!match) {
+    return `https://www.bible.com/id/search/bible?q=${encodeURIComponent(firstRef)}&version_id=306`;
+  }
+  const bookKey = match[1].toLowerCase().replace(/\./g, '').trim();
+  const bookCode = RP_BIBLE_BOOK_CODES[bookKey] || RP_BIBLE_BOOK_CODES[bookKey.replace(/\s+/g, '')];
+  if (!bookCode) {
+    return `https://www.bible.com/id/search/bible?q=${encodeURIComponent(firstRef)}&version_id=306`;
+  }
+  const chapter = match[2];
+  const versePart = match[3] ? `.${match[3]}` : '';
+  return `https://www.bible.com/id/bible/306/${bookCode}.${chapter}${versePart}.TB`;
+}
+
+function renderYouVersionVersePill(verseRef, extraCls = 'px-3 py-1 rounded-full bg-white/10 hover:bg-rpGold hover:text-black border border-white/10 hover:border-rpGold text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer') {
+  if (!verseRef || verseRef === '-') return `<span>-</span>`;
+  const url = buildYouVersionVerseUrl(verseRef);
+  return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="${extraCls}" title="Baca ${verseRef} di YouVersion (TB)"><span>📖</span><span>${verseRef}</span><span class="opacity-60 text-[10px]">↗</span></a>`;
+}
+
 // HERO SLIDE
 function renderHeroSlide() {
   const slides = APP_STATE.monthlyTheme.weeklySlides || [];
@@ -3885,7 +3981,7 @@ function renderHeroSlide() {
   const cardEl = document.getElementById('heroThemeSlideCard');
   if (cardEl) {
     const suppChips = (s.supportingVerses || []).map(v =>
-      `<span class="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-medium text-amber-100">${v}</span>`
+      renderYouVersionVersePill(v, 'px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-rpGold hover:text-black border border-white/10 hover:border-rpGold text-[11px] font-medium text-amber-100 transition inline-flex items-center gap-1 cursor-pointer')
     ).join('');
 
     cardEl.innerHTML = `
@@ -3894,9 +3990,13 @@ function renderHeroSlide() {
         <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold text-[11px] font-bold">${s.weekLabel}</span>
       </div>
       <div class="text-sm sm:text-base font-bold leading-snug">${s.subtheme}</div>
-      <div class="text-xs font-semibold text-rpGoldSoft">Ayat Utama: ${s.mainVerse} • ${s.dateText}</div>
+      <div class="text-xs font-semibold text-rpGoldSoft flex flex-wrap items-center gap-1.5">
+        <span>Ayat Utama:</span>
+        ${renderYouVersionVersePill(s.mainVerse, 'underline decoration-rpGold/60 hover:text-rpGold transition inline-flex items-center gap-1')}
+        <span>• ${s.dateText}</span>
+      </div>
       <div class="pt-1">
-        <div class="text-[10px] uppercase tracking-wider opacity-65 mb-1">Ayat Pendukung Tema:</div>
+        <div class="text-[10px] uppercase tracking-wider opacity-65 mb-1">Ayat Pendukung Tema (Klik untuk buka YouVersion):</div>
         <div class="flex flex-wrap gap-1.5">${suppChips}</div>
       </div>
     `;
@@ -4207,7 +4307,7 @@ function renderMemberThemeAndOutlineSection() {
         <div class="apple-card-soft p-4 sm:p-5 border-l-4 border-rpGold space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-extrabold uppercase tracking-wider text-rpGold">${activeSlide.weekLabel || 'MINGGU INI'} • ${activeSlide.dateText || ''}</span>
-            <span class="text-xs font-bold">Ayat Utama: ${activeSlide.mainVerse || '-'}</span>
+            <span class="text-xs font-bold flex items-center gap-1">Ayat Utama: ${renderYouVersionVersePill(activeSlide.mainVerse, 'underline decoration-rpGold/60 hover:text-rpGold transition inline-flex items-center gap-1')}</span>
           </div>
           <div class="text-sm sm:text-base font-bold">${activeSlide.subtheme || '-'}</div>
           <div class="text-xs opacity-85 leading-relaxed italic bg-black/20 p-2.5 rounded-xl border border-white/10">
@@ -4453,11 +4553,11 @@ function renderRpmWorkflowDashboardContent() {
         <div class="apple-card-soft p-4 sm:p-5 border-l-4 border-rpGold space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-extrabold uppercase tracking-wider text-rpGold">${activeSlide.weekLabel || 'WEEK'} • ${activeSlide.dateText || ''}</span>
-            <span class="text-xs font-bold">Ayat Utama: ${activeSlide.mainVerse || '-'}</span>
+            <span class="text-xs font-bold flex items-center gap-1">Ayat Utama: ${renderYouVersionVersePill(activeSlide.mainVerse, 'underline decoration-rpGold/60 hover:text-rpGold transition inline-flex items-center gap-1')}</span>
           </div>
           <div class="text-sm sm:text-base font-bold text-white">${activeSlide.subtheme || '-'}</div>
           <div class="text-xs opacity-80 leading-relaxed">${activeSlide.highlightQuote || ''}</div>
-          ${activeSlide.supportingVerses?.length ? `<div class="text-[11px] opacity-65 pt-1 border-t border-white/10">Ayat Pendukung: ${activeSlide.supportingVerses.join(' • ')}</div>` : ''}
+          ${activeSlide.supportingVerses?.length ? `<div class="text-[11px] pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5"><span class="opacity-65">Ayat Pendukung:</span> ${activeSlide.supportingVerses.map(v => renderYouVersionVersePill(v, 'px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-rpGold hover:text-black border border-white/10 text-[11px] font-semibold transition inline-flex items-center gap-1')).join(' ')}</div>` : ''}
         </div>
       </section>
 
@@ -5783,7 +5883,9 @@ function renderSetlistTab() {
       </div>`;
   }).join("");
 
-  const supportingPills = (ed.supportingVerses || []).map(v => `<span class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">${v}</span>`).join(" ");
+  const supportingPills = (ed.supportingVerses || []).map(v =>
+    renderYouVersionVersePill(v, "px-3 py-1 rounded-full bg-white/10 hover:bg-rpGold hover:text-black border border-white/10 hover:border-rpGold text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer")
+  ).join(" ");
 
   return `
     <div class="space-y-6">
@@ -5869,7 +5971,11 @@ function renderSetlistTab() {
         
         <h3 class="text-xl sm:text-2xl font-black tracking-tight text-white">${ed.subtheme}</h3>
         
-        <div class="text-xs opacity-75">Ayat Utama: <strong class="text-rpGold">${ed.mainVerse}</strong> • ${sch.dateLabel}</div>
+        <div class="text-xs opacity-75 flex flex-wrap items-center gap-1.5">
+          <span>Ayat Utama:</span>
+          ${renderYouVersionVersePill(ed.mainVerse, "font-bold text-rpGold hover:underline inline-flex items-center gap-1")}
+          <span>• ${sch.dateLabel}</span>
+        </div>
 
         <blockquote class="p-4 rounded-2xl bg-black/40 border-l-4 border-rpGold text-xs sm:text-sm italic leading-relaxed text-amber-100/90 font-serif">
           "${ed.mainVerseQuote || ed.subthemeDesc}"
