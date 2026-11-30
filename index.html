@@ -5947,6 +5947,36 @@ function renderSetlistTab() {
             </div>` : ""}
         </div>
 
+        <!-- YOUTUBE PLAYLIST LINK BAR -->
+        <div class="no-print p-3.5 sm:p-4 rounded-2xl bg-rose-500/[0.06] border border-rose-500/25 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-base">▶️</span>
+              <div>
+                <div class="text-xs font-extrabold text-rpGold">YouTube Playlist Setlist Ibadah</div>
+                <div class="text-[11px] opacity-75">Link playlist referensi untuk seluruh lagu di sesi ibadah ini</div>
+              </div>
+            </div>
+            ${sl.youtubePlaylist ? `
+              <div class="flex items-center gap-1.5">
+                <a href="${sl.youtubePlaylist}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
+                  <span>▶</span><span>Buka Playlist YouTube ↗</span>
+                </a>
+                <button type="button" onclick="copyTextToClipboard('${String(sl.youtubePlaylist).replace(/'/g, "\\'")}', 'Link YouTube Playlist tersalin!')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">📋 Salin</button>
+              </div>
+            ` : (!editable ? `<span class="text-[11px] opacity-60 italic">Belum ada link playlist YouTube</span>` : '')}
+          </div>
+          ${editable ? `
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input id="setlistPlaylistInput_${sch.id}" type="url" value="${sl.youtubePlaylist || ''}" placeholder="https://youtube.com/playlist?list=..." class="flex-1 px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 text-xs focus:border-rpGold focus:outline-none" />
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="saveSetlistYoutubePlaylist('${sch.id}')" class="gold-pill-btn px-4 py-2 rounded-xl text-xs font-bold">💾 Simpan Playlist</button>
+                ${sl.youtubePlaylist ? `<button type="button" onclick="clearSetlistYoutubePlaylist('${sch.id}')" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold">Hapus</button>` : ''}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
         <!-- PROGRESS TO RUNDOWN BAR -->
         <div class="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-black/30 border border-white/10">
           <div class="text-xs">
@@ -6473,6 +6503,28 @@ function saveNarratives(schId) {
 }
 
 
+function saveSetlistYoutubePlaylist(schId) {
+  const input = document.getElementById(`setlistPlaylistInput_${schId}`);
+  if (!input) return;
+  const val = input.value.trim();
+  if (val && !/^https?:\/\//i.test(val)) {
+    return showToast('Masukkan URL YouTube Playlist yang valid (diawali https://).');
+  }
+  const sl = ensureSetlistRecord(schId);
+  sl.youtubePlaylist = val;
+  saveState();
+  renderCurrentView();
+  showToast(val ? 'Link YouTube Playlist berhasil disimpan!' : 'Link YouTube Playlist dikosongkan.');
+}
+
+function clearSetlistYoutubePlaylist(schId) {
+  const sl = ensureSetlistRecord(schId);
+  sl.youtubePlaylist = '';
+  saveState();
+  renderCurrentView();
+  showToast('Link YouTube Playlist dihapus.');
+}
+
 // 1. BUAT SETLIST BARU MODAL
 function openCreateNewSetlistModal() {
   const branchOptions = APP_STATE.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join("");
@@ -6520,6 +6572,10 @@ function openCreateNewSetlistModal() {
             <input id="nslDresscode" type="text" value="Earth tone (cream, beige, cokelat)" class="w-full px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs" />
           </div>
         </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Link YouTube Playlist Setlist (Opsional)</label>
+          <input id="nslPlaylistUrl" type="url" placeholder="https://youtube.com/playlist?list=..." class="w-full px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs" />
+        </div>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
@@ -6539,6 +6595,7 @@ function saveCreateNewSetlist() {
   const subthemeVal = document.getElementById("nslSubtheme").value.trim() || "Subtema Ibadah";
   const verseVal = document.getElementById("nslVerse").value.trim() || "Matius 1:18–25";
   const dresscodeVal = document.getElementById("nslDresscode").value.trim() || "Earth tone";
+  const playlistVal = document.getElementById("nslPlaylistUrl")?.value?.trim() || "";
 
   const d = new Date(dateVal);
   const days = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -6578,6 +6635,7 @@ function saveCreateNewSetlist() {
   }
   APP_STATE.setlists[newSchId] = {
     scheduleId: newSchId,
+    youtubePlaylist: playlistVal,
     songs: [],
     edifikasi: newEdifikasi
   };
@@ -6992,6 +7050,7 @@ function buildSetlistShareText(schId, mode = 'full') {
   txt += `Formasi: WL *${wls}* | MD *${mds}*\n`;
   txt += `Keyboard: ${kbs} | Singers: ${sgs}\n`;
   if (ed?.dresscode?.palette) txt += `Dresscode: ${ed.dresscode.palette}\n`;
+  if (sl.youtubePlaylist) txt += `▶️ *YouTube Playlist Setlist:* ${sl.youtubePlaylist}\n`;
   txt += `\n`;
 
   if (!songs.length) {
@@ -7298,6 +7357,9 @@ function buildTeamBriefingText(schId) {
   (sl.songs || []).forEach((s, idx) => {
     txt += `${idx + 1}. *${s.title}* [Key: ${s.key}] — Lead: ${s.leadBy}\n`;
   });
+  if (sl.youtubePlaylist) {
+    txt += `▶️ *YouTube Playlist Setlist:* ${sl.youtubePlaylist}\n`;
+  }
   txt += `\n`;
 
   txt += `⏱️ *RUNDOWN IBADAH SINGKAT:*\n`;
