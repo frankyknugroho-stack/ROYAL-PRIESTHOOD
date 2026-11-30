@@ -5845,7 +5845,7 @@ function renderSetlistTab() {
                 <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold">Key: ${song.key || "-"}</span>
                 <span class="text-[11px] opacity-75">Lead: <strong>${song.leadBy || "-"}</strong></span>
               </div>
-              <h4 class="text-base font-bold mt-1">${idx + 1}. ${song.title}</h4>
+              <h4 class="text-base font-bold mt-1">${idx + 1}. ${song.title}${song.artist ? ` <span class="text-xs font-normal opacity-70">— ${song.artist}</span>` : ''}</h4>
               <div class="text-xs opacity-75">Nuansa: <strong>${song.nuance || "-"}</strong></div>
             </div>
           </div>
@@ -6311,6 +6311,7 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
     songId: sb.id,
     segment,
     title: sb.title,
+    artist: sb.artist || '',
     leadBy,
     key,
     chords,
@@ -6345,12 +6346,16 @@ function openAddCustomSongModal(schId) {
           <input id="newSongTitle" type="text" placeholder="Contoh: KebaikanMu / Goodness of God" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Kategori Tempo di Song Bank</label>
-          <select id="newSongTempo" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">
-            <option value="Lagu Lambat">Lagu Lambat</option>
-            <option value="Lagu Cepat">Lagu Cepat</option>
-          </select>
+          <label class="block text-xs font-semibold mb-1">Artist (Penyanyi)</label>
+          <input id="newSongArtist" type="text" placeholder="Contoh: JPCC Worship / True Worshippers / Bethel" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Kategori Tempo di Song Bank</label>
+        <select id="newSongTempo" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">
+          <option value="Lagu Lambat">Lagu Lambat</option>
+          <option value="Lagu Cepat">Lagu Cepat</option>
+        </select>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
@@ -6400,11 +6405,11 @@ function openAddCustomSongModal(schId) {
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Tujuan Lagu</label>
-        <input id="newSongPurpose" type="text" placeholder="Tujuan lagu untuk ibadah minggu ini..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+        <textarea id="newSongPurpose" rows="3" placeholder="Tujuan lagu untuk ibadah minggu ini (bisa ditarik/diperpanjang)..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed resize-y"></textarea>
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Lirik Lengkap (Bisa sertakan chord di atas/dalam lirik)</label>
-        <textarea id="newSongLyrics" rows="5" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs"></textarea>
+        <textarea id="newSongLyrics" rows="5" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs resize-y"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
@@ -6417,6 +6422,7 @@ function openAddCustomSongModal(schId) {
 function saveCustomSongToSetlist(schId) {
   const title = document.getElementById('newSongTitle').value.trim();
   if (!title) return showToast('Judul lagu wajib diisi.');
+  const artist = document.getElementById('newSongArtist')?.value.trim() || 'MDC Worship';
   const tempoCategory = document.getElementById('newSongTempo').value;
   const segment = document.getElementById('newSongSeg').value;
   const leadBy = document.getElementById('newSongLead').value.trim() || 'WL';
@@ -6441,7 +6447,7 @@ function saveCustomSongToSetlist(schId) {
   APP_STATE.songBank.unshift({
     id: bankId,
     title,
-    artist: 'MDC Worship',
+    artist,
     tempoCategory,
     chords,
     youtubeUrl: primaryYt,
@@ -6462,6 +6468,7 @@ function saveCustomSongToSetlist(schId) {
     songId: bankId,
     segment,
     title,
+    artist,
     leadBy,
     key,
     chords,
@@ -6485,7 +6492,11 @@ function openEditSetlistSongModal(schId, itemId) {
   if (!item) return;
 
   openModal(`Edit Lagu di Setlist — ${item.title}`, `
-    <div class="space-y-3 text-xs sm:text-sm">
+    <div class="space-y-3 text-xs sm:text-sm max-h-[78vh] overflow-y-auto pr-1">
+      <div>
+        <label class="block text-xs font-semibold mb-1">Artist (Penyanyi)</label>
+        <input id="edSongArtist" type="text" value="${item.artist || ''}" placeholder="Contoh: JPCC Worship / True Worshippers" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Segmen</label>
@@ -6510,11 +6521,11 @@ function openEditSetlistSongModal(schId, itemId) {
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Tujuan Lagu</label>
-        <input id="edSongPurpose" type="text" value="${item.purpose || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+        <textarea id="edSongPurpose" rows="3" placeholder="Tujuan lagu untuk ibadah minggu ini (bisa ditarik/diperpanjang)..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed resize-y">${item.purpose || ''}</textarea>
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Lirik (Bisa sertakan chord di atas/dalam lirik)</label>
-        <textarea id="edSongLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs">${item.lyrics || ''}</textarea>
+        <textarea id="edSongLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs resize-y">${item.lyrics || ''}</textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
@@ -6528,6 +6539,7 @@ function saveEditedSetlistSong(schId, itemId) {
   const sl = ensureSetlistRecord(schId);
   const item = (sl.songs || []).find(s => s.id === itemId);
   if (!item) return;
+  item.artist = document.getElementById('edSongArtist')?.value.trim() || item.artist || '';
   item.segment = document.getElementById('edSongSeg').value.trim() || item.segment;
   item.leadBy = document.getElementById('edSongLead').value.trim() || item.leadBy;
   item.key = document.getElementById('edSongKey').value.trim() || item.key;
