@@ -74,14 +74,38 @@ export default async function handler(req, res) {
           : `S3 init error: ${initError}`
       });
     }
-    const targetKey = req.query?.backup === '1' ? BACKUP_KEY : KEY;
+    const action = req.query?.action || '';
+    const reqBackupKey = typeof req.query?.backupKey === 'string' ? req.query.backupKey.trim() : '';
+
+    if (action === 'listBackups') {
+      try {
+        const { ListObjectsV2Command } = await import('@aws-sdk/client-s3');
+        const listRes = await s3.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: 'backups/' }));
+        const files = (listRes.Contents || [])
+          .map(o => ({ key: o.Key, size: o.Size, lastModified: o.LastModified }))
+          .sort((a, b) => new Date(b.lastModified || 0) - new Date(a.lastModified || 0));
+        return res.status(200).json({ success: true, cloud: true, files });
+      } catch (err) {
+        return res.status(500).json({ success: false, error: err.message });
+      }
+    }
+
+    let targetKey = req.query?.backup === '1' ? BACKUP_KEY : KEY;
+    if (reqBackupKey) {
+      const isAllowedKey = reqBackupKey === KEY || reqBackupKey === BACKUP_KEY || /^backups\/rp_master_data_[A-Za-z0-9_-]+\.json$/.test(reqBackupKey);
+      if (!isAllowedKey) {
+        return res.status(400).json({ success: false, message: 'Invalid backupKey parameter.' });
+      }
+      targetKey = reqBackupKey;
+    }
+
     try {
       const { GetObjectCommand } = await import('@aws-sdk/client-s3');
       const data = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: targetKey }));
       const str = await data.Body.transformToString();
-      return res.status(200).json({ success: true, cloud: true, hasData: true, data: JSON.parse(str) });
+      return res.status(200).json({ success: true, cloud: true, hasData: true, key: targetKey, data: JSON.parse(str) });
     } catch (err) {
-      return res.status(200).json({ success: true, cloud: true, hasData: false, message: 'Bucket connected. Initial file pending.', error: err.message });
+      return res.status(200).json({ success: true, cloud: true, hasData: false, key: targetKey, message: 'Bucket connected. Initial file pending.', error: err.message });
     }
   }
 
@@ -161,6 +185,24 @@ export default async function handler(req, res) {
             await s3.send(new PutObjectCommand({
               Bucket: BUCKET,
               Key: dailyKey,
+              Body: JSON.stringify(existingData, null, 2),
+              ContentType: 'application/json',
+            }));
+          }
+          // Hourly rolling safety snapshot (max 1 write per hour)
+          const hourTag = new Date().toISOString().slice(0, 13).replace(/:/g, '');
+          const hourlyKey = `backups/rp_master_data_${hourTag}.json`;
+          let hourlyExists = false;
+          try {
+            await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: hourlyKey }));
+            hourlyExists = true;
+          } catch {
+            hourlyExists = false;
+          }
+          if (!hourlyExists) {
+            await s3.send(new PutObjectCommand({
+              Bucket: BUCKET,
+              Key: hourlyKey,
               Body: JSON.stringify(existingData, null, 2),
               ContentType: 'application/json',
             }));
