@@ -1,8 +1,154 @@
 /**
  * Vercel Serverless Function: /api/sync
- * Sinkronisasi Master Data Royal Priesthood (Schedules, Setlists, Edifikasi, Team Members, SwapRequests, dll.)
- * ke Cloudflare R2 Storage dengan proteksi anti-cache, anti-overwrite stale client, dan backup otomatis.
+ * Modular Sharded Cloud Sync (v2) + Legacy Full-Snapshot Compatibility
+ * Shards in Cloudflare R2:
+ *   - v2/manifest.json          (daftar bulan aktif & arsip + versi per modul)
+ *   - v2/core.json              (monthlyTheme, teamMembers, songBank, servicePositions, branches, rpmEmails, widescreenBanners)
+ *   - v2/community.json         (prayerRequests, swapRequests)
+ *   - v2/services/YYYY-MM.json  (schedules, setlists, rundowns per bulan)
  */
+
+const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
+const LEGACY_KEY = 'rp_master_data.json';
+const BACKUP_KEY = 'rp_master_data_backup.json';
+const V2_MANIFEST_KEY = 'v2/manifest.json';
+const V2_CORE_KEY = 'v2/core.json';
+const V2_COMMUNITY_KEY = 'v2/community.json';
+const v2ServiceKey = (m) => `v2/services/${m}.json`;
+
+function extractMonthKeyFromSchedule(sch, fallbackMonth) {
+  if (!sch || typeof sch !== 'object') return fallbackMonth;
+  if (typeof sch.monthKey === 'string' && /^\d{4}-\d{2}$/.test(sch.monthKey)) return sch.monthKey;
+  if (typeof sch.date === 'string' && /^\d{4}-\d{2}/.test(sch.date)) return sch.date.slice(0, 7);
+  if (typeof sch.weekId === 'string' && /^\d{4}-\d{2}/.test(sch.weekId)) return sch.weekId.slice(0, 7);
+  const idMatch = /(20\d{2}-\d{2})/.exec(String(sch.id || ''));
+  return idMatch ? idMatch[1] : fallbackMonth;
+}
+
+function getEffectiveSetlistIdServer(sch) {
+  if (!sch) return '';
+  if (sch.linkedSetlistId) return sch.linkedSetlistId;
+  const isPutatMorning = sch.branchId === 'putat' && !((sch.time || '').includes('16.30') || (sch.sessionName || '').toLowerCase().includes('sore'));
+  if (isPutatMorning) return 'setlist-putat-morning-' + (sch.date || sch.weekId);
+  if (sch.branchId === 'cw') return 'setlist-cw-morning-' + (sch.date || sch.weekId);
+  return sch.id;
+}
+
+function resolveRecordMonth(key, rec, scheduleMonthById, setlistMonthById, fallbackMonth) {
+  if (rec && typeof rec.monthKey === 'string' && /^\d{4}-\d{2}$/.test(rec.monthKey)) return rec.monthKey;
+  if (scheduleMonthById.has(key)) return scheduleMonthById.get(key);
+  if (setlistMonthById.has(key)) return setlistMonthById.get(key);
+  if (rec?.scheduleId && scheduleMonthById.has(rec.scheduleId)) return scheduleMonthById.get(rec.scheduleId);
+  const match = /(20\d{2}-\d{2})/.exec(String(key || '') + ' ' + String(rec?.scheduleId || ''));
+  return match ? match[1] : fallbackMonth;
+}
+
+function splitMonolithIntoV2(data, timestamp, updatedBy) {
+  const ts = data.lastUpdated || timestamp || new Date().toISOString();
+  const by = data.updatedBy || updatedBy || 'RPM';
+  const fallbackMonth = new Date().toISOString().slice(0, 7);
+
+  const core = {
+    monthlyTheme: data.monthlyTheme || null,
+    teamMembers: Array.isArray(data.teamMembers) ? data.teamMembers : [],
+    songBank: Array.isArray(data.songBank) ? data.songBank : [],
+    servicePositions: Array.isArray(data.servicePositions) ? data.servicePositions : [],
+    branches: Array.isArray(data.branches) ? data.branches : [],
+    rpmEmails: Array.isArray(data.rpmEmails) ? data.rpmEmails : [],
+    widescreenBanners: Array.isArray(data.widescreenBanners) ? data.widescreenBanners : [],
+    updatedAt: ts,
+    updatedBy: by
+  };
+
+  const community = {
+    prayerRequests: Array.isArray(data.prayerRequests) ? data.prayerRequests : [],
+    swapRequests: Array.isArray(data.swapRequests) ? data.swapRequests : [],
+    updatedAt: ts,
+    updatedBy: by
+  };
+
+  const scheduleMonthById = new Map();
+  const setlistMonthById = new Map();
+  const services = {};
+
+  function ensureMonthBucket(mk) {
+    if (!services[mk]) {
+      services[mk] = { monthKey: mk, schedules: [], setlists: {}, rundowns: {}, updatedAt: ts, updatedBy: by };
+    }
+    return services[mk];
+  }
+
+  (Array.isArray(data.schedules) ? data.schedules : []).forEach(sch => {
+    const mk = extractMonthKeyFromSchedule(sch, fallbackMonth);
+    scheduleMonthById.set(sch.id, mk);
+    const effId = getEffectiveSetlistIdServer(sch);
+    if (effId) setlistMonthById.set(effId, mk);
+    ensureMonthBucket(mk).schedules.push(sch);
+  });
+
+  const activeFallbackMonth = Object.keys(services).sort().pop() || fallbackMonth;
+
+  Object.entries(data.setlists || {}).forEach(([k, sl]) => {
+    const mk = resolveRecordMonth(k, sl, scheduleMonthById, setlistMonthById, activeFallbackMonth);
+    ensureMonthBucket(mk).setlists[k] = sl;
+  });
+
+  Object.entries(data.rundowns || {}).forEach(([k, rd]) => {
+    const mk = resolveRecordMonth(k, rd, scheduleMonthById, setlistMonthById, activeFallbackMonth);
+    ensureMonthBucket(mk).rundowns[k] = rd;
+  });
+
+  const months = Object.keys(services).sort();
+  const serviceVersions = {};
+  months.forEach(m => { serviceVersions[m] = ts; });
+
+  const manifest = {
+    version: 2,
+    months,
+    archivedMonths: [],
+    versions: {
+      core: ts,
+      community: ts,
+      services: serviceVersions
+    },
+    lastUpdated: ts,
+    updatedBy: by
+  };
+
+  return { manifest, core, community, services };
+}
+
+function assembleStateFromV2(manifest, core, community, loadedServicesMap) {
+  const schedules = [];
+  const setlists = {};
+  const rundowns = {};
+
+  const sortedMonths = Object.keys(loadedServicesMap || {}).sort();
+  sortedMonths.forEach(mk => {
+    const svc = loadedServicesMap[mk];
+    if (!svc) return;
+    if (Array.isArray(svc.schedules)) schedules.push(...svc.schedules);
+    if (svc.setlists && typeof svc.setlists === 'object') Object.assign(setlists, svc.setlists);
+    if (svc.rundowns && typeof svc.rundowns === 'object') Object.assign(rundowns, svc.rundowns);
+  });
+
+  return {
+    monthlyTheme: core?.monthlyTheme || null,
+    schedules,
+    setlists,
+    rundowns,
+    songBank: Array.isArray(core?.songBank) ? core.songBank : [],
+    teamMembers: Array.isArray(core?.teamMembers) ? core.teamMembers : [],
+    prayerRequests: Array.isArray(community?.prayerRequests) ? community.prayerRequests : [],
+    swapRequests: Array.isArray(community?.swapRequests) ? community.swapRequests : [],
+    servicePositions: Array.isArray(core?.servicePositions) ? core.servicePositions : [],
+    branches: Array.isArray(core?.branches) ? core.branches : [],
+    rpmEmails: Array.isArray(core?.rpmEmails) ? core.rpmEmails : [],
+    widescreenBanners: Array.isArray(core?.widescreenBanners) ? core.widescreenBanners : [],
+    lastUpdated: manifest?.lastUpdated || core?.updatedAt || new Date().toISOString(),
+    updatedBy: manifest?.updatedBy || core?.updatedBy || 'RPM'
+  };
+}
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
@@ -20,7 +166,7 @@ export default async function handler(req, res) {
   const R2_ACCOUNT_ID = (process.env.R2_ACCOUNT_ID || '').trim();
   const R2_ACCESS_KEY_ID = (process.env.R2_ACCESS_KEY_ID || '').trim();
   const R2_SECRET_ACCESS_KEY = (process.env.R2_SECRET_ACCESS_KEY || '').trim();
-  const R2_BUCKET_NAME = (process.env.R2_BUCKET_NAME || 'rp-mdc-vault').trim();
+  const BUCKET = (process.env.R2_BUCKET_NAME || 'rp-mdc-vault').trim();
 
   const missingKeys = [];
   if (!R2_ACCOUNT_ID) missingKeys.push('R2_ACCOUNT_ID');
@@ -35,20 +181,13 @@ export default async function handler(req, res) {
       s3 = new S3Client({
         region: 'auto',
         endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-        credentials: {
-          accessKeyId: R2_ACCESS_KEY_ID,
-          secretAccessKey: R2_SECRET_ACCESS_KEY,
-        },
+        credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY }
       });
     } catch (err) {
       initError = err.message;
       console.warn('AWS SDK S3 Client not initialized:', err.message);
     }
   }
-
-  const BUCKET = R2_BUCKET_NAME || 'rp-mdc-vault';
-  const KEY = 'rp_master_data.json';
-  const BACKUP_KEY = 'rp_master_data_backup.json';
 
   async function readJsonFromR2(key) {
     if (!s3) return null;
@@ -60,6 +199,79 @@ export default async function handler(req, res) {
     } catch {
       return null;
     }
+  }
+
+  async function writeJsonToR2(key, obj) {
+    const { PutObjectCommand } = await import('@aws-sdk/client-s3');
+    await s3.send(new PutObjectCommand({
+      Bucket: BUCKET,
+      Key: key,
+      Body: JSON.stringify(obj, null, 2),
+      ContentType: 'application/json'
+    }));
+  }
+
+  async function writeSafetyBackups(snapshotObj) {
+    if (!s3 || !snapshotObj) return;
+    try {
+      const { HeadObjectCommand, PutObjectCommand } = await import('@aws-sdk/client-s3');
+      const bodyStr = JSON.stringify(snapshotObj, null, 2);
+      await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: BACKUP_KEY, Body: bodyStr, ContentType: 'application/json' }));
+
+      const dateTag = new Date().toISOString().slice(0, 10);
+      const dailyKey = `backups/rp_master_data_${dateTag}.json`;
+      let dailyExists = false;
+      try { await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: dailyKey })); dailyExists = true; } catch { dailyExists = false; }
+      if (!dailyExists) {
+        await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: dailyKey, Body: bodyStr, ContentType: 'application/json' }));
+      }
+
+      const hourTag = new Date().toISOString().slice(0, 13).replace(/:/g, '');
+      const hourlyKey = `backups/rp_master_data_${hourTag}.json`;
+      let hourlyExists = false;
+      try { await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: hourlyKey })); hourlyExists = true; } catch { hourlyExists = false; }
+      if (!hourlyExists) {
+        await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: hourlyKey, Body: bodyStr, ContentType: 'application/json' }));
+      }
+    } catch (bkErr) {
+      console.warn('Backup warning (non-fatal):', bkErr.message);
+    }
+  }
+
+  async function loadV2Bundle(includeMonths = []) {
+    let manifest = await readJsonFromR2(V2_MANIFEST_KEY);
+    if (!manifest) {
+      const legacy = await readJsonFromR2(LEGACY_KEY);
+      if (!legacy) return null;
+      const split = splitMonolithIntoV2(legacy);
+      return { manifest: split.manifest, core: split.core, community: split.community, services: split.services, isLegacyOrigin: true };
+    }
+
+    const archivedSet = new Set(Array.isArray(manifest.archivedMonths) ? manifest.archivedMonths : []);
+    const extraSet = new Set((includeMonths || []).filter(m => /^\d{4}-\d{2}$/.test(m)));
+    const targetMonths = (manifest.months || []).filter(m => !archivedSet.has(m) || extraSet.has(m));
+
+    const [core, community, ...svcList] = await Promise.all([
+      readJsonFromR2(V2_CORE_KEY),
+      readJsonFromR2(V2_COMMUNITY_KEY),
+      ...targetMonths.map(m => readJsonFromR2(v2ServiceKey(m)))
+    ]);
+
+    const services = {};
+    targetMonths.forEach((m, idx) => {
+      if (svcList[idx]) services[m] = svcList[idx];
+    });
+    return { manifest, core, community, services, isLegacyOrigin: false };
+  }
+
+  async function persistV2Split(split) {
+    const writes = [
+      writeJsonToR2(V2_CORE_KEY, split.core),
+      writeJsonToR2(V2_COMMUNITY_KEY, split.community),
+      ...Object.entries(split.services || {}).map(([mk, svc]) => writeJsonToR2(v2ServiceKey(mk), svc)),
+      writeJsonToR2(V2_MANIFEST_KEY, split.manifest)
+    ];
+    await Promise.all(writes);
   }
 
   if (req.method === 'GET') {
@@ -74,8 +286,10 @@ export default async function handler(req, res) {
           : `S3 init error: ${initError}`
       });
     }
+
     const action = req.query?.action || '';
     const reqBackupKey = typeof req.query?.backupKey === 'string' ? req.query.backupKey.trim() : '';
+    const reqMonth = typeof req.query?.month === 'string' ? req.query.month.trim() : '';
 
     if (action === 'listBackups') {
       try {
@@ -90,22 +304,74 @@ export default async function handler(req, res) {
       }
     }
 
-    let targetKey = req.query?.backup === '1' ? BACKUP_KEY : KEY;
-    if (reqBackupKey) {
-      const isAllowedKey = reqBackupKey === KEY || reqBackupKey === BACKUP_KEY || /^backups\/rp_master_data_[A-Za-z0-9_-]+\.json$/.test(reqBackupKey);
+    if (action === 'listShards') {
+      try {
+        const { ListObjectsV2Command } = await import('@aws-sdk/client-s3');
+        const listRes = await s3.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: 'v2/' }));
+        const shards = (listRes.Contents || []).map(o => ({ key: o.Key, size: o.Size, lastModified: o.LastModified }));
+        const manifest = await readJsonFromR2(V2_MANIFEST_KEY);
+        return res.status(200).json({ success: true, cloud: true, manifest, shards });
+      } catch (err) {
+        return res.status(500).json({ success: false, error: err.message });
+      }
+    }
+
+    if (reqBackupKey || req.query?.backup === '1') {
+      const targetKey = req.query?.backup === '1' ? BACKUP_KEY : reqBackupKey;
+      const isAllowedKey = targetKey === LEGACY_KEY || targetKey === BACKUP_KEY || /^backups\/rp_master_data_[A-Za-z0-9_-]+\.json$/.test(targetKey);
       if (!isAllowedKey) {
         return res.status(400).json({ success: false, message: 'Invalid backupKey parameter.' });
       }
-      targetKey = reqBackupKey;
+      const bakData = await readJsonFromR2(targetKey);
+      if (!bakData) return res.status(404).json({ success: false, cloud: true, hasData: false, key: targetKey });
+      return res.status(200).json({ success: true, cloud: true, hasData: true, key: targetKey, data: bakData });
+    }
+
+    if (reqMonth) {
+      if (!/^\d{4}-\d{2}$/.test(reqMonth)) {
+        return res.status(400).json({ success: false, message: 'Format month harus YYYY-MM.' });
+      }
+      let svcData = await readJsonFromR2(v2ServiceKey(reqMonth));
+      if (!svcData) {
+        const legacy = await readJsonFromR2(LEGACY_KEY);
+        if (legacy) {
+          const split = splitMonolithIntoV2(legacy);
+          svcData = split.services[reqMonth] || null;
+        }
+      }
+      if (!svcData) {
+        return res.status(404).json({ success: false, cloud: true, hasData: false, monthKey: reqMonth });
+      }
+      return res.status(200).json({ success: true, cloud: true, hasData: true, monthKey: reqMonth, serviceData: svcData });
     }
 
     try {
-      const { GetObjectCommand } = await import('@aws-sdk/client-s3');
-      const data = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: targetKey }));
-      const str = await data.Body.transformToString();
-      return res.status(200).json({ success: true, cloud: true, hasData: true, key: targetKey, data: JSON.parse(str) });
+      const includeMonths = typeof req.query?.includeMonths === 'string'
+        ? req.query.includeMonths.split(',').map(s => s.trim()).filter(Boolean)
+        : [];
+      const bundle = await loadV2Bundle(includeMonths);
+      if (!bundle) {
+        return res.status(200).json({ success: true, cloud: true, hasData: false, message: 'Bucket connected. Initial file pending.' });
+      }
+      if (bundle.isLegacyOrigin && action === 'migrateV2') {
+        await persistV2Split(bundle);
+      }
+      const assembled = assembleStateFromV2(bundle.manifest, bundle.core, bundle.community, bundle.services);
+      return res.status(200).json({
+        success: true,
+        cloud: true,
+        hasData: true,
+        mode: 'v2',
+        v2Meta: {
+          months: bundle.manifest.months || [],
+          archivedMonths: bundle.manifest.archivedMonths || [],
+          versions: bundle.manifest.versions || {},
+          loadedMonths: Object.keys(bundle.services || {}).sort()
+        },
+        data: assembled
+      });
     } catch (err) {
-      return res.status(200).json({ success: true, cloud: true, hasData: false, key: targetKey, message: 'Bucket connected. Initial file pending.', error: err.message });
+      return res.status(500).json({ success: false, error: err.message });
     }
   }
 
@@ -113,17 +379,231 @@ export default async function handler(req, res) {
     if (!s3) {
       return res.status(200).json({ success: true, cloud: false, message: 'Saved locally in browser only (R2 credentials not configured)' });
     }
+
     try {
       const rawPayload = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-      const { baseUpdatedAt, forceOverwrite, ...cleanPayload } = rawPayload;
-
-      if (!cleanPayload || typeof cleanPayload !== 'object') {
+      if (!rawPayload || typeof rawPayload !== 'object') {
         return res.status(400).json({ success: false, message: 'Payload tidak valid.' });
       }
 
-      const existingData = await readJsonFromR2(KEY);
+      // Action 1: Migrate legacy monolith into v2 shards idempotently
+      if (rawPayload.action === 'migrateV2') {
+        let existingManifest = await readJsonFromR2(V2_MANIFEST_KEY);
+        if (existingManifest) {
+          return res.status(200).json({ success: true, cloud: true, alreadyMigrated: true, manifest: existingManifest });
+        }
+        const legacy = await readJsonFromR2(LEGACY_KEY);
+        if (!legacy) {
+          return res.status(404).json({ success: false, message: 'Tidak ada data master untuk dimigrasi.' });
+        }
+        const split = splitMonolithIntoV2(legacy);
+        await persistV2Split(split);
+        return res.status(200).json({ success: true, cloud: true, migrated: true, manifest: split.manifest });
+      }
 
-      // Guard 1: Prevent stale/unloaded client from blindly overwriting existing cloud data
+      // Action 2: Archive or Unarchive a service month (RPM authorization verified)
+      if (rawPayload.action === 'archiveMonth' || rawPayload.action === 'unarchiveMonth') {
+        const monthKey = typeof rawPayload.monthKey === 'string' ? rawPayload.monthKey.trim() : '';
+        const requesterEmail = typeof rawPayload.requesterEmail === 'string' ? rawPayload.requesterEmail.trim().toLowerCase() : '';
+        if (!/^\d{4}-\d{2}$/.test(monthKey)) {
+          return res.status(400).json({ success: false, message: 'Format monthKey harus YYYY-MM.' });
+        }
+        const bundle = await loadV2Bundle([monthKey]);
+        if (!bundle) {
+          return res.status(404).json({ success: false, message: 'Manifest data Cloud belum ditemukan.' });
+        }
+        if (bundle.isLegacyOrigin) {
+          await persistV2Split(bundle);
+        }
+        const rpmList = (bundle.core?.rpmEmails || []).map(e => String(e).toLowerCase());
+        const isAllowed = requesterEmail === SUPER_ADMIN_EMAIL.toLowerCase() || rpmList.includes(requesterEmail);
+        if (!isAllowed) {
+          return res.status(403).json({ success: false, message: 'Hanya RPM Admin yang dapat mengarsipkan atau memulihkan bulan.' });
+        }
+
+        const archived = new Set(Array.isArray(bundle.manifest.archivedMonths) ? bundle.manifest.archivedMonths : []);
+        if (rawPayload.action === 'archiveMonth') archived.add(monthKey);
+        else archived.delete(monthKey);
+
+        bundle.manifest.archivedMonths = Array.from(archived).sort();
+        bundle.manifest.lastUpdated = new Date().toISOString();
+        bundle.manifest.updatedBy = requesterEmail;
+        await writeJsonToR2(V2_MANIFEST_KEY, bundle.manifest);
+        return res.status(200).json({
+          success: true,
+          cloud: true,
+          archivedMonths: bundle.manifest.archivedMonths,
+          months: bundle.manifest.months || []
+        });
+      }
+
+      // Path A: Granular Modular Delta Sync (v2_delta)
+      if (rawPayload.mode === 'v2_delta') {
+        const { changes = {}, baseVersions = {}, updatedBy = 'RPM', forceOverwrite = false, includeMonths = [] } = rawPayload;
+        const bundle = await loadV2Bundle(includeMonths);
+        const nowIso = new Date().toISOString();
+
+        if (!bundle) {
+          // Initialize from delta if brand new bucket
+          const initialMonolith = {
+            ...(changes.core || {}),
+            ...(changes.community || {}),
+            schedules: [],
+            setlists: {},
+            rundowns: {},
+            lastUpdated: nowIso,
+            updatedBy
+          };
+          Object.values(changes.services || {}).forEach(svc => {
+            if (Array.isArray(svc.schedules)) initialMonolith.schedules.push(...svc.schedules);
+            if (svc.setlists) Object.assign(initialMonolith.setlists, svc.setlists);
+            if (svc.rundowns) Object.assign(initialMonolith.rundowns, svc.rundowns);
+          });
+          const split = splitMonolithIntoV2(initialMonolith, nowIso, updatedBy);
+          await persistV2Split(split);
+          await writeJsonToR2(LEGACY_KEY, initialMonolith);
+          return res.status(200).json({
+            success: true,
+            cloud: true,
+            mode: 'v2_delta',
+            lastUpdated: nowIso,
+            v2Meta: {
+              months: split.manifest.months,
+              archivedMonths: split.manifest.archivedMonths,
+              versions: split.manifest.versions,
+              loadedMonths: split.manifest.months
+            }
+          });
+        }
+
+        if (bundle.isLegacyOrigin) {
+          await persistV2Split(bundle);
+        }
+
+        const manifest = bundle.manifest;
+        manifest.versions = manifest.versions || { core: manifest.lastUpdated, community: manifest.lastUpdated, services: {} };
+        manifest.versions.services = manifest.versions.services || {};
+
+        // Check optimistic concurrency ONLY per changed module
+        const conflictedModules = [];
+        if (!forceOverwrite) {
+          if (changes.core && manifest.versions.core && String(baseVersions.core || '') !== String(manifest.versions.core)) {
+            conflictedModules.push('core');
+          }
+          if (changes.community && manifest.versions.community && String(baseVersions.community || '') !== String(manifest.versions.community)) {
+            conflictedModules.push('community');
+          }
+          if (changes.services && typeof changes.services === 'object') {
+            for (const mk of Object.keys(changes.services)) {
+              const serverVer = manifest.versions.services[mk];
+              const clientVer = baseVersions.services?.[mk];
+              if (serverVer && String(clientVer || '') !== String(serverVer)) {
+                conflictedModules.push('services:' + mk);
+              }
+            }
+          }
+        }
+
+        if (conflictedModules.length > 0) {
+          const extraNeed = Object.keys(changes.services || {});
+          const freshBundle = await loadV2Bundle([...includeMonths, ...extraNeed]);
+          const assembled = assembleStateFromV2(freshBundle.manifest, freshBundle.core, freshBundle.community, freshBundle.services);
+          return res.status(409).json({
+            success: false,
+            code: 'VERSION_CONFLICT',
+            conflictedModules,
+            message: 'Ada pembaruan tim pada modul yang sama (' + conflictedModules.join(', ') + ').',
+            latestData: assembled,
+            v2Meta: {
+              months: freshBundle.manifest.months || [],
+              archivedMonths: freshBundle.manifest.archivedMonths || [],
+              versions: freshBundle.manifest.versions || {},
+              loadedMonths: Object.keys(freshBundle.services || {}).sort()
+            }
+          });
+        }
+
+        // Empty-wipe guard on core
+        if (changes.core && bundle.core && !forceOverwrite) {
+          const hadMembers = Array.isArray(bundle.core.teamMembers) && bundle.core.teamMembers.length > 0;
+          if (hadMembers && (!Array.isArray(changes.core.teamMembers) || changes.core.teamMembers.length === 0)) {
+            return res.status(400).json({ success: false, code: 'EMPTY_PAYLOAD_BLOCKED', message: 'Penyimpanan diblokir karena data anggota kosong.' });
+          }
+        }
+
+        const prevSnapshot = assembleStateFromV2(manifest, bundle.core, bundle.community, bundle.services);
+        await writeSafetyBackups(prevSnapshot);
+
+        const writes = [];
+        if (changes.core) {
+          const nextCore = { ...changes.core, updatedAt: nowIso, updatedBy };
+          bundle.core = nextCore;
+          manifest.versions.core = nowIso;
+          writes.push(writeJsonToR2(V2_CORE_KEY, nextCore));
+        }
+        if (changes.community) {
+          const nextComm = { ...changes.community, updatedAt: nowIso, updatedBy };
+          bundle.community = nextComm;
+          manifest.versions.community = nowIso;
+          writes.push(writeJsonToR2(V2_COMMUNITY_KEY, nextComm));
+        }
+        if (changes.services && typeof changes.services === 'object') {
+          const knownMonths = new Set(Array.isArray(manifest.months) ? manifest.months : []);
+          const archivedSet = new Set(Array.isArray(manifest.archivedMonths) ? manifest.archivedMonths : []);
+          for (const [mk, svcPayload] of Object.entries(changes.services)) {
+            if (!/^\d{4}-\d{2}$/.test(mk)) continue;
+            const nextSvc = {
+              monthKey: mk,
+              schedules: Array.isArray(svcPayload.schedules) ? svcPayload.schedules : [],
+              setlists: svcPayload.setlists && typeof svcPayload.setlists === 'object' ? svcPayload.setlists : {},
+              rundowns: svcPayload.rundowns && typeof svcPayload.rundowns === 'object' ? svcPayload.rundowns : {},
+              updatedAt: nowIso,
+              updatedBy
+            };
+            bundle.services[mk] = nextSvc;
+            knownMonths.add(mk);
+            // Unarchive automatically if someone actively edits an archived month
+            if (archivedSet.has(mk) && (nextSvc.schedules.length > 0 || Object.keys(nextSvc.setlists).length > 0)) {
+              archivedSet.delete(mk);
+            }
+            manifest.versions.services[mk] = nowIso;
+            writes.push(writeJsonToR2(v2ServiceKey(mk), nextSvc));
+          }
+          manifest.months = Array.from(knownMonths).sort();
+          manifest.archivedMonths = Array.from(archivedSet).sort();
+        }
+
+        manifest.lastUpdated = nowIso;
+        manifest.updatedBy = updatedBy;
+        writes.push(writeJsonToR2(V2_MANIFEST_KEY, manifest));
+
+        // Keep legacy key mirrored with active assembled state so legacy callers stay consistent
+        const nextAssembled = assembleStateFromV2(manifest, bundle.core, bundle.community, bundle.services);
+        writes.push(writeJsonToR2(LEGACY_KEY, nextAssembled));
+
+        await Promise.all(writes);
+        return res.status(200).json({
+          success: true,
+          cloud: true,
+          mode: 'v2_delta',
+          lastUpdated: nowIso,
+          v2Meta: {
+            months: manifest.months || [],
+            archivedMonths: manifest.archivedMonths || [],
+            versions: manifest.versions || {},
+            loadedMonths: Object.keys(bundle.services || {}).sort()
+          },
+          message: 'Changed module(s) synced to Cloudflare R2 successfully'
+        });
+      }
+
+      // Path B: Legacy Full-Snapshot POST (for older clients / recovery tools)
+      const { baseUpdatedAt, forceOverwrite, ...cleanPayload } = rawPayload;
+      const existingBundle = await loadV2Bundle();
+      const existingData = existingBundle
+        ? assembleStateFromV2(existingBundle.manifest, existingBundle.core, existingBundle.community, existingBundle.services)
+        : await readJsonFromR2(LEGACY_KEY);
+
       if (existingData && existingData.lastUpdated && !forceOverwrite) {
         if (!baseUpdatedAt) {
           return res.status(409).json({
@@ -143,7 +623,6 @@ export default async function handler(req, res) {
         }
       }
 
-      // Guard 2: Prevent wiping core arrays with empty payload accidentally
       if (existingData && !forceOverwrite) {
         const hadSchedules = Array.isArray(existingData.schedules) && existingData.schedules.length > 0;
         const hadMembers = Array.isArray(existingData.teamMembers) && existingData.teamMembers.length > 0;
@@ -161,67 +640,30 @@ export default async function handler(req, res) {
       const newLastUpdated = cleanPayload.lastUpdated || new Date().toISOString();
       cleanPayload.lastUpdated = newLastUpdated;
 
-      const { PutObjectCommand, HeadObjectCommand } = await import('@aws-sdk/client-s3');
-
-      // Rolling backup of previous cloud state before overwriting
       if (existingData) {
-        try {
-          await s3.send(new PutObjectCommand({
-            Bucket: BUCKET,
-            Key: BACKUP_KEY,
-            Body: JSON.stringify(existingData, null, 2),
-            ContentType: 'application/json',
-          }));
-          const dateTag = new Date().toISOString().slice(0, 10);
-          const dailyKey = `backups/rp_master_data_${dateTag}.json`;
-          let dailyExists = false;
-          try {
-            await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: dailyKey }));
-            dailyExists = true;
-          } catch {
-            dailyExists = false;
-          }
-          if (!dailyExists) {
-            await s3.send(new PutObjectCommand({
-              Bucket: BUCKET,
-              Key: dailyKey,
-              Body: JSON.stringify(existingData, null, 2),
-              ContentType: 'application/json',
-            }));
-          }
-          // Hourly rolling safety snapshot (max 1 write per hour)
-          const hourTag = new Date().toISOString().slice(0, 13).replace(/:/g, '');
-          const hourlyKey = `backups/rp_master_data_${hourTag}.json`;
-          let hourlyExists = false;
-          try {
-            await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: hourlyKey }));
-            hourlyExists = true;
-          } catch {
-            hourlyExists = false;
-          }
-          if (!hourlyExists) {
-            await s3.send(new PutObjectCommand({
-              Bucket: BUCKET,
-              Key: hourlyKey,
-              Body: JSON.stringify(existingData, null, 2),
-              ContentType: 'application/json',
-            }));
-          }
-        } catch (bkErr) {
-          console.warn('Backup warning (non-fatal):', bkErr.message);
-        }
+        await writeSafetyBackups(existingData);
       }
 
-      await s3.send(new PutObjectCommand({
-        Bucket: BUCKET,
-        Key: KEY,
-        Body: JSON.stringify(cleanPayload, null, 2),
-        ContentType: 'application/json',
-      }));
+      const split = splitMonolithIntoV2(cleanPayload, newLastUpdated, cleanPayload.updatedBy || 'RPM');
+      if (existingBundle?.manifest?.archivedMonths) {
+        split.manifest.archivedMonths = existingBundle.manifest.archivedMonths.filter(m => !split.services[m]);
+      }
+      await Promise.all([
+        persistV2Split(split),
+        writeJsonToR2(LEGACY_KEY, cleanPayload)
+      ]);
+
       return res.status(200).json({
         success: true,
         cloud: true,
+        mode: 'v2',
         lastUpdated: newLastUpdated,
+        v2Meta: {
+          months: split.manifest.months,
+          archivedMonths: split.manifest.archivedMonths,
+          versions: split.manifest.versions,
+          loadedMonths: split.manifest.months
+        },
         message: 'Data synced to Cloudflare R2 successfully'
       });
     } catch (err) {

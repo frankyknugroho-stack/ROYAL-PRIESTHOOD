@@ -2396,6 +2396,112 @@ function triggerDebouncedCloudSync() {
   }, 400);
 }
 
+function buildModularDeltaPayload(baseSnap, curState) {
+  const coreKeys = ['monthlyTheme', 'teamMembers', 'songBank', 'servicePositions', 'branches', 'rpmEmails', 'widescreenBanners'];
+  const commKeys = ['prayerRequests', 'swapRequests'];
+  const curMods = splitClientStateToModules(curState);
+  const baseMods = baseSnap ? splitClientStateToModules(baseSnap) : null;
+
+  const changes = {};
+  if (!baseMods || coreKeys.some(k => !sameSyncedVal(curState[k], baseSnap[k]))) {
+    changes.core = curMods.core;
+  }
+  if (!baseMods || commKeys.some(k => !sameSyncedVal(curState[k], baseSnap[k]))) {
+    changes.community = curMods.community;
+  }
+
+  const allSvcMonths = new Set([
+    ...Object.keys(curMods.services || {}),
+    ...(baseMods ? Object.keys(baseMods.services || {}) : [])
+  ]);
+  const changedServices = {};
+  allSvcMonths.forEach(mk => {
+    const curSvc = curMods.services[mk];
+    const baseSvc = baseMods ? baseMods.services[mk] : undefined;
+    if (!baseMods || !sameSyncedVal(curSvc, baseSvc)) {
+      if (curSvc) {
+        changedServices[mk] = curSvc;
+      } else if (baseSvc) {
+        changedServices[mk] = { monthKey: mk, schedules: [], setlists: {}, rundowns: {} };
+      }
+    }
+  });
+  if (Object.keys(changedServices).length > 0) {
+    changes.services = changedServices;
+  }
+  return changes;
+}
+
+function extractClientMonthKey(sch, fallbackMonth) {
+  if (!sch || typeof sch !== 'object') return fallbackMonth;
+  if (typeof sch.monthKey === 'string' && /^\d{4}-\d{2}$/.test(sch.monthKey)) return sch.monthKey;
+  if (typeof sch.date === 'string' && /^\d{4}-\d{2}/.test(sch.date)) return sch.date.slice(0, 7);
+  if (typeof sch.weekId === 'string' && /^\d{4}-\d{2}/.test(sch.weekId)) return sch.weekId.slice(0, 7);
+  const idMatch = /(20\d{2}-\d{2})/.exec(String(sch.id || ''));
+  return idMatch ? idMatch[1] : fallbackMonth;
+}
+
+function splitClientStateToModules(src) {
+  const fallbackMonth = new Date().toISOString().slice(0, 7);
+  const core = {
+    monthlyTheme: src.monthlyTheme,
+    teamMembers: src.teamMembers || [],
+    songBank: src.songBank || [],
+    servicePositions: src.servicePositions || [],
+    branches: src.branches || [],
+    rpmEmails: src.rpmEmails || [],
+    widescreenBanners: src.widescreenBanners || (typeof getWidescreenBanners === 'function' ? getWidescreenBanners() : [])
+  };
+  const community = {
+    prayerRequests: src.prayerRequests || [],
+    swapRequests: src.swapRequests || []
+  };
+
+  const scheduleMonthById = new Map();
+  const setlistMonthById = new Map();
+  const services = {};
+  function ensureMonthBucket(mk) {
+    if (!services[mk]) {
+      services[mk] = { monthKey: mk, schedules: [], setlists: {}, rundowns: {} };
+    }
+    return services[mk];
+  }
+
+  (Array.isArray(src.schedules) ? src.schedules : []).forEach(sch => {
+    const mk = extractClientMonthKey(sch, fallbackMonth);
+    scheduleMonthById.set(sch.id, mk);
+    if (typeof getEffectiveSetlistId === 'function') {
+      const effId = getEffectiveSetlistId(sch.id);
+      if (effId) setlistMonthById.set(effId, mk);
+    }
+    ensureMonthBucket(mk).schedules.push(sch);
+  });
+
+  const activeFallbackMonth = Object.keys(services).sort().pop() || fallbackMonth;
+  const resolveRecMonth = (k, rec) => {
+    if (rec && typeof rec.monthKey === 'string' && /^\d{4}-\d{2}$/.test(rec.monthKey)) return rec.monthKey;
+    if (scheduleMonthById.has(k)) return scheduleMonthById.get(k);
+    if (setlistMonthById.has(k)) return setlistMonthById.get(k);
+    if (rec?.scheduleId && scheduleMonthById.has(rec.scheduleId)) return scheduleMonthById.get(rec.scheduleId);
+    const m = /(20\d{2}-\d{2})/.exec(String(k || '') + ' ' + String(rec?.scheduleId || ''));
+    return m ? m[1] : activeFallbackMonth;
+  };
+
+  Object.entries(src.setlists || {}).forEach(([k, sl]) => {
+    const mk = resolveRecMonth(k, sl);
+    ensureMonthBucket(mk).setlists[k] = sl;
+  });
+  Object.entries(src.rundowns || {}).forEach(([k, rd]) => {
+    const mk = resolveRecMonth(k, rd);
+    ensureMonthBucket(mk).rundowns[k] = rd;
+  });
+
+  return { core, community, services };
+}
+
+window.__v2Meta = window.__v2Meta || { months: [], archivedMonths: [], loadedMonths: [], versions: { core: null, community: null, services: {} } };
+window.__extraIncludedMonths = window.__extraIncludedMonths || [];
+
 async function syncStateToCloud(options = {}) {
   const { forceOverwrite = false, conflictRetryCount = 0 } = options || {};
   clearTimeout(__cloudSyncTimer);
@@ -2428,24 +2534,46 @@ async function syncStateToCloud(options = {}) {
   try {
     await offloadInlineMediaInState(APP_STATE);
     const newUpdatedAt = new Date().toISOString();
-    const payload = {
-      monthlyTheme: APP_STATE.monthlyTheme,
-      schedules: APP_STATE.schedules,
-      setlists: APP_STATE.setlists,
-      rundowns: APP_STATE.rundowns,
-      songBank: APP_STATE.songBank,
-      teamMembers: APP_STATE.teamMembers,
-      prayerRequests: APP_STATE.prayerRequests,
-      swapRequests: APP_STATE.swapRequests || [],
-      servicePositions: APP_STATE.servicePositions || [],
-      branches: APP_STATE.branches,
-      rpmEmails: APP_STATE.rpmEmails,
-      widescreenBanners: APP_STATE.widescreenBanners || (typeof getWidescreenBanners === 'function' ? getWidescreenBanners() : []),
-      lastUpdated: newUpdatedAt,
-      baseUpdatedAt: window.__cloudBaseUpdatedAt,
-      forceOverwrite: !!forceOverwrite,
-      updatedBy: APP_STATE.currentUser?.email || 'RPM'
-    };
+    const baseSnap = loadSyncBaseSnapshot();
+    const hasV2Versions = !!(window.__v2Meta && window.__v2Meta.versions && (window.__v2Meta.versions.core || window.__v2Meta.versions.community));
+    let payload = null;
+
+    if (hasV2Versions && !forceOverwrite && baseSnap) {
+      const changes = buildModularDeltaPayload(baseSnap, APP_STATE);
+      if (Object.keys(changes).length === 0) {
+        window.__hasPendingLocalEdits = false;
+        saveSyncMeta({ hasPendingLocalEdits: false });
+        updateCloudSyncBadge('synced');
+        return;
+      }
+      payload = {
+        mode: 'v2_delta',
+        changes,
+        baseVersions: window.__v2Meta.versions || {},
+        includeMonths: window.__extraIncludedMonths || [],
+        forceOverwrite: false,
+        updatedBy: APP_STATE.currentUser?.email || 'RPM'
+      };
+    } else {
+      payload = {
+        monthlyTheme: APP_STATE.monthlyTheme,
+        schedules: APP_STATE.schedules,
+        setlists: APP_STATE.setlists,
+        rundowns: APP_STATE.rundowns,
+        songBank: APP_STATE.songBank,
+        teamMembers: APP_STATE.teamMembers,
+        prayerRequests: APP_STATE.prayerRequests,
+        swapRequests: APP_STATE.swapRequests || [],
+        servicePositions: APP_STATE.servicePositions || [],
+        branches: APP_STATE.branches,
+        rpmEmails: APP_STATE.rpmEmails,
+        widescreenBanners: APP_STATE.widescreenBanners || (typeof getWidescreenBanners === 'function' ? getWidescreenBanners() : []),
+        lastUpdated: newUpdatedAt,
+        baseUpdatedAt: window.__cloudBaseUpdatedAt,
+        forceOverwrite: !!forceOverwrite,
+        updatedBy: APP_STATE.currentUser?.email || 'RPM'
+      };
+    }
 
     const payloadBody = JSON.stringify(payload);
     if (payloadBody.length > 4 * 1024 * 1024) {
@@ -2463,6 +2591,7 @@ async function syncStateToCloud(options = {}) {
 
     if (res.status === 409) {
       const conflict = await res.json().catch(() => ({}));
+      if (conflict?.v2Meta) window.__v2Meta = conflict.v2Meta;
       if (conflict?.latestData) {
         if (window.__hasPendingLocalEdits && conflictRetryCount < 2) {
           mergeCloudWithPendingLocal(conflict.latestData);
@@ -2488,6 +2617,7 @@ async function syncStateToCloud(options = {}) {
     if (res.ok) {
       const result = await res.json();
       if (result.cloud) {
+        if (result.v2Meta) window.__v2Meta = result.v2Meta;
         window.__cloudBaseUpdatedAt = result.lastUpdated || newUpdatedAt;
         window.__hasPendingLocalEdits = false;
         saveSyncBaseSnapshot(APP_STATE);
@@ -2534,13 +2664,16 @@ async function loadStateFromCloud(options = {}) {
   const { background = false, suppressAutoPush = false } = options || {};
   try {
     __lastCloudFetchAt = Date.now();
-    const res = await fetch(`/api/sync?t=${Date.now()}`, {
+    const extraMonths = (window.__extraIncludedMonths || []).filter(Boolean);
+    const incParam = extraMonths.length ? `&includeMonths=${encodeURIComponent(extraMonths.join(','))}` : '';
+    const res = await fetch(`/api/sync?t=${Date.now()}${incParam}`, {
       cache: 'no-store',
       headers: { 'Cache-Control': 'no-cache, no-store' }
     });
     if (res.ok) {
       const result = await res.json();
       if (result.success && result.cloud) {
+        if (result.v2Meta) window.__v2Meta = result.v2Meta;
         if (result.hasData && result.data) {
           if (window.__hasPendingLocalEdits) {
             mergeCloudWithPendingLocal(result.data);
@@ -2581,21 +2714,161 @@ async function loadStateFromCloud(options = {}) {
 function updateCloudSyncBadge(status, missingKeys = []) {
   const badge = document.getElementById('cloudSyncIndicator');
   if (!badge) return;
+  const loadedCount = window.__v2Meta?.loadedMonths?.length || 0;
+  const archCount = window.__v2Meta?.archivedMonths?.length || 0;
+  const v2Info = loadedCount > 0 ? ` • Modular v2 (${loadedCount} bln aktif${archCount ? `, ${archCount} arsip` : ''})` : '';
   if (status === 'syncing') {
     badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span><span class="text-[10px] text-amber-300 font-bold hidden sm:inline">Syncing...</span>';
-    badge.title = 'Sedang menyinkronkan data ke Cloud...';
+    badge.title = 'Sedang menyinkronkan modul yang berubah ke Cloud...';
   } else if (status === 'pending') {
     badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span class="text-[10px] text-amber-300 font-bold hidden sm:inline">Pending Sync</span>';
     badge.title = 'Perubahan tersimpan di browser & menunggu koneksi ke Cloud (klik untuk sync ulang)';
   } else if (status === 'synced') {
     badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-[10px] text-emerald-300 font-bold hidden sm:inline">Cloud Synced</span>';
-    badge.title = 'Tersinkronisasi ke Cloudflare R2 Global';
+    badge.title = 'Tersinkronisasi ke Cloudflare R2 Global' + v2Info;
   } else {
     badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-400"></span><span class="text-[10px] text-blue-300 font-bold hidden sm:inline">Local Active</span>';
     const missingText = Array.isArray(missingKeys) && missingKeys.length > 0
       ? ' (Belum redeploy / variabel belum diset: ' + missingKeys.join(', ') + ')'
       : ' (Tersimpan aman di browser lokal)';
     badge.title = 'Mode Lokal' + missingText;
+  }
+}
+
+function formatMonthKeyLabel(mk) {
+  const parts = String(mk || '').split('-');
+  if (parts.length !== 2) return mk;
+  const months = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const mIdx = parseInt(parts[1], 10);
+  return `${months[mIdx] || parts[1]} ${parts[0]}`;
+}
+
+function openMonthArchiveManagerModal() {
+  const meta = window.__v2Meta || {};
+  const allMonths = Array.from(new Set([
+    ...(meta.months || []),
+    ...Object.keys(splitClientStateToModules(APP_STATE).services || {})
+  ])).sort().reverse();
+  const archivedSet = new Set(meta.archivedMonths || []);
+  const loadedSet = new Set(meta.loadedMonths || []);
+  const activeCount = allMonths.filter(m => !archivedSet.has(m)).length;
+  const rpm = isRPM();
+
+  const rowsHtml = allMonths.map(mk => {
+    const isArch = archivedSet.has(mk);
+    const isLoadedInView = loadedSet.has(mk) || !(isArch) || (window.__extraIncludedMonths || []).includes(mk);
+    const label = formatMonthKeyLabel(mk);
+    return `
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-white/[0.04] border border-white/10 text-xs">
+        <div class="flex items-center gap-2.5">
+          <span class="text-lg">${isArch ? '📦' : '📅'}</span>
+          <div>
+            <div class="font-bold text-sm">${escapeHtml(label)} <span class="text-[10px] opacity-60 font-mono">(${escapeHtml(mk)})</span></div>
+            <div class="text-[11px] opacity-75">
+              ${isArch
+                ? (isLoadedInView ? 'Terarsip di R2 (sedang dimuat sementara)' : 'Terarsip aman di R2 (tidak membebani loading awal)')
+                : 'Bulan Aktif (dimuat otomatis)'}
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${isArch && !isLoadedInView ? `<button onclick="loadArchivedServiceMonth('${escapeJsArg(mk)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold">👁️ Muat & Lihat</button>` : ''}
+          ${rpm && !isArch && activeCount > 1 ? `<button onclick="archiveServiceMonth('${escapeJsArg(mk)}')" class="px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold">📦 Arsipkan</button>` : ''}
+          ${rpm && isArch ? `<button onclick="unarchiveServiceMonth('${escapeJsArg(mk)}')" class="px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-bold">♻️ Aktifkan Lagi</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  openModal('📦 Manajemen Modul & Arsip Bulan (R2)', `
+    <div class="space-y-4 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
+      <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs leading-relaxed">
+        <strong>Penyimpanan Modular Aktif:</strong> Data dipecah menjadi modul <em>Core</em> (Tim, Song Bank, Banner), <em>Community</em> (Prayer Wall, Tukar Jadwal), dan <em>Services per Bulan</em>. Arsip bulan lama tetap aman di Cloudflare R2 dan bisa dimuat kapan saja.
+      </div>
+      <div class="space-y-2">
+        ${rowsHtml || '<div class="p-4 text-center opacity-70">Belum ada daftar bulan tercatat.</div>'}
+      </div>
+    </div>
+  `);
+}
+
+async function loadArchivedServiceMonth(monthKey) {
+  try {
+    showToast(`Memuat arsip ${formatMonthKeyLabel(monthKey)} dari R2...`);
+    const res = await fetch(`/api/sync?month=${encodeURIComponent(monthKey)}&t=${Date.now()}`, { cache: 'no-store' });
+    const json = await res.json();
+    if (!res.ok || !json.hasData || !json.serviceData) {
+      return showToast(json.message || 'Data arsip bulan tidak ditemukan.');
+    }
+    const svc = json.serviceData;
+    const schIds = new Set((APP_STATE.schedules || []).map(s => s.id));
+    (svc.schedules || []).forEach(s => {
+      if (!schIds.has(s.id)) APP_STATE.schedules.push(s);
+    });
+    Object.assign(APP_STATE.setlists, svc.setlists || {});
+    Object.assign(APP_STATE.rundowns, svc.rundowns || {});
+    if (!window.__extraIncludedMonths.includes(monthKey)) {
+      window.__extraIncludedMonths.push(monthKey);
+    }
+    saveSyncBaseSnapshot(APP_STATE);
+    saveState(true);
+    closeModal();
+    renderCurrentView();
+    showToast(`✓ Arsip ${formatMonthKeyLabel(monthKey)} berhasil dimuat ke tampilan.`);
+  } catch (err) {
+    showToast('Gagal memuat arsip: ' + err.message);
+  }
+}
+
+function archiveServiceMonth(monthKey) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengarsipkan bulan.');
+  openConfirmActionModal(
+    '📦 Arsipkan Bulan Layanan',
+    `Arsipkan data jadwal, setlist, dan rundown <strong>${escapeHtml(formatMonthKeyLabel(monthKey))}</strong>?<br><span class="text-xs opacity-80">Data tidak dihapus — tetap tersimpan di Cloud R2 dan bisa dibuka kapan saja lewat tombol Arsip Bulan.</span>`,
+    async () => {
+      try {
+        const res = await fetch('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'archiveMonth',
+            monthKey,
+            requesterEmail: APP_STATE.currentUser?.email || ''
+          })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) return showToast(json.message || 'Gagal mengarsipkan bulan.');
+        window.__extraIncludedMonths = (window.__extraIncludedMonths || []).filter(m => m !== monthKey);
+        await loadStateFromCloud();
+        openMonthArchiveManagerModal();
+        showToast(`📦 ${formatMonthKeyLabel(monthKey)} dipindahkan ke arsip R2.`);
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      }
+    },
+    'Ya, Arsipkan'
+  );
+}
+
+async function unarchiveServiceMonth(monthKey) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengaktifkan arsip.');
+  try {
+    const res = await fetch('/api/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'unarchiveMonth',
+        monthKey,
+        requesterEmail: APP_STATE.currentUser?.email || ''
+      })
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return showToast(json.message || 'Gagal mengaktifkan kembali.');
+    await loadStateFromCloud();
+    openMonthArchiveManagerModal();
+    showToast(`✓ ${formatMonthKeyLabel(monthKey)} aktif kembali.`);
+  } catch (err) {
+    showToast('Error: ' + err.message);
   }
 }
 
@@ -5607,6 +5880,7 @@ function renderScheduleTab() {
             <button onclick="openCreateNewSetlistModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ BUAT SETLIST BARU</button>
           ` : ''}
           <button onclick="openMonthlyEdifikasiModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">📖 EDIFIKASI BULANAN</button>
+          <button onclick="openMonthArchiveManagerModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15 flex items-center gap-1.5"><span>📦</span><span>Arsip Bulan</span>${(window.__v2Meta?.archivedMonths?.length || 0) > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-rpGold text-black text-[10px] font-extrabold">${window.__v2Meta.archivedMonths.length}</span>` : ''}</button>
           <button onclick="openSwapModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold">Ajukan Tukar Jadwal</button>
           <button onclick="shareFullMonthWhatsApp()" class="px-3.5 py-2 rounded-full wa-green-btn text-xs font-bold">SHARE to WA</button>
         </div>
