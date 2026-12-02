@@ -73,6 +73,27 @@
     html.light .text-emerald-200, html.light .text-emerald-300 {
       color: #065F46 !important;
     }
+    html.light .text-rose-200, html.light .text-rose-300, html.light .text-red-300 {
+      color: #BE123C !important;
+    }
+    html.light .text-sky-200, html.light .text-sky-300, html.light .text-blue-200, html.light .text-blue-300 {
+      color: #1D4ED8 !important;
+    }
+    html.light .text-cyan-200, html.light .text-cyan-300 {
+      color: #0E7490 !important;
+    }
+    html.light .text-purple-200, html.light .text-purple-300 {
+      color: #6D28D9 !important;
+    }
+    html.light #appModal .text-white\/80,
+    html.light #appModal .text-white\/90,
+    html.light #appModal .text-gray-200,
+    html.light #appModal .text-gray-300 {
+      color: #1E293B !important;
+    }
+    html.light #appModal .text-gray-400 {
+      color: #475569 !important;
+    }
     html.light .text-rpGold {
       color: #B45309 !important;
     }
@@ -408,7 +429,7 @@ const APP_ASSETS = {
         <button onclick="adjustFontSize(0.08)" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold hover:bg-white/10 transition" aria-label="Perbesar Font">A+</button>
       </div>
 
-      <button onclick="openWhitelistManagerModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center transition shrink-0" title="Cloud Whitelist Manager (Option + W)" aria-label="Cloud Whitelist Manager">
+      <button id="headerWhitelistBtn" onclick="openWhitelistManagerModal()" class="hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center transition shrink-0" title="Cloud Whitelist Manager (Option + W)" aria-label="Cloud Whitelist Manager">
         <span class="text-xs sm:text-sm">🛡️</span>
       </button>
       <button onclick="toggleTheme()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center transition shrink-0" title="Ganti Dark / Light Mode" aria-label="Ganti Dark / Light Mode">
@@ -452,8 +473,8 @@ const APP_ASSETS = {
       <div id="mobileUserCard"></div>
       
       <!-- Mobile Quick Actions: Whitelist & Theme -->
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="openWhitelistManagerModal(); toggleMobileDrawer();" class="p-2.5 rounded-xl apple-card-soft hover:border-rpGold/40 flex items-center gap-2 text-xs font-semibold transition">
+      <div id="mobileQuickActionsGrid" class="grid grid-cols-2 gap-2">
+        <button id="mobileWhitelistBtn" onclick="openWhitelistManagerModal(); toggleMobileDrawer();" class="hidden p-2.5 rounded-xl apple-card-soft hover:border-rpGold/40 flex items-center gap-2 text-xs font-semibold transition">
           <span class="text-base">🛡️</span>
           <span>Whitelist</span>
         </button>
@@ -538,7 +559,7 @@ const APP_ASSETS = {
         <div id="widescreenBannerDots" class="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-20"></div>
 
         <!-- RPM Upload Button -->
-        <div class="absolute top-2.5 right-3 sm:top-4 sm:right-6 z-20">
+        <div id="bannerManageBtnWrap" class="hidden absolute top-2.5 right-3 sm:top-4 sm:right-6 z-20">
           <button onclick="openManageBannersModal()" class="px-2.5 py-1 sm:px-4 sm:py-2 rounded-full bg-black/80 hover:bg-black/95 backdrop-blur-md border border-rpGold/40 text-rpGold text-[9px] sm:text-xs font-bold flex items-center gap-1.5 shadow-2xl transition hover:scale-105 cursor-pointer">
             <span>📷</span> <span class="hidden sm:inline">Kelola / Upload Slide (1920×600)</span><span class="sm:hidden">Upload Slide</span>
           </button>
@@ -2329,8 +2350,24 @@ function applyAssetsAndTheme() {
   if (fLabelMobile) fLabelMobile.textContent = scaleText;
 
   renderAuthHeader();
+  refreshAdminOnlyUiVisibility();
   renderHeroSlide();
   highlightNav();
+}
+
+function refreshAdminOnlyUiVisibility() {
+  const rpm = isRPM();
+  const wlBtn = document.getElementById('headerWhitelistBtn');
+  if (wlBtn) wlBtn.classList.toggle('hidden', !rpm);
+  const mobWlBtn = document.getElementById('mobileWhitelistBtn');
+  if (mobWlBtn) mobWlBtn.classList.toggle('hidden', !rpm);
+  const mobGrid = document.getElementById('mobileQuickActionsGrid');
+  if (mobGrid) {
+    mobGrid.classList.toggle('grid-cols-2', rpm);
+    mobGrid.classList.toggle('grid-cols-1', !rpm);
+  }
+  const bannerWrap = document.getElementById('bannerManageBtnWrap');
+  if (bannerWrap) bannerWrap.classList.toggle('hidden', !rpm);
 }
 
 function toggleTheme() {
@@ -2451,6 +2488,7 @@ function renderNavigationMenu() {
 
 function renderAuthHeader() {
   renderNavigationMenu();
+  refreshAdminOnlyUiVisibility();
   const slot = document.getElementById('authHeaderSlot');
   const mobileSlot = document.getElementById('mobileUserCard');
   const u = APP_STATE.currentUser;
@@ -2726,7 +2764,7 @@ function handleLoginGateBackdropClick() {
   if (modal && modal.__allowClose) {
     closeLoginGateModal();
   } else {
-    showToast('Silakan Sign in Google atau klik Lanjut sebagai Tamu.');
+    showToast('Silakan klik tombol Sign in with Google untuk masuk.');
   }
 }
 
@@ -2887,6 +2925,9 @@ let __wlRoleFilter = 'ALL';
 let __wlBranchFilter = 'ALL';
 
 async function openWhitelistManagerModal(initialTab = 'list') {
+  if (!isRPM()) {
+    return showToast('Akses ditolak: Hanya RPM Admin yang dapat mengelola Cloud Whitelist.');
+  }
   if (initialTab) __wlActiveTab = initialTab;
 
   const modalBox = document.getElementById('modalBox');
@@ -3153,6 +3194,7 @@ function openEditMemberFromWhitelist(email) {
   }
 
   // Open the full Edit Profil modal
+  window.__returnToWhitelistOnEditDone = true;
   openEditMemberModal(m.id);
 }
 
@@ -3180,33 +3222,33 @@ function renderWlCardItem(item) {
   }
 
   const posChips = memPositions.slice(0, 4).map(p => 
-    `<span class="px-2 py-0.5 rounded-md bg-white/[0.08] text-white/90 text-[10px] font-medium">${p}</span>`
+    `<span class="px-2 py-0.5 rounded-md bg-white/[0.08] text-white/90 text-[10px] font-medium">${escapeHtml(p)}</span>`
   ).join(' ');
   const morePos = memPositions.length > 4 ? `<span class="text-[10px] text-rpGold font-bold">+${memPositions.length - 4}</span>` : '';
 
   const branchChips = memBranches.map(b => {
     const brObj = (APP_STATE.branches || []).find(x => x.id === b);
     const label = brObj ? brObj.shortName : b;
-    return `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-semibold">${label}</span>`;
+    return `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[10px] font-semibold">${escapeHtml(label)}</span>`;
   }).join(' ');
 
-  const inviteBtn = `<button onclick="openInviteWhatsAppModal('${item.email}')" class="px-3 py-1.5 rounded-full wa-green-btn font-bold text-[11px] flex items-center gap-1.5 shadow transition hover:scale-105 cursor-pointer" title="Kirim Undangan WhatsApp"><span>📲</span> <span class="hidden sm:inline">Invite WA</span><span class="sm:hidden">WA</span></button>`;
+  const inviteBtn = `<button onclick="openInviteWhatsAppModal('${escapeJsArg(item.email)}')" class="px-3 py-1.5 rounded-full wa-green-btn font-bold text-[11px] flex items-center gap-1.5 shadow transition hover:scale-105 cursor-pointer" title="Kirim Undangan WhatsApp"><span>📲</span> <span class="hidden sm:inline">Invite WA</span><span class="sm:hidden">WA</span></button>`;
 
   const deleteBtn = !isMaster 
-    ? `<button onclick="confirmRemoveWhitelistEmail('${item.email}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/35 border border-rose-500/30 font-bold text-[11px] transition cursor-pointer" title="Hapus dari Whitelist">Hapus</button>`
+    ? `<button onclick="confirmRemoveWhitelistEmail('${escapeJsArg(item.email)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/35 border border-rose-500/30 font-bold text-[11px] transition cursor-pointer" title="Hapus dari Whitelist">Hapus</button>`
     : '';
 
   return `
-    <div onclick="openEditMemberFromWhitelist('${item.email}')" class="p-3 sm:p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] hover:border-rpGold/50 border border-white/10 transition space-y-2 cursor-pointer group" title="Klik untuk edit profil ${nickname || item.email}">
+    <div onclick="openEditMemberFromWhitelist('${escapeJsArg(item.email)}')" class="p-3 sm:p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] hover:border-rpGold/50 border border-white/10 transition space-y-2 cursor-pointer group" title="Klik untuk edit profil ${escapeHtml(nickname || item.email)}">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-8 h-8 rounded-full bg-gradient-to-br from-rpGold/30 to-amber-600/30 border border-rpGold/40 text-rpGold font-extrabold flex items-center justify-center text-xs shrink-0 shadow-sm group-hover:scale-105 transition">
-            ${initial}
+            ${escapeHtml(initial)}
           </div>
           <div class="min-w-0">
             <div class="font-bold text-white text-xs sm:text-sm flex flex-wrap items-center gap-1.5 group-hover:text-rpGold transition">
-              <span class="truncate">${item.email}</span>
-              ${nickname ? `<span class="text-rpGold font-normal text-xs">(${nickname})</span>` : ''}
+              <span class="truncate">${escapeHtml(item.email)}</span>
+              ${nickname ? `<span class="text-rpGold font-normal text-xs">(${escapeHtml(nickname)})</span>` : ''}
               <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 group-hover:bg-rpGold group-hover:text-black font-semibold text-gray-300 transition">✏️ Edit Profil</span>
             </div>
             <div class="flex items-center gap-2 mt-0.5">
@@ -3366,6 +3408,7 @@ function selectAllWlPills(type, selectAll) {
 }
 
 async function addWhitelistEmail() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menambah email Whitelist.');
   const emailInput = document.getElementById("wlNewEmail");
   const nameInput = document.getElementById("wlNewName");
   const roleInput = document.getElementById("wlNewRole");
@@ -3428,7 +3471,7 @@ async function addWhitelistEmail() {
         nickname: name,
         positions: finalPositions,
         branches: finalBranches,
-        requesterEmail: APP_STATE.currentUser?.email || MASTER_SUPER_ADMIN
+        requesterEmail: APP_STATE.currentUser?.email || ""
       })
     });
     const data = await res.json();
@@ -3452,6 +3495,7 @@ async function addWhitelistEmail() {
 }
 
 function confirmRemoveWhitelistEmail(email) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menghapus Whitelist.');
   const isMaster = email.toLowerCase() === MASTER_SUPER_ADMIN.toLowerCase();
   if (isMaster) return showToast('Super Admin utama tidak dapat dihapus.');
 
@@ -3481,22 +3525,36 @@ function confirmRemoveWhitelistEmail(email) {
 }
 
 async function executeRemoveWhitelistEmail(email) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menghapus Whitelist.');
+  const lower = (email || '').toLowerCase().trim();
+  if (!lower || lower === MASTER_SUPER_ADMIN.toLowerCase()) {
+    return showToast('Super Admin utama tidak dapat dihapus.');
+  }
+  let removed = false;
   try {
     const res = await fetch(WHITELIST_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "remove",
-        email: email,
-        requesterEmail: MASTER_SUPER_ADMIN
+        email: lower,
+        requesterEmail: APP_STATE.currentUser?.email || ""
       })
     });
     const data = await res.json();
-    showToast(data.message || ("Email " + email + " dihapus."));
+    if (!res.ok || data.success === false) {
+      return showToast(data.message || "Gagal menghapus email dari Cloud Whitelist.");
+    }
+    removed = true;
+    showToast(data.message || ("Email " + lower + " dihapus."));
   } catch (err) {
-    APP_STATE.rpmEmails = APP_STATE.rpmEmails.filter(function(x) { return x.toLowerCase() !== email.toLowerCase(); });
+    removed = true;
+    showToast("Email " + lower + " dihapus secara lokal.");
+  }
+  if (removed) {
+    APP_STATE.rpmEmails = (APP_STATE.rpmEmails || []).filter(function(x) { return x.toLowerCase() !== lower; });
+    APP_STATE.teamMembers = (APP_STATE.teamMembers || []).filter(function(m) { return (m.email || '').toLowerCase() !== lower; });
     saveState();
-    showToast("Email " + email + " dihapus secara lokal.");
   }
   syncStateToCloud();
   renderCurrentView();
@@ -3505,7 +3563,7 @@ async function executeRemoveWhitelistEmail(email) {
 }
 
 window.addEventListener("keydown", function(e) {
-  if (e.altKey && (e.key === "w" || e.key === "W")) {
+  if (e.altKey && (e.key === "w" || e.key === "W") && isRPM()) {
     e.preventDefault();
     openWhitelistManagerModal();
   }
@@ -3514,6 +3572,7 @@ window.addEventListener("keydown", function(e) {
 let headerTapCount = 0;
 let headerTapTimer = null;
 function handleTripleTapAdmin() {
+  if (!isRPM()) return;
   headerTapCount++;
   if (headerTapCount === 1) {
     headerTapTimer = setTimeout(function() { headerTapCount = 0; }, 600);
@@ -4906,36 +4965,47 @@ function renderScheduleTab() {
     </div>
   `).join('');
 
-  const swapsHtml = (APP_STATE.swapRequests || []).map(sw => `
+  const uEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
+  const uNick = (APP_STATE.currentUser?.nickname || '').toLowerCase();
+  const swapsHtml = (APP_STATE.swapRequests || []).map(sw => {
+    const canDeleteSwap = isRPM()
+      || (uEmail && sw.requesterEmail && sw.requesterEmail.toLowerCase() === uEmail)
+      || (uNick && sw.requester && sw.requester.toLowerCase() === uNick);
+    return `
     <div class="apple-card-soft p-4 flex flex-col gap-3">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="space-y-1 text-xs">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="font-bold text-sm text-rpGold">${sw.requester} → ${sw.replacement}</span>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${sw.status === 'Disetujui RPM' ? 'bg-emerald-500/20 text-emerald-300' : (sw.status === 'Ditolak' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300')}">${sw.status}</span>
+            <span class="font-bold text-sm text-rpGold">${escapeHtml(sw.requester)} → ${escapeHtml(sw.replacement)}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${sw.status === 'Disetujui RPM' ? 'bg-emerald-500/20 text-emerald-300' : (sw.status === 'Ditolak' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300')}">${escapeHtml(sw.status)}</span>
           </div>
-          <div>Dari tugas <strong>${sw.requester}</strong> pada <strong>${sw.fromDate}</strong> (${sw.fromSession}) ditukar dengan <strong>${sw.replacement}</strong> pada <strong>${sw.toDate}</strong> (${sw.toSession}).</div>
-          <div class="opacity-70">Alasan: ${sw.reason || '-'}</div>
+          <div>Dari tugas <strong>${escapeHtml(sw.requester)}</strong> pada <strong>${escapeHtml(sw.fromDate)}</strong> (${escapeHtml(sw.fromSession)}) ditukar dengan <strong>${escapeHtml(sw.replacement)}</strong> pada <strong>${escapeHtml(sw.toDate)}</strong> (${escapeHtml(sw.toSession)}).</div>
+          <div class="opacity-70">Alasan: ${escapeHtml(sw.reason || '-')}</div>
         </div>
         ${isRPM() && sw.status === 'Menunggu Verifikasi Admin' ? `
           <div class="flex items-center gap-2 shrink-0">
-            <button onclick="verifySwapRequest('${sw.id}', 'Disetujui RPM')" class="px-3 py-1.5 rounded-full bg-emerald-500 text-black text-xs font-bold">Setujui</button>
-            <button onclick="verifySwapRequest('${sw.id}', 'Ditolak')" class="px-3 py-1.5 rounded-full bg-rose-500/25 text-rose-200 text-xs font-bold">Tolak</button>
+            <button onclick="verifySwapRequest('${escapeJsArg(sw.id)}', 'Disetujui RPM')" class="px-3 py-1.5 rounded-full bg-emerald-500 text-black text-xs font-bold">Setujui</button>
+            <button onclick="verifySwapRequest('${escapeJsArg(sw.id)}', 'Ditolak')" class="px-3 py-1.5 rounded-full bg-rose-500/25 text-rose-200 text-xs font-bold">Tolak</button>
           </div>` : ''}
       </div>
       <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
-        <button onclick="copySwapRequestAnnouncement('${sw.id}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold transition flex items-center gap-1">
+        <button onclick="copySwapRequestAnnouncement('${escapeJsArg(sw.id)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold transition flex items-center gap-1">
           <span>📋</span><span>Salin Pengumuman WA</span>
         </button>
-        <button onclick="shareSwapRequestToGroup('${sw.id}')" class="px-3 py-1.5 rounded-full wa-green-btn text-[11px] font-bold transition flex items-center gap-1">
+        <button onclick="shareSwapRequestToGroup('${escapeJsArg(sw.id)}')" class="px-3 py-1.5 rounded-full wa-green-btn text-[11px] font-bold transition flex items-center gap-1">
           <span>📲</span><span>Share ke WA Group</span>
         </button>
-        <button onclick="sendSwapRequestToCsRp('${sw.id}')" class="px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold transition flex items-center gap-1">
+        <button onclick="sendSwapRequestToCsRp('${escapeJsArg(sw.id)}')" class="px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold transition flex items-center gap-1">
           <span>💬</span><span>Kirim Update ke CS RP</span>
         </button>
+        ${canDeleteSwap ? `
+          <button onclick="confirmDeleteSwapRequest('${escapeJsArg(sw.id)}')" class="ml-auto px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[11px] font-bold transition">
+            🗑️ Batalkan / Hapus
+          </button>` : ''}
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   return `
     <div class="space-y-6">
@@ -4946,9 +5016,11 @@ function renderScheduleTab() {
           <p class="text-xs sm:text-sm opacity-75 mt-1">Pilih tab cabang atau susun sesi baru dengan kalender tanggal & jam.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="openSmartCalendarGeneratorModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-[#090C11] shadow-lg flex items-center gap-1.5"><span class="text-sm">⚡</span> <span>Smart Calendar Generator</span></button>
-          <button onclick="openNewSessionModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ Jadwal / Sesi Baru</button>
-          <button onclick="openCreateNewSetlistModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ BUAT SETLIST BARU</button>
+          ${isRPM() ? `
+            <button onclick="openSmartCalendarGeneratorModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-[#090C11] shadow-lg flex items-center gap-1.5"><span class="text-sm">⚡</span> <span>Smart Calendar Generator</span></button>
+            <button onclick="openNewSessionModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ Jadwal / Sesi Baru</button>
+            <button onclick="openCreateNewSetlistModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ BUAT SETLIST BARU</button>
+          ` : ''}
           <button onclick="openMonthlyEdifikasiModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">📖 EDIFIKASI BULANAN</button>
           <button onclick="openSwapModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold">Ajukan Tukar Jadwal</button>
           <button onclick="shareFullMonthWhatsApp()" class="px-3.5 py-2 rounded-full wa-green-btn text-xs font-bold">SHARE to WA</button>
@@ -5043,9 +5115,12 @@ function renderScheduleSessionCard(sch) {
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
-        <button onclick="openSetlistForSchedule('${sch.id}')" class="px-3 py-1 rounded-full bg-rpGold text-[#090C11] text-[11px] font-bold">Setlist</button>
-        <button onclick="openSwapModal('${sch.id}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">Tukar</button>
-        ${isRPM() ? `<button onclick="openEditScheduleModal('${sch.id}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">Edit Formasi</button>` : ''}
+        <button onclick="openSetlistForSchedule('${escapeJsArg(sch.id)}')" class="px-3 py-1 rounded-full bg-rpGold text-[#090C11] text-[11px] font-bold">Setlist</button>
+        <button onclick="openSwapModal('${escapeJsArg(sch.id)}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">Tukar</button>
+        ${isRPM() ? `
+          <button onclick="openEditScheduleModal('${escapeJsArg(sch.id)}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">Edit Formasi</button>
+          <button onclick="confirmDeleteScheduleSession('${escapeJsArg(sch.id)}')" class="ml-auto px-3 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[11px] font-bold">Hapus</button>
+        ` : ''}
       </div>
     </div>`;
 }
@@ -5138,6 +5213,57 @@ function collectPositionMultiSelectRows() {
   return result;
 }
 
+function confirmDeleteScheduleSession(schId) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menghapus jadwal.');
+  if ((APP_STATE.schedules || []).length <= 1) {
+    return showToast('Minimal harus ada 1 jadwal aktif.');
+  }
+  const sch = (APP_STATE.schedules || []).find(s => s.id === schId);
+  if (!sch) return;
+  const br = APP_STATE.branches.find(b => b.id === sch.branchId);
+  const label = `${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})`;
+  openConfirmActionModal(
+    '⚠️ Hapus Jadwal Pelayanan',
+    `Apakah Anda yakin ingin menghapus jadwal <strong>${escapeHtml(label)}</strong>?<br><span class="text-xs opacity-80">Setlist dan Rundown yang terkait dengan sesi ini juga akan ikut terhapus.</span>`,
+    () => {
+      APP_STATE.schedules = (APP_STATE.schedules || []).filter(s => s.id !== schId);
+      if (APP_STATE.setlists) delete APP_STATE.setlists[schId];
+      if (APP_STATE.rundowns) delete APP_STATE.rundowns[schId];
+      const fallbackId = APP_STATE.schedules[0]?.id || '';
+      if (APP_STATE.selectedScheduleId === schId) APP_STATE.selectedScheduleId = fallbackId;
+      if (APP_STATE.selectedSetlistScheduleId === schId) APP_STATE.selectedSetlistScheduleId = fallbackId;
+      if (APP_STATE.selectedRundownScheduleId === schId) APP_STATE.selectedRundownScheduleId = fallbackId;
+      saveState();
+      renderCurrentView();
+      showToast('Jadwal pelayanan berhasil dihapus.');
+    },
+    'Ya, Hapus Jadwal'
+  );
+}
+
+function confirmDeleteSwapRequest(swapId) {
+  const sw = (APP_STATE.swapRequests || []).find(x => x.id === swapId);
+  if (!sw) return;
+  const uEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
+  const uNick = (APP_STATE.currentUser?.nickname || '').toLowerCase();
+  const allowed = isRPM()
+    || (uEmail && sw.requesterEmail && sw.requesterEmail.toLowerCase() === uEmail)
+    || (uNick && sw.requester && sw.requester.toLowerCase() === uNick);
+  if (!allowed) return showToast('Anda hanya dapat membatalkan pengajuan tukar jadwal Anda sendiri.');
+
+  openConfirmActionModal(
+    '⚠️ Hapus Pengajuan Tukar Jadwal',
+    `Yakin ingin membatalkan / menghapus pengajuan tukar antara <strong>${escapeHtml(sw.requester)}</strong> dan <strong>${escapeHtml(sw.replacement)}</strong>?`,
+    () => {
+      APP_STATE.swapRequests = (APP_STATE.swapRequests || []).filter(x => x.id !== swapId);
+      saveState();
+      renderCurrentView();
+      showToast('Pengajuan tukar jadwal dihapus.');
+    },
+    'Ya, Batalkan'
+  );
+}
+
 function applyPresetSession(type) {
   if (type === 'doa-selasa') {
     const brSel = document.getElementById('sessBranch');
@@ -5159,6 +5285,7 @@ function applyPresetSession(type) {
 }
 
 function openNewSessionModal() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menambah jadwal baru.');
   const branchOpts = APP_STATE.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
   openModal('Buat Jadwal / Sesi Ibadah Baru', `
     <div class="space-y-4 text-xs sm:text-sm">
@@ -5828,25 +5955,30 @@ function renderSetlistTab() {
 
   const segments = ["Penyembahan Awal", "Pujian", "Penyembahan Intim", "Song After Sermon", "Closing"];
 
+  const cmtUserEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
+  const cmtUserNick = (APP_STATE.currentUser?.nickname || '').toLowerCase();
   const songsHtml = (sl.songs || []).map((song, idx) => {
     const thumb = getYoutubeThumb(song.youtubeUrl);
-    const commentsHtml = (song.comments || []).map(c =>
-      `<div class="text-[11px] bg-white/[0.04] rounded-xl px-3 py-1.5"><span class="font-bold text-rpGold">${c.author}</span> <span class="opacity-60">(${c.role})</span>: ${c.text}</div>`
-    ).join("");
+    const commentsHtml = (song.comments || []).map((c, cIdx) => {
+      const canDelCmt = isRPM()
+        || (cmtUserEmail && c.authorEmail && c.authorEmail.toLowerCase() === cmtUserEmail)
+        || (cmtUserNick && c.author && c.author.toLowerCase() === cmtUserNick);
+      return `<div class="text-[11px] bg-white/[0.04] rounded-xl px-3 py-1.5 flex items-center justify-between gap-2"><div><span class="font-bold text-rpGold">${escapeHtml(c.author)}</span> <span class="opacity-60">(${escapeHtml(c.role)})</span>: ${escapeHtml(c.text)}</div>${canDelCmt ? `<button onclick="confirmDeleteSongComment('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', ${cIdx})" class="text-rose-300 hover:text-rose-400 font-bold shrink-0 px-1.5" title="Hapus komentar">✕</button>` : ''}</div>`;
+    }).join("");
 
     return `
       <div class="apple-card-soft p-4 sm:p-5 space-y-3 border border-white/[0.09] lyrics-print-item">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <img src="${thumb}" alt="${song.title}" class="no-print w-16 h-12 rounded-xl object-cover border border-white/10 shrink-0" />
+            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(song.title)}" class="no-print w-16 h-12 rounded-xl object-cover border border-white/10 shrink-0" />
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-bold uppercase">${song.segment || "Pujian"}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold">Key: ${song.key || "-"}</span>
-                <span class="text-[11px] opacity-75">Lead: <strong>${song.leadBy || "-"}</strong></span>
+                <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-bold uppercase">${escapeHtml(song.segment || "Pujian")}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold">Key: ${escapeHtml(song.key || "-")}</span>
+                <span class="text-[11px] opacity-75">Lead: <strong>${escapeHtml(song.leadBy || "-")}</strong></span>
               </div>
-              <h4 class="text-base font-bold mt-1">${idx + 1}. ${song.title}${song.artist ? ` <span class="text-xs font-normal opacity-70">— ${song.artist}</span>` : ''}</h4>
-              <div class="text-xs opacity-75">Nuansa: <strong>${song.nuance || "-"}</strong></div>
+              <h4 class="text-base font-bold mt-1">${idx + 1}. ${escapeHtml(song.title)}${song.artist ? ` <span class="text-xs font-normal opacity-70">— ${escapeHtml(song.artist)}</span>` : ''}</h4>
+              <div class="text-xs opacity-75">Nuansa: <strong>${escapeHtml(song.nuance || "-")}</strong></div>
             </div>
           </div>
 
@@ -5854,30 +5986,30 @@ function renderSetlistTab() {
             ${(function() {
               const vers = getSongVersions(song);
               if (vers.length > 0) {
-                return vers.map(v => `<a href="${v.url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-amber-200 flex items-center gap-1 border border-white/10"><span class="text-rpGold font-bold">▶</span> ${v.label} ↗</a>`).join('');
+                return vers.map(v => `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-amber-200 flex items-center gap-1 border border-white/10"><span class="text-rpGold font-bold">▶</span> ${escapeHtml(v.label)} ↗</a>`).join('');
               }
-              return song.youtubeUrl ? `<a href="${song.youtubeUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">YouTube ↗</a>` : '';
+              return song.youtubeUrl ? `<a href="${escapeHtml(song.youtubeUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">YouTube ↗</a>` : '';
             })()}
             ${editable ? `
-              <button onclick="openEditSetlistSongModal('${sch.id}', '${song.id}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">Edit</button>
-              <button onclick="deleteSetlistSong('${sch.id}', '${song.id}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-bold">Hapus</button>
+              <button onclick="openEditSetlistSongModal('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">Edit</button>
+              <button onclick="deleteSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-bold">Hapus</button>
             ` : ""}
           </div>
         </div>
 
         <div class="no-print text-xs bg-black/20 rounded-xl p-3 space-y-1">
-          <div><span class="font-bold text-rpGoldSoft">Tujuan Lagu:</span> ${song.purpose || "-"}</div>
-          ${(typeof getSongChords === 'function' && getSongChords(song)) ? `<div><span class="font-bold text-rpGold">🎹 Kunci / Chord:</span> <span class="font-mono">${getSongChords(song)}</span></div>` : ''}
+          <div><span class="font-bold text-rpGoldSoft">Tujuan Lagu:</span> ${escapeHtml(song.purpose || "-")}</div>
+          ${(typeof getSongChords === 'function' && getSongChords(song)) ? `<div><span class="font-bold text-rpGold">🎹 Kunci / Chord:</span> <span class="font-mono">${escapeHtml(getSongChords(song))}</span></div>` : ''}
         </div>
 
-        <div class="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-black/25 rounded-2xl p-4 sm:p-5 border border-white/[0.06] md:columns-2 lg:columns-3 md:gap-8 lg:gap-10 [column-fill:balance]">${song.lyrics || ""}</div>
+        <div class="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-black/25 rounded-2xl p-4 sm:p-5 border border-white/[0.06] md:columns-2 lg:columns-3 md:gap-8 lg:gap-10 [column-fill:balance]">${escapeHtml(song.lyrics || "")}</div>
 
         <div class="no-print space-y-2 pt-1">
           <div class="text-[11px] font-bold opacity-75">Catatan & Komentar Tim (${(song.comments || []).length})</div>
           <div class="space-y-1.5">${commentsHtml || '<div class="text-[11px] opacity-50">Belum ada komentar pada lagu ini.</div>'}</div>
           <div class="flex items-center gap-2 pt-1">
-            <input id="cmtInput_${song.id}" type="text" placeholder="Tulis komentar atau catatan untuk lagu ini..." class="flex-1 px-3 py-1.5 rounded-full bg-black/25 border border-white/15 text-xs" />
-            <button onclick="addSongComment('${sch.id}', '${song.id}')" class="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold">Kirim</button>
+            <input id="cmtInput_${escapeHtml(song.id)}" type="text" placeholder="Tulis komentar atau catatan untuk lagu ini..." class="flex-1 px-3 py-1.5 rounded-full bg-black/25 border border-white/15 text-xs" />
+            <button onclick="addSongComment('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold">Kirim</button>
           </div>
         </div>
       </div>`;
@@ -5915,7 +6047,7 @@ function renderSetlistTab() {
             <select onchange="openSetlistForSchedule(this.value)" class="px-3.5 py-2 rounded-full bg-white/[0.07] border border-white/15 text-xs font-semibold">
               ${schOptions}
             </select>
-            <button onclick="openCreateNewSetlistModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ BUAT SETLIST BARU</button>
+            ${rpmUser ? `<button onclick="openCreateNewSetlistModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ BUAT SETLIST BARU</button>` : ''}
             ${rpmUser ? `<button onclick="openEditScheduleModal('${sch.id}')" class="px-4 py-2 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold border border-rpGold/30">✏️ EDIT FORMASI</button>` : ""}
             <button onclick="openMonthlyEdifikasiModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">📖 EDIFIKASI BULANAN</button>
             <button onclick="openWhatsAppBriefingModal('${sch.id}')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow"><span>📢</span> <span>Briefing WA (3-Pintu)</span></button>
@@ -6556,10 +6688,19 @@ function saveEditedSetlistSong(schId, itemId) {
 function deleteSetlistSong(schId, itemId) {
   if (!canEditSetlist()) return showToast('Hanya WL / MD atau RPM yang dapat menghapus lagu.');
   const sl = ensureSetlistRecord(schId);
-  sl.songs = (sl.songs || []).filter(s => s.id !== itemId);
-  saveState();
-  renderCurrentView();
-  showToast('Lagu dihapus dari setlist.');
+  const song = (sl.songs || []).find(s => s.id === itemId);
+  if (!song) return;
+  openConfirmActionModal(
+    '⚠️ Hapus Lagu dari Setlist',
+    `Yakin ingin menghapus lagu <strong>"${escapeHtml(song.title)}"</strong> dari setlist ibadah ini?`,
+    () => {
+      sl.songs = (sl.songs || []).filter(s => s.id !== itemId);
+      saveState();
+      renderCurrentView();
+      showToast('Lagu dihapus dari setlist.');
+    },
+    'Ya, Hapus Lagu'
+  );
 }
 
 function addSongComment(schId, itemId) {
@@ -6572,12 +6713,38 @@ function addSongComment(schId, itemId) {
   song.comments = song.comments || [];
   song.comments.push({
     author: APP_STATE.currentUser?.nickname || 'Anggota',
+    authorEmail: (APP_STATE.currentUser?.email || '').toLowerCase(),
     role: isRPM() ? 'RPM' : (APP_STATE.currentUser?.role || 'General'),
     text
   });
   saveState();
   renderCurrentView();
   showToast('Komentar ditambahkan.');
+}
+
+function confirmDeleteSongComment(schId, itemId, cIdx) {
+  const sl = ensureSetlistRecord(schId);
+  const song = (sl.songs || []).find(s => s.id === itemId);
+  const cmt = song?.comments?.[cIdx];
+  if (!cmt) return;
+  const uEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
+  const uNick = (APP_STATE.currentUser?.nickname || '').toLowerCase();
+  const allowed = isRPM()
+    || (uEmail && cmt.authorEmail && cmt.authorEmail.toLowerCase() === uEmail)
+    || (uNick && cmt.author && cmt.author.toLowerCase() === uNick);
+  if (!allowed) return showToast('Hanya penulis komentar atau RPM yang dapat menghapus komentar ini.');
+
+  openConfirmActionModal(
+    '⚠️ Hapus Komentar Lagu',
+    `Hapus komentar dari <strong>${escapeHtml(cmt.author)}</strong>?<div class="mt-2 p-2.5 rounded-xl bg-black/30 text-xs italic">"${escapeHtml(cmt.text)}"</div>`,
+    () => {
+      song.comments.splice(cIdx, 1);
+      saveState();
+      renderCurrentView();
+      showToast('Komentar dihapus.');
+    },
+    'Ya, Hapus'
+  );
 }
 
 function openEditNarrativesModal(schId) {
@@ -6645,6 +6812,7 @@ function clearSetlistYoutubePlaylist(schId) {
 
 // 1. BUAT SETLIST BARU MODAL
 function openCreateNewSetlistModal() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat membuat setlist/jadwal baru.');
   const branchOptions = APP_STATE.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join("");
   openModal("Buat Setlist Ibadah Baru", `
     <div class="space-y-4 text-xs sm:text-sm">
@@ -7443,7 +7611,10 @@ function buildTeamBriefingText(schId) {
   const sound = (sch.assignments?.['Sound System'] || [rd.crewSummary?.soundLight || 'Tim Sound']).join(', ');
   const usher = rd.crewSummary?.usher || 'Tim Usher';
 
-  const dresscode = ed.dresscode || 'Earth tone (cream, beige, cokelat, atau warna natural) • Semi-formal, rapi, dan sopan';
+  const dcPalette = (ed.dresscode && typeof ed.dresscode === 'object') ? (ed.dresscode.palette || '') : (typeof ed.dresscode === 'string' ? ed.dresscode : '');
+  const dcStyle = (ed.dresscode && typeof ed.dresscode === 'object') ? (ed.dresscode.style || '') : '';
+  const dresscode = [dcPalette || sch.dresscodePalette, dcStyle || sch.dresscodeNote].filter(Boolean).join(' • ') || 'Earth tone (cream, beige, cokelat, atau warna natural) • Semi-formal, rapi, dan sopan';
+  const heartAttitude = ed.teamHandout?.heartAttitude || ed.heartDirection || '';
 
   let txt = `*BRIEFING LENGKAP TIM PELAYAN — ROYAL PRIESTHOOD MDC*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
@@ -7451,7 +7622,7 @@ function buildTeamBriefingText(schId) {
   txt += `📖 *Tema Bulanan:* ${APP_STATE.monthlyTheme.title}\n`;
   txt += `🕊️ *Subtema Mingguan:* ${ed.subtheme || '-'}\n`;
   txt += `📜 *Ayat Utama:* ${ed.mainVerse || 'Matius 1:18–25'}\n`;
-  if (ed.heartDirection) txt += `❤️ *Arah Sikap Hati:* ${ed.heartDirection}\n`;
+  if (heartAttitude) txt += `❤️ *Arah Sikap Hati:* ${heartAttitude}\n`;
   txt += `\n`;
 
   txt += `👔 *PANDUAN DRESSCODE:*\n`;
@@ -7652,8 +7823,8 @@ function renderSongBankCardsHtml() {
     const versionPills = versions.length > 0
       ? `<div class="flex flex-wrap gap-1.5 pt-1">
           ${versions.map(v => `
-            <a href="${v.url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/20 text-white text-[11px] font-semibold border border-white/10 flex items-center gap-1 transition">
-              <span class="text-rpGold font-bold">▶</span> ${v.label} ↗
+            <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/20 text-white text-[11px] font-semibold border border-white/10 flex items-center gap-1 transition">
+              <span class="text-rpGold font-bold">▶</span> ${escapeHtml(v.label)} ↗
             </a>
           `).join('')}
         </div>`
@@ -7663,16 +7834,16 @@ function renderSongBankCardsHtml() {
       <div class="apple-card-soft p-4 sm:p-5 flex flex-col justify-between gap-3 border border-white/[0.08] hover:border-rpGold/30 transition">
         <div class="space-y-3">
           <div class="relative rounded-2xl overflow-hidden aspect-video bg-black/40 border border-white/10">
-            <img src="${thumb}" alt="${sb.title}" class="w-full h-full object-cover" />
+            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(sb.title)}" class="w-full h-full object-cover" />
             <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${sb.tempoCategory === 'Lagu Cepat' ? 'bg-amber-400 text-black' : 'bg-sky-400 text-black'}">
-              ${sb.tempoCategory}
+              ${escapeHtml(sb.tempoCategory)}
             </span>
-            ${versions.length === 1 && sb.youtubeUrl ? `<a href="${sb.youtubeUrl}" target="_blank" rel="noopener noreferrer" class="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-full bg-black/80 hover:bg-black text-white text-[11px] font-bold">▶ Preview</a>` : ''}
+            ${versions.length === 1 && sb.youtubeUrl ? `<a href="${escapeHtml(sb.youtubeUrl)}" target="_blank" rel="noopener noreferrer" class="absolute bottom-2.5 right-2.5 px-3 py-1 rounded-full bg-black/80 hover:bg-black text-white text-[11px] font-bold">▶ Preview</a>` : ''}
           </div>
 
           <div>
-            <h3 class="text-base font-bold leading-snug">${sb.title}</h3>
-            <div class="text-xs opacity-70">${sb.artist || 'MDC Worship'}</div>
+            <h3 class="text-base font-bold leading-snug">${escapeHtml(sb.title)}</h3>
+            <div class="text-xs opacity-70">${escapeHtml(sb.artist || 'MDC Worship')}</div>
             ${versionPills}
           </div>
 
@@ -7683,8 +7854,13 @@ function renderSongBankCardsHtml() {
         </div>
 
         <div class="flex items-center justify-between gap-2 pt-3 border-t border-white/10">
-          <button onclick="openSongBankLyricsModal('${sb.id}')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">Lihat Lirik</button>
-          ${canEditSetlist() ? `<button onclick="openEditSongBankModal('${sb.id}')" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold">Edit Master & Versi</button>` : ''}
+          <button onclick="openSongBankLyricsModal('${escapeJsArg(sb.id)}')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">Lihat Lirik</button>
+          ${canEditSetlist() ? `
+            <div class="flex items-center gap-1.5">
+              <button onclick="openEditSongBankModal('${escapeJsArg(sb.id)}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold">Edit</button>
+              <button onclick="confirmDeleteSongBank('${escapeJsArg(sb.id)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-xs font-bold">Hapus</button>
+            </div>
+          ` : ''}
         </div>
       </div>`;
   }).join('');
@@ -7721,7 +7897,7 @@ function renderSongBankTab() {
           <button onclick="setSongBankFilter('Lagu Lambat')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'Lagu Lambat' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Lagu Lambat</button>
         </div>
         <div class="relative sm:w-80">
-          <input type="text" id="songBankSearchInput" value="${APP_STATE.songBankSearch || ''}" oninput="onSongBankSearchInput(this.value)" placeholder="🔍 Cari judul, artis, lirik, atau versi..." class="w-full pl-4 pr-4 py-2 rounded-full bg-white/[0.06] border border-white/15 text-xs focus:border-rpGold focus:outline-none transition" />
+          <input type="text" id="songBankSearchInput" value="${escapeHtml(APP_STATE.songBankSearch || '')}" oninput="onSongBankSearchInput(this.value)" placeholder="🔍 Cari judul, artis, lirik, atau versi..." class="w-full pl-4 pr-4 py-2 rounded-full bg-white/[0.06] border border-white/15 text-xs focus:border-rpGold focus:outline-none transition" />
         </div>
       </div>
 
@@ -7744,10 +7920,10 @@ function openSongBankLyricsModal(id) {
   openModal(`${sb.title} — ${sb.tempoCategory}`, `
     <div class="space-y-3 text-xs sm:text-sm">
       <div class="flex flex-wrap gap-1.5">
-        ${(sb.usageHistory || []).map(h => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${h.wl} • Key ${h.keyUsed} (${h.date})</span>`).join('')}
+        ${(sb.usageHistory || []).map(h => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${escapeHtml(h.wl)} • Key ${escapeHtml(h.keyUsed)} (${escapeHtml(h.date)})</span>`).join('')}
       </div>
-      ${sb.chords ? `<div class="p-3 rounded-xl bg-rpGold/10 border border-rpGold/25 text-xs font-mono"><span class="font-bold text-rpGold font-sans">🎹 Kunci / Progresi Chord:</span> ${sb.chords}</div>` : ''}
-      <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed bg-black/25 p-4 rounded-2xl border border-white/10">${sb.lyrics || ''}</pre>
+      ${sb.chords ? `<div class="p-3 rounded-xl bg-rpGold/10 border border-rpGold/25 text-xs font-mono"><span class="font-bold text-rpGold font-sans">🎹 Kunci / Progresi Chord:</span> ${escapeHtml(sb.chords)}</div>` : ''}
+      <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed bg-black/25 p-4 rounded-2xl border border-white/10">${escapeHtml(sb.lyrics || '')}</pre>
     </div>
   `);
 }
@@ -7842,9 +8018,9 @@ function openEditSongBankModal(id) {
 
   const versionRowsHtml = (versions.length ? versions : [{ label: 'Versi Utama', url: sb.youtubeUrl || '' }]).map((v, i) => `
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center">
-      <input type="text" placeholder="Label (misal: JPCC / Akustik)" value="${v.label}" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
+      <input type="text" placeholder="Label (misal: JPCC / Akustik)" value="${escapeHtml(v.label)}" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
       <div class="sm:col-span-2 flex items-center gap-1.5">
-        <input type="url" placeholder="https://youtu.be/..." value="${v.url}" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
+        <input type="url" placeholder="https://youtu.be/..." value="${escapeHtml(v.url)}" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
         ${i > 0 ? `<button type="button" onclick="this.closest('.version-row').remove()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-xs shrink-0">✕</button>` : ''}
       </div>
     </div>
@@ -7855,7 +8031,7 @@ function openEditSongBankModal(id) {
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Judul Lagu</label>
-          <input id="sbEdTitle" type="text" value="${sb.title}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="sbEdTitle" type="text" value="${escapeHtml(sb.title)}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Kategori Tempo</label>
@@ -7867,7 +8043,7 @@ function openEditSongBankModal(id) {
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Artis / Versi</label>
-        <input id="sbEdArtist" type="text" value="${sb.artist || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+        <input id="sbEdArtist" type="text" value="${escapeHtml(sb.artist || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
 
       <!-- MULTI-VERSION YOUTUBE BUILDER -->
@@ -7884,15 +8060,15 @@ function openEditSongBankModal(id) {
 
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord Dasar (Opsional)</label>
-        <input id="sbEdChords" type="text" value="${sb.chords || ''}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
+        <input id="sbEdChords" type="text" value="${escapeHtml(sb.chords || '')}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Lirik Lengkap (Bisa sertakan chord di atas/dalam lirik)</label>
-        <textarea id="sbEdLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs">${sb.lyrics || ''}</textarea>
+        <textarea id="sbEdLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs">${escapeHtml(sb.lyrics || '')}</textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
-        <button onclick="saveEditedSongBank('${sb.id}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Perubahan</button>
+        <button onclick="saveEditedSongBank('${escapeJsArg(sb.id)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Perubahan</button>
       </div>
     </div>
   `);
@@ -7916,10 +8092,42 @@ function saveEditedSongBank(id) {
   sb.versions = versions;
   sb.youtubeUrl = versions.length > 0 ? versions[0].url : sb.youtubeUrl;
 
+  let syncedCount = 0;
+  Object.values(APP_STATE.setlists || {}).forEach(sl => {
+    (sl.songs || []).forEach(s => {
+      if (s.songId === id) {
+        s.title = sb.title;
+        s.artist = sb.artist;
+        s.chords = sb.chords;
+        s.lyrics = sb.lyrics;
+        s.youtubeUrl = sb.youtubeUrl;
+        s.versions = structuredClone(sb.versions || []);
+        syncedCount++;
+      }
+    });
+  });
+
   saveState();
   closeModal();
   renderCurrentView();
-  showToast('Master lagu diperbarui.');
+  showToast(syncedCount > 0 ? `Master lagu diperbarui & disinkronkan ke ${syncedCount} setlist.` : 'Master lagu diperbarui.');
+}
+
+function confirmDeleteSongBank(id) {
+  if (!canEditSetlist()) return showToast('Hanya WL / MD atau RPM yang dapat menghapus lagu dari Song Bank.');
+  const sb = (APP_STATE.songBank || []).find(x => x.id === id);
+  if (!sb) return;
+  openConfirmActionModal(
+    '⚠️ Hapus Lagu dari Song Bank',
+    `Yakin ingin menghapus lagu <strong>"${escapeHtml(sb.title)}"</strong> (${escapeHtml(sb.artist || 'MDC Worship')}) dari Master Song Bank?`,
+    () => {
+      APP_STATE.songBank = (APP_STATE.songBank || []).filter(x => x.id !== id);
+      saveState();
+      renderCurrentView();
+      showToast(`"${sb.title}" dihapus dari Song Bank.`);
+    },
+    'Ya, Hapus Lagu'
+  );
 }
 
 // 5. SERVICE RUNDOWN (SERVICE COORDINATOR, MULTIMEDIA, SOUND SYSTEM, EO + PRINTABLE RUNDOWN)
@@ -9067,11 +9275,21 @@ function saveEditedRundownRow(schId, idx) {
 }
 
 function deleteRundownRow(schId, idx) {
+  if (!canEditRundown()) return showToast('Anda tidak memiliki izin mengubah rundown.');
   const rd = ensureRundownRecord(schId);
-  rd.items.splice(idx, 1);
-  saveState();
-  renderCurrentView();
-  showToast('Segmen rundown dihapus.');
+  const row = rd.items?.[idx];
+  if (!row) return;
+  openConfirmActionModal(
+    '⚠️ Hapus Segmen Rundown',
+    `Yakin ingin menghapus segmen rundown <strong>"${escapeHtml(row.segment || 'Segmen')}"</strong> (${escapeHtml(row.time || '-')})?`,
+    () => {
+      rd.items.splice(idx, 1);
+      saveState();
+      renderCurrentView();
+      showToast('Segmen rundown dihapus.');
+    },
+    'Ya, Hapus Segmen'
+  );
 }
 
 
@@ -9113,13 +9331,13 @@ function renderTeamListHtml() {
     const isSelf = uEmail && (m.email || '').toLowerCase() === uEmail;
     const canEdit = isRPM() || isSelf;
     const posBadges = (m.positions || []).map(p =>
-      `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-semibold">${p}</span>`
+      `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-semibold">${escapeHtml(p)}</span>`
     ).join('');
 
     const branchBadges = (m.branches || ['putat']).map(b => {
       const brObj = (APP_STATE.branches || []).find(x => x.id === b);
       const label = brObj ? brObj.shortName : b;
-      return `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold uppercase">${label}</span>`;
+      return `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold uppercase">${escapeHtml(label)}</span>`;
     }).join('');
 
     let photoUrl = m.photo || m.avatarUrl || m.avatar;
@@ -9136,22 +9354,22 @@ function renderTeamListHtml() {
     const isOnline = typeof isMemberOnline === 'function' && isMemberOnline(m.email, m.nickname);
     const photoHtml = `
       <div class="relative shrink-0">
-        <img src="${photoUrl}" alt="${m.nickname}" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(m.nickname || 'Member')}&background=E5B567&color=090C11&bold=true';" class="w-12 h-12 rounded-full object-cover border-2 ${isOnline ? 'border-emerald-400' : 'border-rpGold/40'} shadow-sm" />
+        <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(m.nickname)}" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(m.nickname || 'Member')}&background=E5B567&color=090C11&bold=true';" class="w-12 h-12 rounded-full object-cover border-2 ${isOnline ? 'border-emerald-400' : 'border-rpGold/40'} shadow-sm" />
         ${isOnline ? '<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#0B0F17]" title="Sedang Online"></span>' : ''}
       </div>`;
 
     return `
-      <div onclick="openMemberDetailModal('${m.id}')" class="apple-card-soft p-4 rounded-2xl flex flex-col justify-between gap-3 hover:border-rpGold/50 hover:shadow-lg cursor-pointer transition group">
+      <div onclick="openMemberDetailModal('${escapeJsArg(m.id)}')" class="apple-card-soft p-4 rounded-2xl flex flex-col justify-between gap-3 hover:border-rpGold/50 hover:shadow-lg cursor-pointer transition group">
         <div class="flex items-start gap-3.5">
           ${photoHtml}
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-sm font-bold truncate group-hover:text-rpGold transition">${m.nickname}</span>
-              <span class="text-xs opacity-60 truncate">(${m.fullName})</span>
+              <span class="text-sm font-bold truncate group-hover:text-rpGold transition">${escapeHtml(m.nickname)}</span>
+              <span class="text-xs opacity-60 truncate">(${escapeHtml(m.fullName)})</span>
               ${isSelf ? '<span class="px-2 py-0.5 rounded-full bg-rpGold text-[#090C11] text-[10px] font-extrabold">Saya</span>' : ''}
               ${isOnline ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Online</span></span>' : ''}
             </div>
-            ${m.birthday ? `<div class="text-[10px] opacity-60 mt-0.5">🎂 Ultah: ${m.birthday}</div>` : ''}
+            ${m.birthday ? `<div class="text-[10px] opacity-60 mt-0.5">🎂 Ultah: ${escapeHtml(m.birthday)}</div>` : ''}
           </div>
         </div>
 
@@ -9162,7 +9380,7 @@ function renderTeamListHtml() {
           </div>
           ${canEdit ? `
             <div class="flex items-center justify-end gap-1.5 pt-1">
-              <button onclick="event.stopPropagation(); openEditMemberModal('${m.id}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold">Edit</button>
+              <button onclick="event.stopPropagation(); openEditMemberModal('${escapeJsArg(m.id)}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold">Edit</button>
               ${isRPM() ? `<button onclick="event.stopPropagation(); confirmDeleteMember('${m.id}')" class="px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 text-[11px] font-bold">Hapus</button>` : ''}
             </div>
           ` : ''}
@@ -9218,7 +9436,7 @@ function renderTeamTab() {
         <div class="flex flex-wrap items-center gap-2">
           ${isRPM() ? `<button onclick="openManagePositionsModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">+ Kategori Pelayanan</button>` : ''}
           ${isRPM() ? `<button onclick="openManageRpmModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">Kelola RPM</button>` : ''}
-          <button onclick="openNewMemberModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ Tambah Member</button>
+          ${isRPM() ? `<button onclick="openNewMemberModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ Tambah Member</button>` : ''}
         </div>
       </div>
 
@@ -9260,33 +9478,33 @@ function openMemberDetailModal(memberId) {
   openModal(`${m.nickname} — ${m.fullName}`, `
     <div class="space-y-4 text-xs sm:text-sm">
       <div class="flex flex-wrap gap-1.5">
-        ${(m.positions || []).map(p => `<span class="px-3 py-1 rounded-full bg-rpGold/20 text-rpGold text-xs font-bold">${p}</span>`).join('')}
+        ${(m.positions || []).map(p => `<span class="px-3 py-1 rounded-full bg-rpGold/20 text-rpGold text-xs font-bold">${escapeHtml(p)}</span>`).join('')}
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 apple-card-soft p-4 text-xs">
-        <div><span class="opacity-60 block">Nama Lengkap</span><strong>${m.fullName || '-'}</strong></div>
-        <div><span class="opacity-60 block">Nama Panggilan</span><strong>${m.nickname || '-'}</strong></div>
-        <div><span class="opacity-60 block">No HP / WA</span><strong>${m.phone || '-'}</strong></div>
-        <div><span class="opacity-60 block">Email Gmail</span><strong>${m.email || '-'}</strong></div>
-        <div><span class="opacity-60 block">Instagram</span><strong>${m.instagram || '-'}</strong></div>
-        <div><span class="opacity-60 block">TikTok</span><strong>${m.tiktok || '-'}</strong></div>
-        <div><span class="opacity-60 block">Kontak Lain yang Bisa Dihubungi</span><strong>${m.altContact || '-'}</strong></div>
-        <div><span class="opacity-60 block">Hobi</span><strong>${m.hobby || '-'}</strong></div>
-        <div class="sm:col-span-2"><span class="opacity-60 block">Lagu Favorit</span><strong>${m.favoriteSong || '-'}</strong></div>
-        <div class="sm:col-span-2"><span class="opacity-60 block">Cabang Pelayanan</span><strong>${(m.branches || ['putat']).map(b => {
+        <div><span class="opacity-60 block">Nama Lengkap</span><strong>${escapeHtml(m.fullName || '-')}</strong></div>
+        <div><span class="opacity-60 block">Nama Panggilan</span><strong>${escapeHtml(m.nickname || '-')}</strong></div>
+        <div><span class="opacity-60 block">No HP / WA</span><strong>${escapeHtml(m.phone || '-')}</strong></div>
+        <div><span class="opacity-60 block">Email Gmail</span><strong>${escapeHtml(m.email || '-')}</strong></div>
+        <div><span class="opacity-60 block">Instagram</span><strong>${escapeHtml(m.instagram || '-')}</strong></div>
+        <div><span class="opacity-60 block">TikTok</span><strong>${escapeHtml(m.tiktok || '-')}</strong></div>
+        <div><span class="opacity-60 block">Kontak Lain yang Bisa Dihubungi</span><strong>${escapeHtml(m.altContact || '-')}</strong></div>
+        <div><span class="opacity-60 block">Hobi</span><strong>${escapeHtml(m.hobby || '-')}</strong></div>
+        <div class="sm:col-span-2"><span class="opacity-60 block">Lagu Favorit</span><strong>${escapeHtml(m.favoriteSong || '-')}</strong></div>
+        <div class="sm:col-span-2"><span class="opacity-60 block">Cabang Pelayanan</span><strong>${escapeHtml((m.branches || ['putat']).map(b => {
           const brObj = (APP_STATE.branches || []).find(x => x.id === b);
           return brObj ? brObj.shortName : b;
-        }).join(', ') || '-'}</strong></div>
-        <div class="sm:col-span-2"><span class="opacity-60 block">Notes</span><strong>${m.notes || '-'}</strong></div>
+        }).join(', ') || '-')}</strong></div>
+        <div class="sm:col-span-2"><span class="opacity-60 block">Notes</span><strong>${escapeHtml(m.notes || '-')}</strong></div>
       </div>
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
-        <button onclick="openInviteWhatsAppModal('${m.email}')" class="px-3.5 py-1.5 rounded-full wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow transition hover:scale-105">
+        <button onclick="openInviteWhatsAppModal('${escapeJsArg(m.email)}')" class="px-3.5 py-1.5 rounded-full wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow transition hover:scale-105">
           <span>📲</span> <span>Kirim Undangan WA</span>
         </button>
         ${canEdit ? `
-          <button onclick="closeModal(); openEditMemberModal('${m.id}')" class="gold-pill-btn px-4 py-1.5 rounded-full text-xs font-bold">Edit Profil</button>
+          <button onclick="closeModal(); openEditMemberModal('${escapeJsArg(m.id)}')" class="gold-pill-btn px-4 py-1.5 rounded-full text-xs font-bold">Edit Profil</button>
         ` : ''}
         ${isRPM() ? `
-          <button onclick="confirmDeleteMember('${m.id}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 text-xs font-bold">Hapus</button>
+          <button onclick="confirmDeleteMember('${escapeJsArg(m.id)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 text-xs font-bold">Hapus</button>
         ` : ''}
       </div>
     </div>
@@ -9439,6 +9657,7 @@ function collectMemberFormValues() {
 }
 
 function openNewMemberModal() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menambah anggota baru.');
   openModal('Tambah Member Baru ke RP TEAM', `
     ${buildMemberFormHtml({ role: 'GENERAL', positions: ['Singers'] })}
     <div class="flex justify-end gap-2 pt-4">
@@ -9470,13 +9689,22 @@ function openEditMemberModal(memberId) {
   openModal(`Edit Profil — ${m.nickname}`, `
     ${buildMemberFormHtml(m)}
     <div class="flex items-center justify-between gap-2 pt-4 border-t border-white/10">
-      ${isRPM() ? `<button onclick="confirmDeleteMember('${m.id}')" class="px-4 py-2 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 text-xs font-bold">🗑️ Hapus Member</button>` : '<div></div>'}
+      ${isRPM() ? `<button onclick="confirmDeleteMember('${escapeJsArg(m.id)}')" class="px-4 py-2 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 text-xs font-bold">🗑️ Hapus Member</button>` : '<div></div>'}
       <div class="flex items-center gap-2">
-        <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
-        <button onclick="saveEditedMember('${m.id}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Perubahan</button>
+        <button onclick="cancelMemberEditModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
+        <button onclick="saveEditedMember('${escapeJsArg(m.id)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Perubahan</button>
       </div>
     </div>
   `);
+}
+
+function cancelMemberEditModal() {
+  const returnWl = !!window.__returnToWhitelistOnEditDone;
+  window.__returnToWhitelistOnEditDone = false;
+  closeModal();
+  if (returnWl && isRPM()) {
+    openWhitelistManagerModal('list');
+  }
 }
 
 function saveEditedMember(memberId) {
@@ -9488,16 +9716,22 @@ function saveEditedMember(memberId) {
   if (vals.role === 'RPM' && vals.email && !APP_STATE.rpmEmails.includes(vals.email)) {
     APP_STATE.rpmEmails.push(vals.email);
   }
+  const returnWl = !!window.__returnToWhitelistOnEditDone;
+  window.__returnToWhitelistOnEditDone = false;
   saveState();
   closeModal();
   renderCurrentView();
   showToast(`Profil "${m.nickname}" diperbarui.`);
+  if (returnWl && isRPM()) {
+    openWhitelistManagerModal('list');
+  }
 }
 
 function openManagePositionsModal() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengelola kategori pelayanan.');
   const list = APP_STATE.servicePositions.map((p, i) => `
     <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.05] text-xs">
-      <span class="font-semibold">${p}</span>
+      <span class="font-semibold">${escapeHtml(p)}</span>
       ${i >= 12 ? `<button onclick="removeServicePosition(${i})" class="text-rose-300 font-bold">Hapus</button>` : '<span class="opacity-45 text-[10px]">Default</span>'}
     </div>
   `).join('');
@@ -9527,18 +9761,30 @@ function addServicePosition() {
 }
 
 function removeServicePosition(idx) {
-  APP_STATE.servicePositions.splice(idx, 1);
-  saveState();
-  closeModal();
-  openManagePositionsModal();
-  renderCurrentView();
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menghapus kategori pelayanan.');
+  const posName = APP_STATE.servicePositions?.[idx];
+  if (!posName || idx < 12) return;
+  openConfirmActionModal(
+    '⚠️ Hapus Kategori Pelayanan',
+    `Yakin ingin menghapus kategori field pelayanan <strong>"${escapeHtml(posName)}"</strong>?`,
+    () => {
+      APP_STATE.servicePositions.splice(idx, 1);
+      saveState();
+      openManagePositionsModal();
+      renderCurrentView();
+      showToast(`Kategori "${posName}" dihapus.`);
+    },
+    'Ya, Hapus',
+    () => openManagePositionsModal()
+  );
 }
 
 function openManageRpmModal() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengelola akses RPM.');
   const list = (APP_STATE.rpmEmails || []).map(em => `
     <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.05] text-xs">
-      <span class="font-semibold">${em}</span>
-      ${em.toLowerCase() === RPM_PRIMARY_EMAIL ? '<span class="text-rpGold text-[10px] font-bold">Primary RPM</span>' : `<button onclick="removeRpmEmail('${em}')" class="text-rose-300 font-bold">Hapus</button>`}
+      <span class="font-semibold">${escapeHtml(em)}</span>
+      ${em.toLowerCase() === RPM_PRIMARY_EMAIL ? '<span class="text-rpGold text-[10px] font-bold">Primary RPM</span>' : `<button onclick="removeRpmEmail('${escapeJsArg(em)}')" class="text-rose-300 font-bold">Hapus</button>`}
     </div>
   `).join('');
 
@@ -9555,6 +9801,7 @@ function openManageRpmModal() {
 }
 
 function addRpmEmail() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengelola akses RPM.');
   const em = document.getElementById('newRpmEmail').value.trim().toLowerCase();
   if (!em) return;
   if (!APP_STATE.rpmEmails.includes(em)) APP_STATE.rpmEmails.push(em);
@@ -9567,31 +9814,73 @@ function addRpmEmail() {
 }
 
 function removeRpmEmail(em) {
-  APP_STATE.rpmEmails = APP_STATE.rpmEmails.filter(x => x.toLowerCase() !== em.toLowerCase());
-  saveState();
-  closeModal();
-  openManageRpmModal();
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menghapus akses RPM.');
+  if (!em || em.toLowerCase() === RPM_PRIMARY_EMAIL) return showToast('Primary RPM tidak dapat dihapus.');
+  openConfirmActionModal(
+    '⚠️ Hapus Akses RPM',
+    `Yakin ingin mencabut hak akses RPM untuk <strong>${escapeHtml(em)}</strong>?`,
+    () => {
+      APP_STATE.rpmEmails = APP_STATE.rpmEmails.filter(x => x.toLowerCase() !== em.toLowerCase());
+      saveState();
+      openManageRpmModal();
+      showToast(`Akses RPM untuk ${em} dihapus.`);
+    },
+    'Ya, Cabut Akses',
+    () => openManageRpmModal()
+  );
 }
 
 // 7. PRAYER WALL (PENGAJUAN POKOK DOA BERSAMA)
+function getPrayerActorKey() {
+  const em = (APP_STATE.currentUser?.email || '').trim().toLowerCase();
+  if (em) return 'email:' + em;
+  const nick = (APP_STATE.currentUser?.nickname || '').trim().toLowerCase();
+  return nick ? 'nick:' + nick : 'guest';
+}
+
+function canManagePrayer(pr) {
+  if (isRPM()) return true;
+  const uEmail = (APP_STATE.currentUser?.email || '').trim().toLowerCase();
+  const uNick = (APP_STATE.currentUser?.nickname || '').trim().toLowerCase();
+  return (uEmail && pr.authorEmail && pr.authorEmail.toLowerCase() === uEmail)
+    || (uNick && pr.author && pr.author.toLowerCase() === uNick);
+}
+
 function renderPrayerTab() {
-  const cards = (APP_STATE.prayerRequests || []).map(pr => `
-    <div class="apple-card-soft p-4 sm:p-5 flex flex-col justify-between gap-3 border border-white/[0.08]">
+  const actorKey = getPrayerActorKey();
+  const cards = (APP_STATE.prayerRequests || []).map(pr => {
+    const amened = Array.isArray(pr.amenedBy) && pr.amenedBy.includes(actorKey);
+    const canManage = canManagePrayer(pr);
+    return `
+    <div class="apple-card-soft p-4 sm:p-5 flex flex-col justify-between gap-3 border ${pr.answered ? 'border-emerald-400/35 bg-emerald-500/[0.04]' : 'border-white/[0.08]'}">
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="font-bold text-rpGold">${pr.author}</span>
-          <span class="opacity-60">${pr.date}</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-bold text-rpGold truncate">${escapeHtml(pr.author)}</span>
+            ${pr.answered ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold">✅ Terjawab</span>' : ''}
+          </div>
+          <span class="opacity-60 shrink-0">${escapeHtml(pr.date)}</span>
         </div>
-        <h3 class="text-base font-bold">${pr.title}</h3>
-        <p class="text-xs sm:text-sm opacity-85 leading-relaxed">${pr.detail}</p>
+        <h3 class="text-base font-bold">${escapeHtml(pr.title)}</h3>
+        <p class="text-xs sm:text-sm opacity-85 leading-relaxed whitespace-pre-wrap">${escapeHtml(pr.detail)}</p>
       </div>
-      <div class="flex items-center justify-between pt-3 border-t border-white/10">
-        <button onclick="amenPrayer('${pr.id}')" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold transition">
-          🙏 Amin, Saya Mendoakan (${pr.amens || 1})
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+        <button onclick="amenPrayer('${escapeJsArg(pr.id)}')" class="px-3.5 py-1.5 rounded-full ${amened ? 'bg-rpGold text-[#090C11]' : 'bg-rpGold/20 hover:bg-rpGold/30 text-rpGold'} text-xs font-bold transition">
+          🙏 ${amened ? 'Sudah Diaminkan' : 'Amin, Saya Mendoakan'} (${pr.amens || 0})
         </button>
+        ${canManage ? `
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="togglePrayerAnswered('${escapeJsArg(pr.id)}')" class="px-2.5 py-1 rounded-full ${pr.answered ? 'bg-white/10 hover:bg-white/20 text-xs' : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs'} font-bold transition">
+              ${pr.answered ? 'Buka Lagi' : '✅ Terjawab'}
+            </button>
+            <button onclick="openEditPrayerModal('${escapeJsArg(pr.id)}')" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition">Edit</button>
+            <button onclick="confirmDeletePrayer('${escapeJsArg(pr.id)}')" class="px-2.5 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-xs font-bold transition">Hapus</button>
+          </div>
+        ` : ''}
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   return `
     <div class="space-y-6">
@@ -9637,10 +9926,13 @@ function saveNewPrayer() {
   APP_STATE.prayerRequests.unshift({
     id: 'pr-' + Date.now(),
     author: APP_STATE.currentUser?.nickname || 'Anggota Tim',
+    authorEmail: (APP_STATE.currentUser?.email || '').toLowerCase(),
     title,
     detail,
     date: 'Hari ini',
-    amens: 1
+    amens: 1,
+    amenedBy: [getPrayerActorKey()],
+    answered: false
   });
   saveState();
   closeModal();
@@ -9648,16 +9940,144 @@ function saveNewPrayer() {
   showToast('Pokok doa telah dibagikan ke Prayer Wall.');
 }
 
+function openEditPrayerModal(id) {
+  const pr = (APP_STATE.prayerRequests || []).find(x => x.id === id);
+  if (!pr || !canManagePrayer(pr)) return showToast('Anda tidak memiliki izin mengedit pokok doa ini.');
+  openModal('Edit Pokok Doa', `
+    <div class="space-y-3 text-xs sm:text-sm">
+      <div>
+        <label class="block text-xs font-semibold mb-1">Judul / Topik Doa</label>
+        <input id="prEdTitle" type="text" value="${escapeHtml(pr.title || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Detail Pokok Doa</label>
+        <textarea id="prEdDetail" rows="4" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">${escapeHtml(pr.detail || '')}</textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
+        <button onclick="saveEditedPrayer('${escapeJsArg(pr.id)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Perubahan</button>
+      </div>
+    </div>
+  `);
+}
+
+function saveEditedPrayer(id) {
+  const pr = (APP_STATE.prayerRequests || []).find(x => x.id === id);
+  if (!pr || !canManagePrayer(pr)) return;
+  const title = document.getElementById('prEdTitle')?.value.trim();
+  const detail = document.getElementById('prEdDetail')?.value.trim();
+  if (!title || !detail) return showToast('Judul dan detail pokok doa wajib diisi.');
+  pr.title = title;
+  pr.detail = detail;
+  saveState();
+  closeModal();
+  renderCurrentView();
+  showToast('Pokok doa diperbarui.');
+}
+
+function togglePrayerAnswered(id) {
+  const pr = (APP_STATE.prayerRequests || []).find(x => x.id === id);
+  if (!pr || !canManagePrayer(pr)) return showToast('Anda tidak memiliki izin mengubah status doa ini.');
+  pr.answered = !pr.answered;
+  saveState();
+  renderCurrentView();
+  showToast(pr.answered ? 'Puji Tuhan! Pokok doa ditandai Terjawab.' : 'Status doa dibuka kembali.');
+}
+
+function confirmDeletePrayer(id) {
+  const pr = (APP_STATE.prayerRequests || []).find(x => x.id === id);
+  if (!pr || !canManagePrayer(pr)) return showToast('Anda tidak memiliki izin menghapus pokok doa ini.');
+  openConfirmActionModal(
+    '⚠️ Hapus Pokok Doa',
+    `Yakin ingin menghapus pokok doa <strong>"${escapeHtml(pr.title)}"</strong>?`,
+    () => {
+      APP_STATE.prayerRequests = (APP_STATE.prayerRequests || []).filter(x => x.id !== id);
+      saveState();
+      renderCurrentView();
+      showToast('Pokok doa dihapus.');
+    },
+    'Ya, Hapus Doa'
+  );
+}
+
 function amenPrayer(id) {
   const pr = (APP_STATE.prayerRequests || []).find(x => x.id === id);
   if (!pr) return;
+  const actorKey = getPrayerActorKey();
+  pr.amenedBy = Array.isArray(pr.amenedBy) ? pr.amenedBy : [];
+  if (pr.amenedBy.includes(actorKey)) {
+    pr.amenedBy = pr.amenedBy.filter(k => k !== actorKey);
+    pr.amens = Math.max(0, (pr.amens || 1) - 1);
+    saveState();
+    renderCurrentView();
+    showToast('Tanda Amin dibatalkan.');
+    return;
+  }
+  pr.amenedBy.push(actorKey);
   pr.amens = (pr.amens || 0) + 1;
   saveState();
   renderCurrentView();
   showToast('Terima kasih telah ikut mendoakan.');
 }
 
-// MODAL HELPERS & INIT
+// MODAL, ESCAPE & CONFIRMATION HELPERS
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeJsArg(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, '\\x27')
+    .replace(/"/g, '\\x22')
+    .replace(/</g, '\\x3c')
+    .replace(/>/g, '\\x3e')
+    .replace(/&/g, '\\x26')
+    .replace(/\r?\n/g, ' ');
+}
+
+window.__pendingConfirmFn = null;
+window.__pendingCancelFn = null;
+
+function openConfirmActionModal(title, messageHtml, onConfirmFn, confirmLabel = 'Ya, Hapus', cancelFn = null) {
+  window.__pendingConfirmFn = typeof onConfirmFn === 'function' ? onConfirmFn : null;
+  window.__pendingCancelFn = typeof cancelFn === 'function' ? cancelFn : null;
+  openModal(title, `
+    <div class="space-y-4 text-xs sm:text-sm">
+      <div class="p-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-200 leading-relaxed">
+        ${messageHtml}
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        <button onclick="confirmActionCancel()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition">Batal</button>
+        <button onclick="confirmActionExecute()" class="px-5 py-2 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-lg transition">${escapeHtml(confirmLabel)}</button>
+      </div>
+    </div>
+  `);
+}
+
+function confirmActionExecute() {
+  const fn = window.__pendingConfirmFn;
+  window.__pendingConfirmFn = null;
+  window.__pendingCancelFn = null;
+  closeModal();
+  if (typeof fn === 'function') fn();
+}
+
+function confirmActionCancel() {
+  const fn = window.__pendingCancelFn;
+  window.__pendingConfirmFn = null;
+  window.__pendingCancelFn = null;
+  closeModal();
+  if (typeof fn === 'function') fn();
+}
+
 function openModal(title, bodyHtml) {
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalBody').innerHTML = bodyHtml;
@@ -9667,6 +10087,9 @@ function openModal(title, bodyHtml) {
 }
 
 function closeModal() {
+  window.__pendingConfirmFn = null;
+  window.__pendingCancelFn = null;
+  window.__returnToWhitelistOnEditDone = false;
   const m = document.getElementById('appModal');
   if (m) {
     m.classList.add('hidden');
@@ -9743,6 +10166,7 @@ function getIndonesianDateLabel(dateStr) {
 let __smartCalSelectedMonth = '';
 
 function openSmartCalendarGeneratorModal(targetMonth = null) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menggunakan Smart Calendar Generator.');
   if (!targetMonth) {
     const now = new Date();
     // Default to current month or December 2026
@@ -10272,14 +10696,15 @@ function resetBannerTimer() {
 }
 
 function openManageBannersModal() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengelola slide banner.');
   const banners = getWidescreenBanners();
   const listRows = banners.map((b, idx) => `
     <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/[0.05] border border-white/10 text-xs">
       <div class="flex items-center gap-3 min-w-0">
-        <img src="${b.imageUrl}" alt="${b.title || 'Slide'}" class="w-24 h-10 object-cover rounded-xl border border-white/15 shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
+        <img src="${escapeHtml(b.imageUrl)}" alt="${escapeHtml(b.title || 'Slide')}" class="w-24 h-10 object-cover rounded-xl border border-white/15 shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
         <div class="min-w-0">
-          <div class="font-bold text-white truncate">${b.title || 'Slide Banner ' + (idx + 1)}</div>
-          <div class="text-[10px] opacity-60 truncate">${b.subtitle || '1920 × 600 px'}</div>
+          <div class="font-bold text-white truncate">${escapeHtml(b.title || ('Slide Banner ' + (idx + 1)))}</div>
+          <div class="text-[10px] opacity-60 truncate">${escapeHtml(b.subtitle || '1920 × 600 px')}</div>
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -10450,6 +10875,7 @@ function previewNewBannerUrl(url) {
 }
 
 function addNewBannerSlide() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menambah slide banner.');
   const urlInput = document.getElementById('newBannerUrl');
   const titleInput = document.getElementById('newBannerTitle');
   const subInput = document.getElementById('newBannerSubtitle');
@@ -10479,16 +10905,27 @@ function addNewBannerSlide() {
 }
 
 function removeBannerSlide(idx) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menghapus slide banner.');
   const banners = getWidescreenBanners();
   if (banners.length <= 1) return showToast('Minimal harus ada satu banner.');
-  banners.splice(idx, 1);
-  APP_STATE.widescreenBanners = banners;
-  __wsBannerIdx = 0;
-  saveState();
-  syncStateToCloud();
-  renderWidescreenBanner();
-  openManageBannersModal();
-  showToast('Slide banner berhasil dihapus.');
+  const target = banners[idx];
+  const label = target?.title || ('Slide Banner ' + (idx + 1));
+  openConfirmActionModal(
+    '⚠️ Hapus Slide Banner',
+    `Yakin ingin menghapus slide banner <strong>"${escapeHtml(label)}"</strong>?`,
+    () => {
+      banners.splice(idx, 1);
+      APP_STATE.widescreenBanners = banners;
+      __wsBannerIdx = 0;
+      saveState();
+      syncStateToCloud();
+      renderWidescreenBanner();
+      openManageBannersModal();
+      showToast('Slide banner berhasil dihapus.');
+    },
+    'Ya, Hapus Slide',
+    () => openManageBannersModal()
+  );
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -10507,6 +10944,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // CONFIRMATION & MEMBER DELETION FEATURE
 // ==========================================
 function confirmDeleteMember(memberId) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menghapus anggota tim.');
   const m = (APP_STATE.teamMembers || []).find(x => x.id === memberId);
   if (!m) return showToast('Data anggota tidak ditemukan.');
 
@@ -10528,12 +10966,12 @@ function confirmDeleteMember(memberId) {
         <div class="space-y-1.5">
           <h4 class="font-bold text-rose-300 text-sm sm:text-base">Apakah Anda yakin ingin menghapus anggota ini?</h4>
           <p class="text-xs leading-relaxed text-white/90">
-            Data anggota <strong>"${name}"</strong> (${m.fullName || m.nickname}) akan dihapus secara permanen dari <strong>RP TEAM</strong> dan <strong>Cloud Whitelist</strong>.
+            Data anggota <strong>"${escapeHtml(name)}"</strong> (${escapeHtml(m.fullName || m.nickname)}) akan dihapus secara permanen dari <strong>RP TEAM</strong> dan <strong>Cloud Whitelist</strong>.
           </p>
           <div class="p-2.5 rounded-xl bg-black/40 border border-white/10 text-[11px] space-y-1 text-gray-200 mt-2">
-            <div>• Email: <strong class="text-white">${m.email || '-'}</strong></div>
-            <div>• Posisi Pelayanan: <strong class="text-rpGold">${posStr}</strong></div>
-            <div>• Cabang Pelayanan: <strong class="text-amber-300">${branchStr}</strong></div>
+            <div>• Email: <strong class="text-white">${escapeHtml(m.email || '-')}</strong></div>
+            <div>• Posisi Pelayanan: <strong class="text-rpGold">${escapeHtml(posStr)}</strong></div>
+            <div>• Cabang Pelayanan: <strong class="text-amber-300">${escapeHtml(branchStr)}</strong></div>
           </div>
         </div>
       </div>
@@ -10546,7 +10984,7 @@ function confirmDeleteMember(memberId) {
         <button onclick="closeModal()" class="px-5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition">
           Batal
         </button>
-        <button onclick="executeDeleteMember('${m.id}')" class="px-6 py-2 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-lg transition hover:scale-105">
+        <button onclick="executeDeleteMember('${escapeJsArg(m.id)}')" class="px-6 py-2 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-lg transition hover:scale-105">
           Ya, Yakin Hapus
         </button>
       </div>
@@ -10555,6 +10993,7 @@ function confirmDeleteMember(memberId) {
 }
 
 async function executeDeleteMember(memberId) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menghapus anggota tim.');
   const m = (APP_STATE.teamMembers || []).find(x => x.id === memberId);
   if (!m) return;
   const email = (m.email || '').toLowerCase();
@@ -10579,7 +11018,7 @@ async function executeDeleteMember(memberId) {
         body: JSON.stringify({
           action: 'remove',
           email: email,
-          requesterEmail: MASTER_SUPER_ADMIN
+          requesterEmail: APP_STATE.currentUser?.email || ''
         })
       });
     } catch (err) {
