@@ -2181,6 +2181,162 @@ function mergeCloudWithPendingLocal(cloudData) {
   saveState(true);
 }
 
+const MEDIA_API_URL = '/api/media';
+const __mediaUploadCache = new Map();
+
+function compressImageToDataUrl(file, options = {}) {
+  const { maxW = 1440, maxH = 1200, quality = 0.82 } = options;
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxW) {
+          h = Math.round(h * (maxW / w));
+          w = maxW;
+        }
+        if (h > maxH) {
+          w = Math.round(w * (maxH / h));
+          h = maxH;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, w, h);
+
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length > 400000) {
+          dataUrl = canvas.toDataURL('image/jpeg', Math.min(quality, 0.72));
+        }
+        resolve({ dataUrl, width: w, height: h });
+      };
+      img.onerror = () => reject(new Error('Gagal memuat gambar. Pastikan format JPG/PNG/WEBP.'));
+      img.src = e.target.result;
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadMediaDataUrlToR2(dataUrl, folder = 'general') {
+  if (!dataUrl || typeof dataUrl !== 'string') return dataUrl;
+  const trimmed = dataUrl.trim();
+  if (!trimmed.startsWith('data:')) return trimmed;
+  if (trimmed.length < 4096) return trimmed;
+  if (!/^data:(image\/(jpeg|jpg|png|webp|gif)|application\/pdf);base64,/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  const cacheKey = `${folder}:${trimmed.length}:${trimmed.slice(0, 48)}:${trimmed.slice(-48)}`;
+  if (__mediaUploadCache.has(cacheKey)) {
+    return __mediaUploadCache.get(cacheKey);
+  }
+
+  const uploadPromise = (async () => {
+    try {
+      const res = await fetch(MEDIA_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl: trimmed, folder })
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.success && json.url) {
+          return json.url;
+        }
+      }
+    } catch (err) {
+      console.warn('Media R2 upload fallback ke data lokal:', err.message);
+    }
+    return trimmed;
+  })();
+
+  const resultUrl = await uploadPromise;
+  if (resultUrl && !resultUrl.startsWith('data:')) {
+    __mediaUploadCache.set(cacheKey, resultUrl);
+  } else {
+    __mediaUploadCache.delete(cacheKey);
+  }
+  return resultUrl;
+}
+
+async function compressAndUploadMediaFile(file, folder = 'general', compressOpts = {}) {
+  const { dataUrl, width, height } = await compressImageToDataUrl(file, compressOpts);
+  const url = await uploadMediaDataUrlToR2(dataUrl, folder);
+  return { url, dataUrl, width, height, isCloudUrl: !url.startsWith('data:') };
+}
+
+async function offloadInlineMediaInState(stateObj) {
+  if (!stateObj || typeof stateObj !== 'object') return 0;
+  let offloaded = 0;
+
+  if (Array.isArray(stateObj.widescreenBanners)) {
+    for (const b of stateObj.widescreenBanners) {
+      if (b && typeof b.imageUrl === 'string' && b.imageUrl.startsWith('data:') && b.imageUrl.length > 4096) {
+        const nextUrl = await uploadMediaDataUrlToR2(b.imageUrl, 'banners');
+        if (nextUrl && nextUrl !== b.imageUrl) {
+          b.imageUrl = nextUrl;
+          offloaded++;
+        }
+      }
+    }
+  }
+
+  if (Array.isArray(stateObj.schedules)) {
+    for (const s of stateObj.schedules) {
+      if (s && Array.isArray(s.dresscodeImages)) {
+        for (let i = 0; i < s.dresscodeImages.length; i++) {
+          const img = s.dresscodeImages[i];
+          if (typeof img === 'string' && img.startsWith('data:') && img.length > 4096) {
+            const nextUrl = await uploadMediaDataUrlToR2(img, 'dresscode');
+            if (nextUrl && nextUrl !== img) {
+              s.dresscodeImages[i] = nextUrl;
+              offloaded++;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (stateObj.setlists && typeof stateObj.setlists === 'object') {
+    for (const sl of Object.values(stateObj.setlists)) {
+      const imgUrl = sl?.edifikasi?.dresscode?.imageUrl;
+      if (typeof imgUrl === 'string' && imgUrl.startsWith('data:') && imgUrl.length > 4096) {
+        const nextUrl = await uploadMediaDataUrlToR2(imgUrl, 'dresscode');
+        if (nextUrl && nextUrl !== imgUrl) {
+          sl.edifikasi.dresscode.imageUrl = nextUrl;
+          offloaded++;
+        }
+      }
+    }
+  }
+
+  if (Array.isArray(stateObj.teamMembers)) {
+    for (const m of stateObj.teamMembers) {
+      for (const field of ['avatar', 'photo', 'avatarUrl']) {
+        if (m && typeof m[field] === 'string' && m[field].startsWith('data:') && m[field].length > 4096) {
+          const nextUrl = await uploadMediaDataUrlToR2(m[field], 'avatars');
+          if (nextUrl && nextUrl !== m[field]) {
+            m[field] = nextUrl;
+            offloaded++;
+          }
+        }
+      }
+    }
+  }
+
+  if (offloaded > 0) {
+    saveState(true);
+  }
+  return offloaded;
+}
+
 function buildQuotaSafeLocalSnapshot(state) {
   const clone = structuredClone(state);
   if (Array.isArray(clone.widescreenBanners)) {
@@ -2270,6 +2426,7 @@ async function syncStateToCloud(options = {}) {
   let scheduleConflictRetry = false;
   let pushedAfterMerge = false;
   try {
+    await offloadInlineMediaInState(APP_STATE);
     const newUpdatedAt = new Date().toISOString();
     const payload = {
       monthlyTheme: APP_STATE.monthlyTheme,
@@ -6678,7 +6835,7 @@ function renderSetlistTab() {
   `;
 }
 
-function uploadDresscodeImages(schId, inputEl) {
+async function uploadDresscodeImages(schId, inputEl) {
   if (!isRPM()) return showToast('Hanya RPM yang dapat mengunggah gambar dresscode.');
   const files = Array.from(inputEl.files || []);
   if (!files.length) return;
@@ -6686,20 +6843,22 @@ function uploadDresscodeImages(schId, inputEl) {
   if (!sch) return;
   sch.dresscodeImages = sch.dresscodeImages || [];
 
-  let loaded = 0;
-  files.forEach(file => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      sch.dresscodeImages.push(reader.result);
-      loaded++;
-      if (loaded === files.length) {
-        saveState();
-        renderCurrentView();
-        showToast(`${files.length} gambar dresscode berhasil ditambahkan.`);
-      }
-    };
-    reader.readAsDataURL(file);
-  });
+  showToast(`Mengompresi & mengunggah ${files.length} gambar dresscode ke Cloud R2...`);
+  let uploadedCount = 0;
+  for (const file of files) {
+    try {
+      const { url } = await compressAndUploadMediaFile(file, 'dresscode', { maxW: 1200, maxH: 1200, quality: 0.84 });
+      sch.dresscodeImages.push(url);
+      uploadedCount++;
+    } catch (err) {
+      showToast(err.message || 'Gagal memproses gambar dresscode.');
+    }
+  }
+  if (uploadedCount > 0) {
+    saveState();
+    renderCurrentView();
+    showToast(`${uploadedCount} gambar dresscode tersimpan ringan di Cloud R2.`);
+  }
 }
 
 function removeDresscodeImage(schId, idx) {
@@ -7569,51 +7728,29 @@ function handleDresscodeImageUpload(input) {
   processDresscodeImageFile(input.files[0]);
 }
 
-function processDresscodeImageFile(file) {
+async function processDresscodeImageFile(file) {
   if (!file || !file.type || !file.type.startsWith("image/")) {
     return showToast("Pilih atau tarik file gambar (JPG/PNG/WEBP).");
   }
 
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const rawData = e.target.result;
-    const img = new Image();
-    img.onload = function() {
-      const maxDim = 1200;
-      let w = img.width;
-      let h = img.height;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) {
-          h = Math.round((h * maxDim) / w);
-          w = maxDim;
-        } else {
-          w = Math.round((w * maxDim) / h);
-          h = maxDim;
-        }
-      }
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, w, h);
-      const compressedData = canvas.toDataURL("image/jpeg", 0.85);
-
-      const previewEl = document.getElementById("edDresscodeImagePreview");
-      const noImgEl = document.getElementById("edDresscodeNoImage");
-      const valEl = document.getElementById("edDresscodeImageUrl");
-      const delBtn = document.getElementById("edDresscodeDeleteBtn");
-      if (valEl) valEl.value = compressedData;
-      if (previewEl) {
-        previewEl.src = compressedData;
-        previewEl.classList.remove("hidden");
-      }
-      if (noImgEl) noImgEl.classList.add("hidden");
-      if (delBtn) delBtn.classList.remove("hidden");
-      showToast("Foto dresscode siap disimpan.");
-    };
-    img.src = rawData;
-  };
-  reader.readAsDataURL(file);
+  showToast("Mengompresi & mengunggah foto dresscode ke Cloud R2...");
+  try {
+    const { url, isCloudUrl } = await compressAndUploadMediaFile(file, 'dresscode', { maxW: 1200, maxH: 1200, quality: 0.85 });
+    const previewEl = document.getElementById("edDresscodeImagePreview");
+    const noImgEl = document.getElementById("edDresscodeNoImage");
+    const valEl = document.getElementById("edDresscodeImageUrl");
+    const delBtn = document.getElementById("edDresscodeDeleteBtn");
+    if (valEl) valEl.value = url;
+    if (previewEl) {
+      previewEl.src = url;
+      previewEl.classList.remove("hidden");
+    }
+    if (noImgEl) noImgEl.classList.add("hidden");
+    if (delBtn) delBtn.classList.remove("hidden");
+    showToast(isCloudUrl ? "✓ Foto dresscode diunggah ringan ke Cloud R2 — siap disimpan." : "Foto dresscode siap disimpan.");
+  } catch (err) {
+    showToast(err.message || "Gagal memuat foto dresscode.");
+  }
 }
 
 function saveEditEdifikasiSetlist(schId) {
@@ -10067,16 +10204,18 @@ function buildMemberFormHtml(m = {}) {
 }
 
 
-function handleMemberAvatarUpload(input) {
+async function handleMemberAvatarUpload(input) {
   if (input.files && input.files[0]) {
-    const file = input.files[0];
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      document.getElementById("mfAvatarUrl").value = e.target.result;
-      document.getElementById("mfAvatarPreview").src = e.target.result;
+    try {
+      const { url } = await compressAndUploadMediaFile(input.files[0], 'avatars', { maxW: 512, maxH: 512, quality: 0.84 });
+      const valEl = document.getElementById("mfAvatarUrl");
+      const prevEl = document.getElementById("mfAvatarPreview");
+      if (valEl) valEl.value = url;
+      if (prevEl) prevEl.src = url;
       showToast("Foto profil berhasil dimuat.");
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      showToast(err.message || "Gagal memuat foto profil.");
+    }
   }
 }
 
@@ -11212,76 +11351,40 @@ function openManageBannersModal() {
 
 let __pendingBannerDataUrl = '';
 
-// Client-side canvas compression: resizes large photos to 1920x600 web-optimized JPEG (~80-150KB)
-function compressBannerImage(file, callback) {
+// Client-side canvas compression + R2 upload: keeps banner JSON entries lightweight (< 80 bytes URL)
+async function compressBannerImage(file, callback) {
   const submitBtn = document.getElementById('addBannerSubmitBtn');
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.textContent = '⏳ Mengompresi Gambar...';
+    submitBtn.textContent = '⏳ Mengunggah ke Cloud R2...';
     submitBtn.style.opacity = '0.6';
   }
   const statusEl = document.getElementById('bannerCompressStatus');
   if (statusEl) {
-    statusEl.textContent = 'Memproses dan mengompresi gambar untuk web...';
+    statusEl.textContent = 'Mengompresi & mengunggah gambar slide ke Cloud R2...';
     statusEl.className = 'text-[11px] text-amber-300 font-medium mt-1';
     statusEl.classList.remove('hidden');
   }
 
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const img = new Image();
-    img.onload = function() {
-      // Calculate scaled dimensions (max width 1920)
-      const maxW = 1920;
-      let w = img.width;
-      let h = img.height;
-
-      if (w > maxW) {
-        h = Math.round(h * (maxW / w));
-        w = maxW;
-      }
-      if (h > 900) {
-        w = Math.round(w * (900 / h));
-        h = 900;
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, w, h);
-
-      let quality = 0.82;
-      let dataUrl = canvas.toDataURL('image/jpeg', quality);
-      if (dataUrl.length > 400000) {
-        dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-      }
-
-      const sizeKb = Math.round(dataUrl.length * 0.75 / 1024);
-      if (statusEl) {
-        statusEl.textContent = `✓ Gambar siap (${w} × ${h} px, ~${sizeKb} KB)`;
-        statusEl.className = 'text-[11px] text-emerald-400 font-medium mt-1';
-      }
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = '+ Tambah ke Slide Show';
-        submitBtn.style.opacity = '1';
-      }
-      callback(dataUrl);
-    };
-    img.onerror = function() {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = '+ Tambah ke Slide Show';
-        submitBtn.style.opacity = '1';
-      }
-      showToast('Gagal memuat gambar. Pastikan format JPG atau PNG.');
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
+  try {
+    const { url, dataUrl, width, height, isCloudUrl } = await compressAndUploadMediaFile(file, 'banners', { maxW: 1920, maxH: 900, quality: 0.82 });
+    const sizeKb = Math.round(dataUrl.length * 0.75 / 1024);
+    if (statusEl) {
+      statusEl.textContent = isCloudUrl
+        ? `✓ Terunggah ke Cloud R2 (${width} × ${height} px, ~${sizeKb} KB)`
+        : `✓ Gambar siap (${width} × ${height} px, ~${sizeKb} KB)`;
+      statusEl.className = 'text-[11px] text-emerald-400 font-medium mt-1';
+    }
+    callback(url);
+  } catch (err) {
+    showToast(err.message || 'Gagal memuat gambar. Pastikan format JPG atau PNG.');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '+ Tambah ke Slide Show';
+      submitBtn.style.opacity = '1';
+    }
+  }
 }
 
 function previewNewBannerFile(input) {
@@ -11318,14 +11421,17 @@ function previewNewBannerUrl(url) {
   }
 }
 
-function addNewBannerSlide() {
+async function addNewBannerSlide() {
   if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menambah slide banner.');
   const urlInput = document.getElementById('newBannerUrl');
   const titleInput = document.getElementById('newBannerTitle');
   const subInput = document.getElementById('newBannerSubtitle');
 
-  const imageUrl = __pendingBannerDataUrl || (urlInput ? urlInput.value.trim() : '');
+  let imageUrl = __pendingBannerDataUrl || (urlInput ? urlInput.value.trim() : '');
   if (!imageUrl) return showToast('Pilih file gambar atau masukkan URL gambar terlebih dahulu.');
+  if (imageUrl.startsWith('data:')) {
+    imageUrl = await uploadMediaDataUrlToR2(imageUrl, 'banners');
+  }
 
   const title = titleInput ? titleInput.value.trim() : '';
   const subtitle = subInput ? subInput.value.trim() : '';
