@@ -453,6 +453,7 @@ const APP_ASSETS = {
       <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
       <button data-nav="songbank" onclick="navigateTo('songbank')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SONG BANK</button>
       <button data-nav="team" onclick="navigateTo('team')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">RP TEAM</button>
+      <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
     </div>
   </nav>
 </header>
@@ -518,6 +519,10 @@ const APP_ASSETS = {
         </button>
         <button onclick="navigateTo('team'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
           <span>RP TEAM</span>
+          <span class="text-xs opacity-50">→</span>
+        </button>
+        <button onclick="navigateTo('guide'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+          <span>APPS GUIDE</span>
           <span class="text-xs opacity-50">→</span>
         </button>
       </div>
@@ -2925,7 +2930,8 @@ function formatPresenceTabLabel(tabName) {
     rundown: '⏱️ Service Rundown',
     prayer: '🙏 Prayer Wall',
     songbank: '🎼 Song Bank',
-    team: '👥 RP TEAM'
+    team: '👥 RP TEAM',
+    guide: '📘 Apps Guide'
   };
   return map[tabName] || '📱 Aplikasi RP';
 }
@@ -3308,6 +3314,7 @@ function renderNavigationMenu() {
         <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
         <button data-nav="songbank" onclick="navigateTo('songbank')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SONG BANK</button>
         <button data-nav="team" onclick="navigateTo('team')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">RP TEAM</button>
+        <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
       </div>
     `;
   }
@@ -3336,6 +3343,10 @@ function renderNavigationMenu() {
       </button>
       <button onclick="navigateTo('team'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
         <span>RP TEAM</span>
+        <span class="text-xs opacity-50">→</span>
+      </button>
+      <button onclick="navigateTo('guide'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+        <span>APPS GUIDE</span>
         <span class="text-xs opacity-50">→</span>
       </button>
     `;
@@ -4979,6 +4990,9 @@ function renderCurrentView() {
       break;
     case 'prayer':
       container.innerHTML = renderPrayerTab();
+      break;
+    case 'guide':
+      container.innerHTML = renderAppsGuideTab();
       break;
     case 'weekly':
     default:
@@ -10875,6 +10889,317 @@ function amenPrayer(id) {
   saveState();
   renderCurrentView();
   showToast('Terima kasih telah ikut mendoakan.');
+}
+
+// 8. APPS GUIDE (PANDUAN PEMAKAIAN & FAQ INTERAKTIF)
+const RP_GUIDE_ROLE_MATRIX = [
+  { role: 'RPM Admin', badge: 'bg-rpGold text-[#090C11]', desc: 'Kontrol penuh: kelola jadwal, Smart Calendar, formasi, upload banner & dresscode, arsip bulan, kelola Whitelist (🛡️), kategori posisi, verifikasi tukar jadwal, dan edit/hapus seluruh modul.' },
+  { role: 'WL / MD', badge: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30', desc: 'Susun Setlist (lagu dari Song Bank atau lagu baru, YouTube Playlist, lirik, chord, tujuan lagu), tambah/edit/hapus lagu Song Bank, susun & edit Service Rundown, serta share Briefing WA.' },
+  { role: 'Service Coordinator', badge: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30', desc: 'Susun dan kelola Service Rundown menit-per-menit, atur jam mulai/selesai segmen otomatis, tulis catatan perlengkapan/teknis, serta cetak & bagikan Rundown ke tim.' },
+  { role: 'General Member', badge: 'bg-white/10 border border-white/20', desc: 'Lihat jadwal pelayanan, baca Edifikasi & Setlist (klik ayat menuju YouVersion), putar referensi lagu & playlist YouTube, ajukan Tukar Jadwal, isi Prayer Wall, beri komentar lagu, dan edit profil pribadi.' }
+];
+
+const RP_GUIDE_SECTIONS = [
+  {
+    id: 'guide-start',
+    icon: '🔐',
+    title: '1. Masuk Aplikasi, Profil & Tampilan',
+    targetTab: 'team',
+    targetLabel: 'Buka RP TEAM',
+    steps: [
+      '<strong>Sign in Google:</strong> Klik tombol <em>Sign in with Google</em> dan pilih alamat Gmail yang sudah didaftarkan admin RPM di Cloud Whitelist.',
+      '<strong>Lengkapi Profil Awal:</strong> Isi nama panggilan, No. WhatsApp, cabang pelayanan, dan posisi pelayanan di tab <strong>RP TEAM</strong> agar jadwal & undangan WA akurat.',
+      '<strong>Mode Terang / Gelap & Ukuran Huruf:</strong> Klik ikon <strong>☀️ / 🌙</strong> di pojok kanan atas untuk mengganti Dark/Light Mode, dan tekan <strong>A- / A+</strong> untuk memperkecil/memperbesar huruf sesuai kenyamanan layar HP atau tablet.'
+    ]
+  },
+  {
+    id: 'guide-schedule',
+    icon: '📅',
+    title: '2. Schedule, Formasi, Tukar Jadwal & Arsip Bulan',
+    targetTab: 'schedule',
+    targetLabel: 'Buka SCHEDULE',
+    steps: [
+      '<strong>Cek Jadwal Cabang:</strong> Filter jadwal berdasarkan cabang (Putat, Ciputra World, GLX, Manukan, Krian, Mojokerto, Kuta Bali, Doa Selasa/Sabtu) lalu klik <strong>Setlist</strong> untuk membuka materi ibadah sesi tersebut.',
+      '<strong>Pengajuan Tukar Jadwal:</strong> Klik <strong>Tukar</strong> pada kartu jadwal atau tombol <strong>Ajukan Tukar Jadwal</strong>, pilih pengganti dan alasannya. Pengajuan dapat disalin/kirim ke WA Group atau dibatalkan lewat <strong>Batalkan / Hapus</strong>. RPM memverifikasi lewat <strong>Setujui / Tolak</strong>.',
+      '<strong>Khusus RPM:</strong> Gunakan <strong>⚡ Smart Calendar Generator</strong> untuk membuat jadwal 1 bulan sekaligus lengkap dengan hari besar gerejawi, <strong>+ Jadwal / Sesi Baru</strong> untuk sesi tambahan, <strong>Edit Formasi</strong> untuk mengganti pelayan, dan <strong>Hapus</strong> jika sesi dibatalkan.',
+      '<strong>📦 Arsip Bulan:</strong> Klik tombol <strong>📦 Arsip Bulan</strong> untuk melihat daftar bulan aktif & arsip di Cloudflare R2. RPM dapat mengarsipkan bulan lama agar loading aplikasi tetap cepat, sementara anggota tetap bisa klik <strong>👁️ Muat & Lihat</strong> kapan pun diperlukan.'
+    ]
+  },
+  {
+    id: 'guide-setlist',
+    icon: '🎵',
+    title: '3. Setlist, Edifikasi, YouVersion & YouTube Playlist',
+    targetTab: 'setlist',
+    targetLabel: 'Buka SETLIST',
+    steps: [
+      '<strong>Edifikasi & Ayat YouVersion:</strong> Baca subtema, sikap hati, dan ayat pendukung mingguan. Setiap pil ayat (mis. <em>Roma 3:23</em>) bisa langsung diklik untuk membuka pasal lengkapnya di <strong>YouVersion Alkitab (TB)</strong>.',
+      '<strong>Dresscode Ibadah:</strong> Klik foto panduan dresscode untuk memperbesar (*zoom*). RPM dapat mengunggah gambar baru lewat drag & drop.',
+      '<strong>YouTube Playlist Sesi:</strong> Tempelkan link playlist YouTube untuk ibadah terkait di panel <strong>YouTube Playlist Ibadah</strong> agar seluruh singer/pemusik bisa langsung memutar semua lagu berurutan.',
+      '<strong>Tambah Lagu & Detail Lengkap:</strong> WL/MD/RPM bisa memilih dari <strong>Song Bank</strong> atau membuat <strong>Lagu Baru</strong> lengkap dengan <em>Judul</em>, <em>Artis / Penyanyi</em>, <em>Tempo</em>, <em>Segmen</em>, <em>Key</em>, <em>Link YouTube multi-versi</em>, <em>Chord</em>, kolom fleksibel <em>Tujuan Lagu</em>, dan <em>Lirik</em>.',
+      '<strong>Komentar, Print & Briefing:</strong> Anggota dapat menulis catatan pada lagu (serta menghapus komentarnya sendiri lewat tombol <strong>✕</strong>). Klik <strong>PRINT LYRICS</strong> untuk cetak 2–3 kolom hemat kertas atau <strong>📢 Briefing WA (3-Pintu)</strong> untuk mengirim briefing ke tim.'
+    ]
+  },
+  {
+    id: 'guide-rundown',
+    icon: '⏱️',
+    title: '4. Service Rundown (Tata Ibadah)',
+    targetTab: 'rundown',
+    targetLabel: 'Buka RUNDOWN',
+    steps: [
+      '<strong>Jam & Pergeseran Otomatis:</strong> Saat mengedit segmen di Rundown, ubah <em>Jam Mulai / Selesai</em> atau <em>Durasi</em>. Centang opsi pergeseran otomatis agar jam segmen-segmen berikutnya ikut menyesuaikan secara berurutan.',
+      '<strong>Print & Bagikan:</strong> Klik <strong>PRINT RUNDOWN</strong> untuk tampilan cetak bersih atau <strong>SHARE RUNDOWN WA</strong> untuk mengirim susunan acara ke tim multimedia, sound, EO, dan pelayan.'
+    ]
+  },
+  {
+    id: 'guide-songbank-prayer',
+    icon: '🎼',
+    title: '5. Song Bank & Prayer Wall',
+    targetTab: 'songbank',
+    targetLabel: 'Buka SONG BANK',
+    steps: [
+      '<strong>Master Song Bank:</strong> Cari judul/artis/lirik atau filter <em>Lagu Cepat</em> & <em>Lagu Lambat</em>. Satu judul lagu mendukung banyak link versi YouTube (Original, JPCC, Akustik, dll) dan mencatat histori Key/WL yang pernah membawakannya.',
+      '<strong>Sinkronisasi Master Lagu:</strong> Mengubah lirik, artis, chord, atau versi YouTube di <strong>Edit Master Lagu</strong> otomatis memperbarui lagu tertaut di seluruh Setlist.',
+      '<strong>Prayer Wall:</strong> Ajukan pokok doa lewat <strong>+ Ajukan Pokok Doa</strong>, klik <strong>🙏 Amin, Saya Mendoakan</strong> (bisa toggle 1× per akun), dan gunakan tombol <strong>✅ Terjawab</strong>, <strong>Edit</strong>, atau <strong>Hapus</strong> pada doa yang Anda buat.'
+    ]
+  },
+  {
+    id: 'guide-sync',
+    icon: '☁️',
+    title: '6. Status Sinkronisasi Cloud & Keamanan Data',
+    targetTab: 'weekly',
+    targetLabel: 'Lihat Indikator Atas',
+    steps: [
+      '<strong>Cloud Synced (Titik Hijau):</strong> Seluruh perubahan Anda sudah tersimpan aman di server Cloudflare R2 Global (tersedia juga di perangkat tim lain).',
+      '<strong>Syncing... (Kuning Berkedip):</strong> Aplikasi sedang mengunggah perubahan modul ke Cloud (jeda otomatis 400ms setelah disimpan).',
+      '<strong>Pending Sync (Kuning Diam):</strong> Koneksi internet sempat terganggu; perubahan tetap aman tersimpan di browser Anda dan otomatis diunggah lagi saat online (atau klik badge-nya untuk kirim manual).',
+      '<strong>Anti-Timpa (3-Way Merge & R2 Media):</strong> Gambar banner/dresscode diunggah ke R2 (`/api/media`) agar master data ringan (~100 KB), dan bila dua orang mengedit modul/lagu bersamaan, sistem menggabungkan keduanya secara otomatis.'
+    ]
+  }
+];
+
+const RP_APPS_FAQ_ITEMS = [
+  {
+    id: 'faq-whitelist',
+    q: 'Saya sudah Sign in Google, kenapa muncul pesan email belum terdaftar di Whitelist?',
+    a: 'Aplikasi Royal Priesthood MDC menggunakan Gatekeeper Cloud Whitelist untuk menjaga privasi data tim dan jadwal pelayanan. Silakan hubungi koordinator RPM melalui tombol CS Pelayanan (ikon WhatsApp hijau di kanan bawah) untuk mendaftarkan alamat Gmail Anda ke Whitelist.'
+  },
+  {
+    id: 'faq-rbac',
+    q: 'Kenapa tombol Smart Calendar, + Jadwal Baru, + Tambah Member, Upload Slide Banner, atau ikon Whitelist (🛡️) tidak muncul di akun saya?',
+    a: 'Tombol-tombol administratif tersebut khusus untuk hak akses <strong>RPM Admin</strong> agar struktur jadwal dan keanggotaan terjaga rapi. Jika Anda bertugas sebagai <em>Worship Leader / Music Director</em>, Anda tetap melihat tombol pengelolaan lagu di tab <strong>SETLIST</strong> & <strong>SONG BANK</strong>. Untuk penyesuaian role, hubungi RPM.'
+  },
+  {
+    id: 'faq-data-loss',
+    q: 'Bagaimana cara memastikan data Setlist, Lagu, atau Jadwal yang saya input sudah benar-benar aman tersimpan?',
+    a: 'Setelah klik tombol <strong>Simpan</strong>, perhatikan indikator status di kanan atas header. Pastikan statusnya berubah dari <strong>Syncing...</strong> menjadi <strong>Cloud Synced (titik hijau)</strong> sebelum menutup aplikasi. Aplikasi juga menyimpan perubahan tertunda di browser dan menggabungkannya otomatis bila ada update dari perangkat lain.'
+  },
+  {
+    id: 'faq-concurrent',
+    q: 'Bagaimana kalau saya dan WL lain mengisi Setlist atau Prayer Wall di waktu yang bersamaan?',
+    a: 'Aman. Sistem modular <code>v2</code> memisahkan penyimpanan untuk <em>Core</em> (Tim & Song Bank), <em>Community</em> (Prayer Wall & Tukar Jadwal), dan <em>Services per Bulan</em>. Bila dua orang menambahkan lagu berbeda pada minggu yang sama, fitur <em>3-Way Merge</em> akan mempertahankan kedua lagu tersebut. Hanya hindari mengedit teks lirik dari 1 lagu yang sama persis di detik yang sama.'
+  },
+  {
+    id: 'faq-shared-setlist',
+    q: 'Kenapa Putat Pagi (Raya 1 & 2) atau Ciputra World memakai satu Setlist yang sama?',
+    a: 'Ibadah Raya 1 dan Raya 2 di hari Minggu yang sama di cabang yang sama memang berbagi susunan lagu yang identik agar tim pelayan hanya perlu menyusun dan mencetak satu Setlist.'
+  },
+  {
+    id: 'faq-add-song',
+    q: 'Lagu yang mau dipakai di Setlist belum ada di Song Bank, apakah harus input dua kali?',
+    a: 'Tidak perlu. Di tab <strong>SETLIST</strong>, klik <strong>+ Tambah / Buat Lagu Baru</strong> — lagu yang Anda buat akan otomatis masuk ke Setlist sesi tersebut sekaligus tersimpan permanen ke Master <strong>SONG BANK</strong> lengkap dengan Artis, Chord, Lirik, Tujuan Lagu, dan link YouTube multi-versi.'
+  },
+  {
+    id: 'faq-bible-link',
+    q: 'Bisakah ayat Alkitab pada Edifikasi dibuka langsung untuk dibaca lengkap?',
+    a: 'Ya! Klik langsung pada ayat utama maupun pil-pil ayat pendukung (misalnya <em>Matius 1:18–25</em> atau <em>Roma 3:23</em>) — browser akan langsung mengarahkan Anda ke pasal tersebut di situs/aplikasi <strong>YouVersion Alkitab (Terjemahan Baru)</strong>.'
+  },
+  {
+    id: 'faq-swap',
+    q: 'Bagaimana alur mengajukan dan membatalkan Tukar Jadwal?',
+    a: 'Buka tab <strong>SCHEDULE</strong>, klik <strong>Tukar</strong> pada sesi Anda, pilih pengganti dan isi alasannya. Anda bisa menyalin pengumuman atau langsung mengirimnya ke grup WA/CS RP, lalu menunggu verifikasi <strong>Setujui / Tolak</strong> dari RPM. Jika ingin membatalkan pengajuan Anda sendiri, klik tombol <strong>Batalkan / Hapus</strong> pada kartu pengajuan tersebut.'
+  },
+  {
+    id: 'faq-archive',
+    q: 'Di mana saya bisa melihat jadwal atau setlist bulan-bulan sebelumnya yang sudah diarsipkan?',
+    a: 'Buka tab <strong>SCHEDULE</strong> lalu klik tombol <strong>📦 Arsip Bulan</strong>. Pilih bulan yang berstatus terarsip dan klik <strong>👁️ Muat & Lihat</strong> untuk menampilkannya sementara tanpa memperlambat waktu loading harian.'
+  },
+  {
+    id: 'faq-images',
+    q: 'Apakah upload gambar Banner atau foto Dresscode beresolusi besar akan membuat aplikasi berat atau gagal simpan?',
+    a: 'Tidak. Saat diunggah, aplikasi otomatis mengompresi ukuran dimensi/kualitas gambar untuk web lalu menyimpannya ke storage file terpisah di Cloudflare R2 (<code>/api/media</code>), sehingga data utama aplikasi tetap super ringan.'
+  },
+  {
+    id: 'faq-prayer-comment',
+    q: 'Bisakah saya mengedit/menghapus Pokok Doa yang sudah saya tulis atau menghapus komentar lagu?',
+    a: 'Bisa. Pada kartu Prayer Wall yang Anda buat (atau bila Anda RPM), tersedia tombol <strong>Edit</strong>, <strong>Hapus</strong>, dan <strong>✅ Terjawab</strong>. Untuk komentar pada lagu Setlist, penulis komentar atau RPM dapat menghapusnya lewat tombol <strong>✕</strong> di sebelah kanan komentar.'
+  },
+  {
+    id: 'faq-display',
+    q: 'Layar terasa silau/kurang kontras saat dipakai di tempat terang atau tulisannya terlalu kecil di HP, bagaimana mengaturnya?',
+    a: 'Klik ikon tema <strong>☀️ / 🌙</strong> di pojok kanan atas (atau di dalam menu garis tiga pada HP) untuk beralih antara Dark Mode dan Light Mode, serta tekan <strong>A- / A+</strong> untuk menyesuaikan ukuran huruf.'
+  }
+];
+
+window.__guideFaqOpen = window.__guideFaqOpen || { 'faq-whitelist': true };
+
+function toggleGuideFaq(id) {
+  window.__guideFaqOpen[id] = !window.__guideFaqOpen[id];
+  const wrap = document.getElementById('appsGuideResultsWrap');
+  if (wrap) wrap.innerHTML = renderAppsGuideResultsHtml();
+}
+
+function setGuideSectionFilter(mode) {
+  APP_STATE.guideSectionFilter = mode;
+  saveState(true);
+  renderCurrentView();
+}
+
+function onGuideSearchInput(val) {
+  APP_STATE.guideSearch = val;
+  const wrap = document.getElementById('appsGuideResultsWrap');
+  if (wrap) wrap.innerHTML = renderAppsGuideResultsHtml();
+}
+
+function renderAppsGuideResultsHtml() {
+  const q = (APP_STATE.guideSearch || '').trim().toLowerCase();
+  const mode = APP_STATE.guideSectionFilter || 'all';
+
+  const matchedGuides = RP_GUIDE_SECTIONS.filter(sec => {
+    if (mode === 'faq') return false;
+    if (!q) return true;
+    const text = (sec.title + ' ' + sec.steps.join(' ')).toLowerCase().replace(/<[^>]+>/g, '');
+    return text.includes(q);
+  });
+
+  const matchedFaqs = RP_APPS_FAQ_ITEMS.filter(item => {
+    if (mode === 'guide') return false;
+    if (!q) return true;
+    const text = (item.q + ' ' + item.a).toLowerCase().replace(/<[^>]+>/g, '');
+    return text.includes(q);
+  });
+
+  const roleCardsHtml = (mode !== 'faq' && !q) ? `
+    <div class="apple-card p-5 sm:p-6 space-y-4">
+      <div>
+        <div class="text-xs uppercase tracking-widest text-rpGold font-bold">Hak Akses & Peran</div>
+        <h3 class="text-lg font-bold mt-0.5">Pembagian Peran di Royal Priesthood MDC</h3>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${RP_GUIDE_ROLE_MATRIX.map(r => `
+          <div class="apple-card-soft p-4 space-y-2 border border-white/10">
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold ${r.badge}">${escapeHtml(r.role)}</span>
+            <p class="text-xs opacity-85 leading-relaxed">${escapeHtml(r.desc)}</p>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  const guideHtml = matchedGuides.length ? `
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-rpGold flex items-center gap-2"><span>📖</span><span>Panduan Pemakaian (${matchedGuides.length})</span></h3>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        ${matchedGuides.map(sec => `
+          <div class="apple-card-soft p-5 flex flex-col justify-between gap-4 border border-white/[0.08]">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-base font-bold flex items-center gap-2">
+                  <span class="text-xl">${sec.icon}</span>
+                  <span>${escapeHtml(sec.title)}</span>
+                </h4>
+              </div>
+              <ul class="space-y-2 text-xs sm:text-sm leading-relaxed opacity-90 list-disc pl-5">
+                ${sec.steps.map(st => `<li>${st}</li>`).join('')}
+              </ul>
+            </div>
+            ${sec.targetTab ? `
+              <div class="pt-3 border-t border-white/10 flex justify-end">
+                <button onclick="navigateTo('${escapeJsArg(sec.targetTab)}')" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold transition">
+                  ${escapeHtml(sec.targetLabel || 'Buka Fitur')} →
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  const faqHtml = matchedFaqs.length ? `
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-rpGold flex items-center gap-2"><span>❓</span><span>FAQ — Pertanyaan yang Sering Diajukan (${matchedFaqs.length})</span></h3>
+      </div>
+      <div class="space-y-2.5">
+        ${matchedFaqs.map(item => {
+          const isOpen = !!q || !!window.__guideFaqOpen[item.id];
+          return `
+            <div class="apple-card-soft border border-white/[0.08] overflow-hidden">
+              <button onclick="toggleGuideFaq('${escapeJsArg(item.id)}')" class="w-full text-left p-4 flex items-center justify-between gap-3 hover:bg-white/[0.04] transition">
+                <span class="font-bold text-xs sm:text-sm">${escapeHtml(item.q)}</span>
+                <span class="text-rpGold font-bold text-sm shrink-0">${isOpen ? '−' : '+'}</span>
+              </button>
+              ${isOpen ? `
+                <div class="px-4 pb-4 pt-1 border-t border-white/[0.07] text-xs sm:text-sm opacity-85 leading-relaxed">
+                  ${item.a}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  if (!guideHtml && !faqHtml) {
+    return `
+      <div class="apple-card p-8 text-center space-y-2">
+        <div class="text-3xl">🔍</div>
+        <div class="font-bold text-sm">Panduan atau FAQ tidak ditemukan</div>
+        <p class="text-xs opacity-70">Coba kata kunci lain seperti <em>setlist</em>, <em>tukar jadwal</em>, <em>sync</em>, <em>arsip</em>, atau <em>YouVersion</em>.</p>
+      </div>
+    `;
+  }
+
+  return `${roleCardsHtml}${guideHtml}${faqHtml}`;
+}
+
+function renderAppsGuideTab() {
+  const mode = APP_STATE.guideSectionFilter || 'all';
+  return `
+    <div class="space-y-6">
+      <div class="apple-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="text-xs uppercase tracking-widest text-rpGold font-bold">Apps Guide & Help Center</div>
+          <h2 class="text-xl sm:text-2xl font-bold mt-0.5">Panduan Pemakaian & FAQ Royal Priesthood MDC</h2>
+          <p class="text-xs sm:text-sm opacity-75 mt-1">
+            Petunjuk lengkap alur pelayanan, manajemen setlist/rundown, status sinkronisasi Cloud, dan jawaban cepat kendala harian.
+          </p>
+        </div>
+        <div class="no-print flex flex-wrap items-center gap-2 shrink-0">
+          <button onclick="window.print()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">🖨️ Print / Simpan PDF</button>
+          <a href="https://wa.me/6281340538536?text=Halo%20CS%20Royal%20Priesthood%2C%20saya%20butuh%20bantuan%20mengenai%20penggunaan%20aplikasi." target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold">💬 Hubungi CS RP</a>
+        </div>
+      </div>
+
+      <div class="no-print flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setGuideSectionFilter('all')" class="px-4 py-2 rounded-full text-xs font-bold transition ${mode === 'all' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Semua</button>
+          <button onclick="setGuideSectionFilter('guide')" class="px-4 py-2 rounded-full text-xs font-bold transition ${mode === 'guide' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">📖 Panduan Pemakaian (${RP_GUIDE_SECTIONS.length})</button>
+          <button onclick="setGuideSectionFilter('faq')" class="px-4 py-2 rounded-full text-xs font-bold transition ${mode === 'faq' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">❓ FAQ (${RP_APPS_FAQ_ITEMS.length})</button>
+        </div>
+        <div class="relative sm:w-80">
+          <input type="text" id="guideSearchInput" value="${escapeHtml(APP_STATE.guideSearch || '')}" oninput="onGuideSearchInput(this.value)" placeholder="🔍 Cari panduan, tombol, atau FAQ..." class="w-full pl-4 pr-4 py-2 rounded-full bg-white/[0.06] border border-white/15 text-xs focus:border-rpGold focus:outline-none transition" />
+        </div>
+      </div>
+
+      <div id="appsGuideResultsWrap" class="space-y-6">
+        ${renderAppsGuideResultsHtml()}
+      </div>
+    </div>
+  `;
 }
 
 // MODAL, ESCAPE & CONFIRMATION HELPERS
