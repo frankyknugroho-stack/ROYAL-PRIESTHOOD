@@ -549,7 +549,7 @@ const APP_ASSETS = {
     <div class="relative z-10 w-full pb-2">
       <div id="widescreenBannerWrapper" class="relative w-full overflow-hidden border-y border-rpGold/40 shadow-2xl bg-[#070A0F] flex items-center justify-center group touch-pan-y">
         <div id="widescreenBannerBackdrop" class="absolute inset-0 bg-cover bg-center blur-2xl scale-110 opacity-45 pointer-events-none"></div>
-        <img id="widescreenBannerImg" src="" alt="Royal Priesthood Banner" onload="adjustWidescreenBannerLayout()" onerror="if (this.src !== APP_ASSETS.HERO_BANNER) this.src = APP_ASSETS.HERO_BANNER;" class="relative z-[1] w-full h-auto max-h-[340px] sm:max-h-[440px] lg:max-h-[480px] xl:max-h-[560px] object-cover object-center transition-opacity duration-700 select-none block" />
+        <img id="widescreenBannerImg" src="" alt="Royal Priesthood Banner" decoding="async" onload="adjustWidescreenBannerLayout()" onerror="if (this.src !== APP_ASSETS.HERO_BANNER) this.src = APP_ASSETS.HERO_BANNER;" class="relative z-[1] w-full h-auto max-h-[260px] sm:max-h-[360px] lg:max-h-[420px] xl:max-h-[460px] object-cover object-center transition-opacity duration-700 select-none block" />
         <div class="absolute inset-0 z-[2] bg-gradient-to-t from-black/80 via-black/15 to-black/25 pointer-events-none"></div>
         
         <div id="widescreenBannerCaption" class="absolute bottom-2.5 left-4 right-4 sm:bottom-6 sm:left-10 sm:right-10 max-w-7xl mx-auto text-white z-10 pointer-events-none space-y-0.5">
@@ -2191,22 +2191,21 @@ const MEDIA_API_URL = '/api/media';
 const __mediaUploadCache = new Map();
 
 function compressImageToDataUrl(file, options = {}) {
-  const { maxW = 1440, maxH = 1200, quality = 0.82 } = options;
+  const {
+    maxW = 1440,
+    maxH = 1200,
+    quality = 0.84,
+    maxTargetBytes = 280000,
+    preferWebp = true
+  } = options;
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = function(e) {
       const img = new Image();
       img.onload = function() {
-        let w = img.width;
-        let h = img.height;
-        if (w > maxW) {
-          h = Math.round(h * (maxW / w));
-          w = maxW;
-        }
-        if (h > maxH) {
-          w = Math.round(w * (maxH / h));
-          h = maxH;
-        }
+        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
@@ -2215,11 +2214,20 @@ function compressImageToDataUrl(file, options = {}) {
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, w, h);
 
-        let dataUrl = canvas.toDataURL('image/jpeg', quality);
-        if (dataUrl.length > 400000) {
-          dataUrl = canvas.toDataURL('image/jpeg', Math.min(quality, 0.72));
+        let mimeType = 'image/jpeg';
+        if (preferWebp) {
+          const probe = canvas.toDataURL('image/webp', quality);
+          if (probe.startsWith('data:image/webp')) mimeType = 'image/webp';
         }
-        resolve({ dataUrl, width: w, height: h });
+
+        const steps = Array.from(new Set([quality, Math.min(quality, 0.78), 0.72, 0.66]));
+        let dataUrl = '';
+        for (const q of steps) {
+          dataUrl = canvas.toDataURL(mimeType, q);
+          const approxBytes = Math.round(dataUrl.length * 0.75);
+          if (approxBytes <= maxTargetBytes) break;
+        }
+        resolve({ dataUrl, width: w, height: h, mimeType });
       };
       img.onerror = () => reject(new Error('Gagal memuat gambar. Pastikan format JPG/PNG/WEBP.'));
       img.src = e.target.result;
@@ -6738,38 +6746,269 @@ function openSetlistForSchedule(schId) {
 
 function getSongVersions(song) {
   if (song && Array.isArray(song.versions) && song.versions.length > 0) {
-    return song.versions;
+    return song.versions.filter(v => v && v.url);
   }
   if (song && song.youtubeUrl) {
     return [{ label: song.versionLabel || 'Versi Utama', url: song.youtubeUrl }];
   }
+  if (song && song.songId) {
+    const bank = (APP_STATE.songBank || []).find(x => x.id === song.songId);
+    if (bank) {
+      if (Array.isArray(bank.versions) && bank.versions.length > 0) return bank.versions.filter(v => v && v.url);
+      if (bank.youtubeUrl) return [{ label: bank.versionLabel || 'Versi Utama', url: bank.youtubeUrl }];
+    }
+  }
   return [];
 }
 
-function addSongVersionInputRow(containerId, label = '', url = '') {
-  const container = document.getElementById(containerId);
-  if (!container) return;
-  const div = document.createElement('div');
-  div.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center';
-  div.innerHTML = `
-    <input type="text" placeholder="Label (misal: JPCC / Akustik)" value="${label}" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
-    <div class="sm:col-span-2 flex items-center gap-1.5">
-      <input type="url" placeholder="https://youtu.be/..." value="${url}" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
-      <button type="button" onclick="this.closest('.version-row').remove()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-xs shrink-0" title="Hapus Versi Ini">✕</button>
-    </div>
-  `;
-  container.appendChild(div);
+function getSongSpotifyVersions(song) {
+  if (song && Array.isArray(song.spotifyVersions) && song.spotifyVersions.length > 0) {
+    return song.spotifyVersions.filter(v => v && v.url);
+  }
+  if (song && song.spotifyUrl) {
+    return [{ label: song.artist || 'Spotify', url: song.spotifyUrl }];
+  }
+  if (song && song.songId) {
+    const bank = (APP_STATE.songBank || []).find(x => x.id === song.songId);
+    if (bank) {
+      if (Array.isArray(bank.spotifyVersions) && bank.spotifyVersions.length > 0) return bank.spotifyVersions.filter(v => v && v.url);
+      if (bank.spotifyUrl) return [{ label: bank.artist || 'Spotify', url: bank.spotifyUrl }];
+    }
+  }
+  return [];
 }
 
 function extractYoutubeId(url) {
   if (!url) return '';
-  const m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/);
+  const m = String(url).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/);
   return m ? m[1] : '';
+}
+
+function extractYoutubePlaylistId(url) {
+  if (!url) return '';
+  const m = String(url).match(/[?&]list=([A-Za-z0-9_-]+)/);
+  return m ? m[1] : '';
+}
+
+function getYoutubeEmbedUrl(url) {
+  const vid = extractYoutubeId(url);
+  if (vid) return `https://www.youtube.com/embed/${vid}?rel=0`;
+  const listId = extractYoutubePlaylistId(url);
+  if (listId) return `https://www.youtube.com/embed/videoseries?list=${listId}`;
+  return '';
 }
 
 function getYoutubeThumb(url) {
   const vid = extractYoutubeId(url);
   return vid ? `https://img.youtube.com/vi/${vid}/hqdefault.jpg` : APP_ASSETS.HERO_BANNER;
+}
+
+function extractSpotifyEmbedInfo(url) {
+  if (!url) return null;
+  const s = String(url).trim();
+  const webMatch = s.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/i);
+  const uriMatch = !webMatch && s.match(/^spotify:(track|album|playlist|episode):([A-Za-z0-9]+)/i);
+  const m = webMatch || uriMatch;
+  if (!m) return null;
+  const kind = m[1].toLowerCase();
+  const id = m[2];
+  return {
+    kind,
+    id,
+    canonicalUrl: `https://open.spotify.com/${kind}/${id}`,
+    embedUrl: `https://open.spotify.com/embed/${kind}/${id}?utm_source=generator`
+  };
+}
+
+function createVersionRowElement(label = '', url = '', kind = 'youtube', removable = true) {
+  const isSpotify = kind === 'spotify';
+  const placeholderLabel = isSpotify ? 'Label (misal: Spotify - Artist)' : 'Label (misal: JPCC / Akustik)';
+  const placeholderUrl = isSpotify ? 'https://open.spotify.com/track/...' : 'https://youtu.be/...';
+  const div = document.createElement('div');
+  div.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center';
+  div.innerHTML = `
+    <input type="text" placeholder="${placeholderLabel}" value="${escapeHtml(label)}" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
+    <div class="sm:col-span-2 flex items-center gap-1.5">
+      <input type="url" placeholder="${placeholderUrl}" value="${escapeHtml(url)}" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
+      ${removable ? '<button type="button" onclick="this.closest(\'.version-row\').remove()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-xs shrink-0" title="Hapus Versi Ini">✕</button>' : ''}
+    </div>
+  `;
+  return div;
+}
+
+function addSongVersionInputRow(containerId, label = '', url = '', kind = 'youtube') {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const actualKind = kind || (containerId.toLowerCase().includes('sp') ? 'spotify' : 'youtube');
+  container.appendChild(createVersionRowElement(label, url, actualKind, true));
+}
+
+function populateMediaVersionsList(containerId, items, kind = 'youtube', fallbackLabel = 'Versi Utama') {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const list = Array.isArray(items) && items.length ? items : [{ label: fallbackLabel, url: '' }];
+  container.innerHTML = '';
+  list.forEach((item, idx) => {
+    container.appendChild(createVersionRowElement(item.label || fallbackLabel, item.url || '', kind, idx > 0));
+  });
+}
+
+function buildMediaVersionsBuilderHtml(containerId, kind, versions = []) {
+  const isSpotify = kind === 'spotify';
+  const defaultLbl = isSpotify ? 'Spotify Utama' : 'Versi Utama';
+  const list = versions.length > 0 ? versions : [{ label: defaultLbl, url: '' }];
+  const phLabel = isSpotify ? 'Label (misal: Citra Scholastika)' : 'Label (misal: JPCC / Akustik)';
+  const phUrl = isSpotify ? 'https://open.spotify.com/track/...' : 'https://youtu.be/...';
+  const rowsHtml = list.map((v, i) => `
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center">
+      <input type="text" placeholder="${phLabel}" value="${escapeHtml(v.label || defaultLbl)}" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
+      <div class="sm:col-span-2 flex items-center gap-1.5">
+        <input type="url" placeholder="${phUrl}" value="${escapeHtml(v.url || '')}" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
+        ${i > 0 ? '<button type="button" onclick="this.closest(\'.version-row\').remove()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-xs shrink-0" title="Hapus Versi Ini">✕</button>' : ''}
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="p-3.5 rounded-2xl bg-black/30 border ${isSpotify ? 'border-emerald-500/25' : 'border-white/15'} space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <label class="text-xs font-bold ${isSpotify ? 'text-emerald-400' : 'text-rpGold'} flex items-center gap-1.5">
+          <span>${isSpotify ? '🎧 Link Spotify & Pilihan Versi' : '▶️ Link YouTube & Pilihan Versi'}</span>
+        </label>
+        <button type="button" onclick="addSongVersionInputRow('${escapeJsArg(containerId)}', '', '', '${escapeJsArg(kind)}')" class="text-[11px] ${isSpotify ? 'text-emerald-300' : 'text-rpGold'} font-bold hover:underline shrink-0">+ Tambah Versi</button>
+      </div>
+      <div id="${escapeHtml(containerId)}" class="space-y-2">${rowsHtml}</div>
+    </div>
+  `;
+}
+
+function buildSongMediaInputsSectionHtml(prefix, src = {}) {
+  const ytVersions = getSongVersions(src);
+  const spVersions = getSongSpotifyVersions(src);
+  return `
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      ${buildMediaVersionsBuilderHtml(prefix + 'YtVersionsList', 'youtube', ytVersions)}
+      ${buildMediaVersionsBuilderHtml(prefix + 'SpVersionsList', 'spotify', spVersions)}
+    </div>
+    <p class="text-[10px] opacity-60 -mt-1.5">Mendukung multi-versi YouTube & Spotify (Original, Live, Akustik, dll) — bisa langsung diputar inline di Setlist & Song Bank.</p>
+  `;
+}
+
+function collectMediaVersionRows(containerId) {
+  const list = [];
+  document.querySelectorAll(`#${containerId} .version-row`).forEach(row => {
+    const lbl = row.querySelector('.ver-label')?.value.trim() || 'Versi';
+    const url = row.querySelector('.ver-url')?.value.trim() || '';
+    if (url) list.push({ label: lbl, url });
+  });
+  return list;
+}
+
+function collectSongMediaValues(prefix) {
+  const versions = collectMediaVersionRows(prefix + 'YtVersionsList');
+  const spotifyVersions = collectMediaVersionRows(prefix + 'SpVersionsList');
+  return {
+    versions,
+    youtubeUrl: versions[0]?.url || '',
+    spotifyVersions,
+    spotifyUrl: spotifyVersions[0]?.url || ''
+  };
+}
+
+window.__openSongMediaMap = window.__openSongMediaMap || {};
+
+function buildMediaEmbedIframeHtml(kind, url, title) {
+  if (kind === 'spotify') {
+    const info = extractSpotifyEmbedInfo(url);
+    if (!info) {
+      return `<div class="p-3 rounded-xl bg-black/30 text-[11px] opacity-80 flex items-center justify-between gap-2"><span>Link Spotify tidak mendukung embed langsung.</span><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-emerald-300 font-bold underline">Buka Spotify ↗</a></div>`;
+    }
+    return `<iframe src="${escapeHtml(info.embedUrl)}" title="Spotify - ${escapeHtml(title)}" class="w-full h-[152px] rounded-xl border-0 bg-black/40" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+  }
+  const embedUrl = getYoutubeEmbedUrl(url);
+  if (!embedUrl) {
+    return `<div class="p-3 rounded-xl bg-black/30 text-[11px] opacity-80 flex items-center justify-between gap-2"><span>Link YouTube tidak mendukung player inline.</span><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-rpGold font-bold underline">Buka YouTube ↗</a></div>`;
+  }
+  return `<div class="aspect-video w-full rounded-xl overflow-hidden bg-black/70 border border-white/10"><iframe src="${escapeHtml(embedUrl)}" title="YouTube - ${escapeHtml(title)}" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe></div>`;
+}
+
+function renderMediaColumnAccordionHtml(viewId, kind, items) {
+  if (!items || items.length === 0) return '';
+  const isSpotify = kind === 'spotify';
+  const colHeader = isSpotify
+    ? `<div class="px-3.5 py-2 bg-emerald-500/15 border-b border-emerald-400/20 flex items-center justify-center gap-2 text-xs font-extrabold text-emerald-300"><svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg><span>Spotify</span></div>`
+    : `<div class="px-3.5 py-2 bg-rose-500/15 border-b border-rose-400/20 flex items-center justify-center gap-2 text-xs font-extrabold text-rose-300"><svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg><span>YouTube</span></div>`;
+
+  const rowsHtml = items.map((v, idx) => {
+    const panelKey = `${viewId}_${kind}_${idx}`;
+    const isOpen = !!window.__openSongMediaMap[panelKey];
+    const label = v.label || (isSpotify ? `Spotify ${idx + 1}` : `Versi ${idx + 1}`);
+    const iframeHtml = isOpen ? buildMediaEmbedIframeHtml(kind, v.url, label) : '';
+    return `
+      <div class="border-b border-white/[0.08] last:border-b-0">
+        <div class="flex items-center justify-between gap-2 px-3 py-2 bg-black/20 hover:bg-white/[0.06] cursor-pointer select-none transition" onclick="toggleSongMediaAccordion('${escapeJsArg(panelKey)}', '${escapeJsArg(kind)}', '${escapeJsArg(v.url)}', '${escapeJsArg(label)}')">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[11px] ${isSpotify ? 'text-emerald-400' : 'text-rose-400'} shrink-0">▶</span>
+            <span class="text-xs font-bold truncate">${escapeHtml(label)}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[10px] opacity-70 hover:opacity-100 hover:underline px-1.5 py-0.5 rounded bg-white/10" title="Buka di tab baru">↗</a>
+            <span data-media-chevron="${escapeHtml(panelKey)}" class="text-xs opacity-75 font-bold">${isOpen ? '▲' : '▼'}</span>
+          </div>
+        </div>
+        <div data-media-body="${escapeHtml(panelKey)}" class="${isOpen ? 'block' : 'hidden'} p-2.5 bg-black/35">
+          ${iframeHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="rounded-2xl overflow-hidden border border-white/10 bg-black/25">
+      ${colHeader}
+      <div>${rowsHtml}</div>
+    </div>
+  `;
+}
+
+function renderSongMediaAccordionHtml(viewId, song, opts = {}) {
+  const { defaultOpenFirst = false } = opts;
+  const ytItems = getSongVersions(song);
+  const spItems = getSongSpotifyVersions(song);
+  if (ytItems.length === 0 && spItems.length === 0) return '';
+
+  if (defaultOpenFirst && window.__openSongMediaMap[`${viewId}_init`] !== true) {
+    window.__openSongMediaMap[`${viewId}_init`] = true;
+    if (ytItems.length > 0) window.__openSongMediaMap[`${viewId}_youtube_0`] = true;
+    if (spItems.length > 0) window.__openSongMediaMap[`${viewId}_spotify_0`] = true;
+  }
+
+  const colsClass = (ytItems.length > 0 && spItems.length > 0) ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1';
+  return `
+    <div class="no-print grid ${colsClass} gap-3 pt-1">
+      ${renderMediaColumnAccordionHtml(viewId, 'youtube', ytItems)}
+      ${renderMediaColumnAccordionHtml(viewId, 'spotify', spItems)}
+    </div>
+  `;
+}
+
+function toggleSongMediaAccordion(panelKey, kind, url, label) {
+  const nextOpen = !window.__openSongMediaMap[panelKey];
+  window.__openSongMediaMap[panelKey] = nextOpen;
+  const bodyEl = document.querySelector(`[data-media-body="${CSS.escape(panelKey)}"]`);
+  const chevEl = document.querySelector(`[data-media-chevron="${CSS.escape(panelKey)}"]`);
+  if (!bodyEl) return;
+  if (nextOpen) {
+    if (!bodyEl.querySelector('iframe')) {
+      bodyEl.innerHTML = buildMediaEmbedIframeHtml(kind, url, label);
+    }
+    bodyEl.classList.remove('hidden');
+    if (chevEl) chevEl.textContent = '▲';
+  } else {
+    bodyEl.innerHTML = '';
+    bodyEl.classList.add('hidden');
+    if (chevEl) chevEl.textContent = '▼';
+  }
 }
 
 // ==========================================
@@ -7068,6 +7307,12 @@ async function importFromPsalmNoteUrl(prefix) {
     setVal(prefix + 'Key', s.key);
     setVal(prefix + 'SongOrder', s.songOrder);
     setVal(prefix + 'Lyrics', s.lyrics);
+    if (Array.isArray(s.youtubeVersions) && s.youtubeVersions.length) {
+      populateMediaVersionsList(prefix + 'YtVersionsList', s.youtubeVersions, 'youtube', s.artist || 'Versi Utama');
+    }
+    if (Array.isArray(s.spotifyVersions) && s.spotifyVersions.length) {
+      populateMediaVersionsList(prefix + 'SpVersionsList', s.spotifyVersions, 'spotify', s.artist || 'Spotify');
+    }
     if (urlEl && s.psalmNoteUrl) urlEl.value = s.psalmNoteUrl;
     updatePsalmNoteSearchHref(prefix);
     showToast(`✓ Data "${s.title || 'Lagu'}" & chord berhasil diimpor dari PsalmNote!`);
@@ -7483,10 +7728,12 @@ function renderSetlistTab() {
           <div class="no-print flex flex-wrap items-center gap-1.5">
             ${(function() {
               const vers = getSongVersions(song);
-              if (vers.length > 0) {
-                return vers.map(v => `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-amber-200 flex items-center gap-1 border border-white/10"><span class="text-rpGold font-bold">▶</span> ${escapeHtml(v.label)} ↗</a>`).join('');
-              }
-              return song.youtubeUrl ? `<a href="${escapeHtml(song.youtubeUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">YouTube ↗</a>` : '';
+              const spVers = getSongSpotifyVersions(song);
+              const ytPills = vers.length > 0
+                ? vers.map(v => `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-amber-200 flex items-center gap-1 border border-white/10"><span class="text-rose-400 font-bold">▶</span> ${escapeHtml(v.label)} ↗</a>`).join('')
+                : (song.youtubeUrl ? `<a href="${escapeHtml(song.youtubeUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">YouTube ↗</a>` : '');
+              const spPills = spVers.map(v => `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-[11px] font-semibold text-emerald-300 flex items-center gap-1 border border-emerald-400/25">🎧 ${escapeHtml(v.label)} ↗</a>`).join('');
+              return ytPills + spPills;
             })()}
             ${editable ? `
               <button onclick="openEditSetlistSongModal('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">Edit</button>
@@ -7510,6 +7757,8 @@ function renderSetlistTab() {
             ${renderSongMetadataSidebarHtml(song, { showPurpose: true, thumbUrl: thumb })}
           </div>
         </div>
+
+        ${renderSongMediaAccordionHtml(viewId, song, { defaultOpenFirst: false })}
 
         <div class="no-print space-y-2 pt-1">
           <div class="text-[11px] font-bold opacity-75">Catatan & Komentar Tim (${(song.comments || []).length})</div>
@@ -7703,14 +7952,16 @@ function renderSetlistTab() {
               </div>
             </div>
             ${sl.youtubePlaylist ? `
-              <div class="flex items-center gap-1.5">
-                <a href="${sl.youtubePlaylist}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
-                  <span>▶</span><span>Buka Playlist YouTube ↗</span>
-                </a>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="toggleSongMediaAccordion('${escapeJsArg('slplaylist_' + sch.id)}', 'youtube', '${escapeJsArg(sl.youtubePlaylist)}', 'YouTube Playlist Setlist')" class="px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
+                  <span>▶ Putar di Sini</span> <span data-media-chevron="${escapeHtml('slplaylist_' + sch.id)}">${window.__openSongMediaMap['slplaylist_' + sch.id] ? '▲' : '▼'}</span>
+                </button>
+                <a href="${sl.youtubePlaylist}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition">Buka Tab ↗</a>
                 <button type="button" onclick="copyTextToClipboard('${String(sl.youtubePlaylist).replace(/'/g, "\\'")}', 'Link YouTube Playlist tersalin!')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">📋 Salin</button>
               </div>
             ` : (!editable ? `<span class="text-[11px] opacity-60 italic">Belum ada link playlist YouTube</span>` : '')}
           </div>
+          ${sl.youtubePlaylist ? `<div data-media-body="${escapeHtml('slplaylist_' + sch.id)}" class="${window.__openSongMediaMap['slplaylist_' + sch.id] ? 'block' : 'hidden'} pt-1">${window.__openSongMediaMap['slplaylist_' + sch.id] ? buildMediaEmbedIframeHtml('youtube', sl.youtubePlaylist, 'YouTube Playlist Setlist') : ''}</div>` : ''}
           ${editable ? `
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <input id="setlistPlaylistInput_${sch.id}" type="url" value="${sl.youtubePlaylist || ''}" placeholder="https://youtube.com/playlist?list=..." class="flex-1 px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 text-xs focus:border-rpGold focus:outline-none" />
@@ -7975,6 +8226,8 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
     purpose,
     youtubeUrl: sb.youtubeUrl,
     versions: getSongVersions(sb),
+    spotifyUrl: sb.spotifyUrl || '',
+    spotifyVersions: getSongSpotifyVersions(sb),
     lyrics: sb.lyrics,
     comments: []
   });
@@ -8025,22 +8278,8 @@ function openAddCustomSongModal(schId) {
         <input id="newSongNuance" type="text" placeholder="Teduh, intim, atau penuh sukacita & deklaratif" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
 
-      <!-- MULTI-VERSION YOUTUBE BUILDER -->
-      <div class="p-3.5 rounded-2xl bg-black/30 border border-white/15 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <label class="block text-xs font-bold text-rpGold">Link YouTube & Pilihan Versi Lagu</label>
-          <button type="button" onclick="addSongVersionInputRow('addCustomSongVersionsList')" class="text-[11px] text-rpGold font-bold hover:underline">+ Tambah Versi Lain</button>
-        </div>
-        <div id="addCustomSongVersionsList" class="space-y-2">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center">
-            <input type="text" placeholder="Label (misal: Versi Utama)" value="Versi Utama" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
-            <div class="sm:col-span-2 flex items-center gap-1.5">
-              <input type="url" placeholder="https://youtu.be/..." class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
-            </div>
-          </div>
-        </div>
-        <p class="text-[10px] opacity-60">Satu judul lagu bisa memiliki beberapa versi aransemen (misal: Original, JPCC, Akustik, dll). Tidak perlu mengunggah ulang dengan judul sama.</p>
-      </div>
+      <!-- MULTI-VERSION YOUTUBE & SPOTIFY BUILDER -->
+      ${buildSongMediaInputsSectionHtml('newSong', {})}
 
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
@@ -8075,15 +8314,8 @@ function saveCustomSongToSetlist(schId) {
   const purpose = document.getElementById('newSongPurpose').value.trim() || '-';
   const lyrics = document.getElementById('newSongLyrics').value;
   const extMeta = collectExtendedSongMetadataValues('newSong');
+  const mediaMeta = collectSongMediaValues('newSong');
   const { actor, nowStr } = formatSongAuditStamp();
-
-  const versions = [];
-  document.querySelectorAll('#addCustomSongVersionsList .version-row').forEach(row => {
-    const lbl = row.querySelector('.ver-label').value.trim() || 'Versi';
-    const url = row.querySelector('.ver-url').value.trim();
-    if (url) versions.push({ label: lbl, url });
-  });
-  const primaryYt = versions.length > 0 ? versions[0].url : '';
 
   const sch = APP_STATE.schedules.find(s => s.id === schId);
   const sl = ensureSetlistRecord(schId);
@@ -8097,8 +8329,7 @@ function saveCustomSongToSetlist(schId) {
     tempoCategory,
     key,
     chords,
-    youtubeUrl: primaryYt,
-    versions: versions,
+    ...mediaMeta,
     lyrics,
     addedBy: actor,
     addedAt: nowStr,
@@ -8127,8 +8358,7 @@ function saveCustomSongToSetlist(schId) {
     chords,
     nuance,
     purpose,
-    youtubeUrl: primaryYt,
-    versions: versions,
+    ...mediaMeta,
     lyrics,
     addedBy: actor,
     addedAt: nowStr,
@@ -8171,6 +8401,7 @@ function openEditSetlistSongModal(schId, itemId) {
         <label class="block text-xs font-semibold mb-1">Nuansa</label>
         <input id="edSongNuance" type="text" value="${escapeHtml(item.nuance || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
+      ${buildSongMediaInputsSectionHtml('edSong', item)}
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
         <input id="edSongChords" type="text" value="${escapeHtml(typeof getSongChords === 'function' ? getSongChords(item) : (item.chords || ''))}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
@@ -8205,7 +8436,7 @@ function saveEditedSetlistSong(schId, itemId) {
   item.chords = document.getElementById('edSongChords')?.value.trim() || '';
   item.purpose = document.getElementById('edSongPurpose').value.trim();
   item.lyrics = document.getElementById('edSongLyrics').value;
-  Object.assign(item, collectExtendedSongMetadataValues('edSong'));
+  Object.assign(item, collectExtendedSongMetadataValues('edSong'), collectSongMediaValues('edSong'));
   const { actor, nowStr } = formatSongAuditStamp();
   if (!item.addedBy) { item.addedBy = actor; item.addedAt = nowStr; }
   item.modifiedBy = actor;
@@ -9335,11 +9566,17 @@ function renderSongBankCardsHtml() {
         ).join('')
       : '<span class="text-[11px] opacity-55">Belum ada riwayat pemakaian WL.</span>';
 
-    const versionPills = versions.length > 0
+    const spVersions = getSongSpotifyVersions(sb);
+    const versionPills = (versions.length > 0 || spVersions.length > 0)
       ? `<div class="flex flex-wrap gap-1.5 pt-1">
           ${versions.map(v => `
             <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/20 text-white text-[11px] font-semibold border border-white/10 flex items-center gap-1 transition">
-              <span class="text-rpGold font-bold">▶</span> ${escapeHtml(v.label)} ↗
+              <span class="text-rose-400 font-bold">▶</span> ${escapeHtml(v.label)} ↗
+            </a>
+          `).join('')}
+          ${spVersions.map(v => `
+            <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-semibold border border-emerald-400/25 flex items-center gap-1 transition">
+              🎧 ${escapeHtml(v.label)} ↗
             </a>
           `).join('')}
         </div>`
@@ -9461,6 +9698,9 @@ function openSongBankLyricsModal(id) {
       <div class="lg:col-span-4">
         ${renderSongMetadataSidebarHtml(sb, { showPurpose: false })}
       </div>
+      <div class="lg:col-span-12">
+        ${renderSongMediaAccordionHtml(viewId, sb, { defaultOpenFirst: true })}
+      </div>
     </div>
   `);
 }
@@ -9477,22 +9717,8 @@ function openNewSongBankModal() {
         <input id="sbNewKey" type="text" placeholder="Contoh: C / D / F / Bb" value="C" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
 
-      <!-- MULTI-VERSION YOUTUBE BUILDER -->
-      <div class="p-3.5 rounded-2xl bg-black/30 border border-white/15 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <label class="block text-xs font-bold text-rpGold">Link YouTube & Pilihan Versi Lagu</label>
-          <button type="button" onclick="addSongVersionInputRow('sbNewVersionsList')" class="text-[11px] text-rpGold font-bold hover:underline">+ Tambah Versi Lain</button>
-        </div>
-        <div id="sbNewVersionsList" class="space-y-2">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center">
-            <input type="text" placeholder="Label (misal: Versi Utama)" value="Versi Utama" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
-            <div class="sm:col-span-2 flex items-center gap-1.5">
-              <input type="url" placeholder="https://youtu.be/..." class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
-            </div>
-          </div>
-        </div>
-        <p class="text-[10px] opacity-60">Satu judul lagu bisa memiliki beberapa versi (misal: Original, JPCC, Akustik, dll). Tidak perlu membuat lagu baru untuk versi berbeda.</p>
-      </div>
+      <!-- MULTI-VERSION YOUTUBE & SPOTIFY BUILDER -->
+      ${buildSongMediaInputsSectionHtml('sbNew', {})}
 
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord Dasar (Opsional)</label>
@@ -9514,13 +9740,7 @@ function saveNewSongBank() {
   const title = document.getElementById('sbNewTitle').value.trim();
   if (!title) return showToast('Judul lagu wajib diisi.');
 
-  const versions = [];
-  document.querySelectorAll('#sbNewVersionsList .version-row').forEach(row => {
-    const lbl = row.querySelector('.ver-label').value.trim() || 'Versi';
-    const url = row.querySelector('.ver-url').value.trim();
-    if (url) versions.push({ label: lbl, url });
-  });
-  const primaryYt = versions.length > 0 ? versions[0].url : '';
+  const mediaMeta = collectSongMediaValues('sbNew');
   const extMeta = collectExtendedSongMetadataValues('sbNew');
   const { actor, nowStr } = formatSongAuditStamp();
 
@@ -9532,8 +9752,7 @@ function saveNewSongBank() {
     tempoCategory: document.getElementById('sbNewTempo').value,
     key: document.getElementById('sbNewKey')?.value.trim() || 'C',
     chords: document.getElementById('sbNewChords')?.value.trim() || '',
-    youtubeUrl: primaryYt,
-    versions: versions,
+    ...mediaMeta,
     lyrics: document.getElementById('sbNewLyrics').value,
     addedBy: actor,
     addedAt: nowStr,
@@ -9552,17 +9771,6 @@ function openEditSongBankModal(id) {
   if (!sb) return;
   const modalBox = document.getElementById('modalBox');
   if (modalBox) { modalBox.classList.remove('max-w-2xl'); modalBox.classList.add('max-w-3xl'); }
-  const versions = getSongVersions(sb);
-
-  const versionRowsHtml = (versions.length ? versions : [{ label: 'Versi Utama', url: sb.youtubeUrl || '' }]).map((v, i) => `
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center">
-      <input type="text" placeholder="Label (misal: JPCC / Akustik)" value="${escapeHtml(v.label)}" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
-      <div class="sm:col-span-2 flex items-center gap-1.5">
-        <input type="url" placeholder="https://youtu.be/..." value="${escapeHtml(v.url)}" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
-        ${i > 0 ? `<button type="button" onclick="this.closest('.version-row').remove()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-xs shrink-0">✕</button>` : ''}
-      </div>
-    </div>
-  `).join('');
 
   openModal(`Edit Master Lagu — ${sb.title}`, `
     <div class="space-y-3.5 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
@@ -9573,17 +9781,8 @@ function openEditSongBankModal(id) {
         <input id="sbEdKey" type="text" value="${escapeHtml(sb.key || 'C')}" placeholder="Contoh: C / D / F / Bb" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
 
-      <!-- MULTI-VERSION YOUTUBE BUILDER -->
-      <div class="p-3.5 rounded-2xl bg-black/30 border border-white/15 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <label class="block text-xs font-bold text-rpGold">Link YouTube & Versi Lagu</label>
-          <button type="button" onclick="addSongVersionInputRow('sbEdVersionsList')" class="text-[11px] text-rpGold font-bold hover:underline">+ Tambah Versi Lain</button>
-        </div>
-        <div id="sbEdVersionsList" class="space-y-2">
-          ${versionRowsHtml}
-        </div>
-        <p class="text-[10px] opacity-60">Satu lagu bisa memiliki banyak link/versi (Original, JPCC, Akustik, dll). Tim bisa memilih versi mana yang dipakai.</p>
-      </div>
+      <!-- MULTI-VERSION YOUTUBE & SPOTIFY BUILDER -->
+      ${buildSongMediaInputsSectionHtml('sbEd', sb)}
 
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord Dasar (Opsional)</label>
@@ -9616,14 +9815,11 @@ function saveEditedSongBank(id) {
   sb.modifiedBy = actor;
   sb.modifiedAt = nowStr;
 
-  const versions = [];
-  document.querySelectorAll('#sbEdVersionsList .version-row').forEach(row => {
-    const lbl = row.querySelector('.ver-label').value.trim() || 'Versi';
-    const url = row.querySelector('.ver-url').value.trim();
-    if (url) versions.push({ label: lbl, url });
-  });
-  sb.versions = versions;
-  sb.youtubeUrl = versions.length > 0 ? versions[0].url : sb.youtubeUrl;
+  const mediaMeta = collectSongMediaValues('sbEd');
+  sb.versions = mediaMeta.versions;
+  sb.youtubeUrl = mediaMeta.youtubeUrl || sb.youtubeUrl;
+  sb.spotifyVersions = mediaMeta.spotifyVersions;
+  sb.spotifyUrl = mediaMeta.spotifyUrl;
 
   let syncedCount = 0;
   Object.values(APP_STATE.setlists || {}).forEach(sl => {
@@ -9642,6 +9838,8 @@ function saveEditedSongBank(id) {
         s.lyrics = sb.lyrics;
         s.youtubeUrl = sb.youtubeUrl;
         s.versions = structuredClone(sb.versions || []);
+        s.spotifyUrl = sb.spotifyUrl;
+        s.spotifyVersions = structuredClone(sb.spotifyVersions || []);
         s.modifiedBy = sb.modifiedBy;
         s.modifiedAt = sb.modifiedAt;
         syncedCount++;
@@ -12480,10 +12678,10 @@ function adjustWidescreenBannerLayout() {
     backdrop.style.backgroundImage = `url("${img.src}")`;
   }
 
-  if (ratio >= 2.2) {
-    img.className = 'relative z-[1] w-full h-auto min-h-[145px] sm:min-h-[220px] max-h-[600px] object-cover object-center transition-opacity duration-700 select-none block';
+  if (ratio >= 2.1) {
+    img.className = 'relative z-[1] w-full h-auto min-h-[140px] sm:min-h-[200px] max-h-[260px] sm:max-h-[360px] lg:max-h-[420px] xl:max-h-[460px] object-cover object-center transition-opacity duration-700 select-none block';
   } else {
-    img.className = 'relative z-[1] w-full h-auto lg:h-[460px] xl:h-[520px] object-cover lg:object-contain object-center transition-opacity duration-700 select-none block';
+    img.className = 'relative z-[1] w-full h-auto max-h-[260px] sm:max-h-[360px] lg:h-[420px] xl:h-[460px] object-cover lg:object-contain object-center transition-opacity duration-700 select-none block';
   }
 }
 
@@ -12639,12 +12837,18 @@ async function compressBannerImage(file, callback) {
   }
 
   try {
-    const { url, dataUrl, width, height, isCloudUrl } = await compressAndUploadMediaFile(file, 'banners', { maxW: 1920, maxH: 900, quality: 0.82 });
+    const { url, dataUrl, width, height, isCloudUrl } = await compressAndUploadMediaFile(file, 'banners', {
+      maxW: 1440,
+      maxH: 540,
+      quality: 0.84,
+      maxTargetBytes: 165000,
+      preferWebp: true
+    });
     const sizeKb = Math.round(dataUrl.length * 0.75 / 1024);
     if (statusEl) {
       statusEl.textContent = isCloudUrl
-        ? `✓ Terunggah ke Cloud R2 (${width} × ${height} px, ~${sizeKb} KB)`
-        : `✓ Gambar siap (${width} × ${height} px, ~${sizeKb} KB)`;
+        ? `✓ Auto-resize & terunggah ke Cloud R2 (${width} × ${height} px, ~${sizeKb} KB)`
+        : `✓ Auto-resize siap (${width} × ${height} px, ~${sizeKb} KB)`;
       statusEl.className = 'text-[11px] text-emerald-400 font-medium mt-1';
     }
     callback(url);
@@ -12759,6 +12963,7 @@ document.addEventListener('DOMContentLoaded', () => {
   checkLoginGateOnLoad();
   loadStateFromCloud();
   if (typeof startPresenceTracking === 'function') startPresenceTracking();
+  if (typeof initDraggableFloatingWa === 'function') initDraggableFloatingWa();
 });
 
 
@@ -12854,18 +13059,116 @@ async function executeDeleteMember(memberId) {
   showToast(`Anggota "${name}" berhasil dihapus dari RP TEAM.`);
 }
 
+function clampFloatingCoords(left, top, width, height, vw, vh, margin = 8) {
+  const maxLeft = Math.max(margin, vw - width - margin);
+  const maxTop = Math.max(margin, vh - height - margin);
+  return {
+    left: Math.min(Math.max(margin, Math.round(left)), maxLeft),
+    top: Math.min(Math.max(margin, Math.round(top)), maxTop)
+  };
+}
+
+function initDraggableFloatingWa() {
+  const wrap = document.getElementById('rpFloatingWa');
+  const link = document.getElementById('rpFloatingWaLink');
+  if (!wrap || !link || wrap.dataset.dragInit === '1') return;
+  wrap.dataset.dragInit = '1';
+
+  const POS_KEY = 'RP_FLOATING_CS_POS_V1';
+  const applyPos = (left, top) => {
+    const rect = wrap.getBoundingClientRect();
+    const w = rect.width || 40;
+    const h = rect.height || 40;
+    const clamped = clampFloatingCoords(left, top, w, h, window.innerWidth, window.innerHeight);
+    wrap.style.left = clamped.left + 'px';
+    wrap.style.top = clamped.top + 'px';
+    wrap.style.right = 'auto';
+    wrap.style.bottom = 'auto';
+    return clamped;
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+    if (saved && typeof saved.left === 'number' && typeof saved.top === 'number') {
+      applyPos(saved.left, saved.top);
+    }
+  } catch (e) {}
+
+  let drag = null;
+  let suppressClickUntil = 0;
+
+  const startDrag = (clientX, clientY) => {
+    const rect = wrap.getBoundingClientRect();
+    drag = {
+      startX: clientX,
+      startY: clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+      moved: false
+    };
+  };
+
+  const moveDrag = (clientX, clientY) => {
+    if (!drag) return;
+    const dx = clientX - drag.startX;
+    const dy = clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) > 6) {
+      drag.moved = true;
+      wrap.classList.add('opacity-90', 'scale-95');
+    }
+    if (drag.moved) {
+      applyPos(drag.origLeft + dx, drag.origTop + dy);
+    }
+  };
+
+  const endDrag = () => {
+    if (!drag) return;
+    wrap.classList.remove('opacity-90', 'scale-95');
+    if (drag.moved) {
+      suppressClickUntil = Date.now() + 260;
+      const rect = wrap.getBoundingClientRect();
+      try {
+        localStorage.setItem(POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+      } catch (e) {}
+    }
+    drag = null;
+  };
+
+  wrap.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+    startDrag(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    moveDrag(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+
+  link.addEventListener('click', (e) => {
+    if (Date.now() < suppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (wrap.style.left && wrap.style.top) {
+      applyPos(parseFloat(wrap.style.left), parseFloat(wrap.style.top));
+    }
+  });
+}
+
 </script>
 
-<!-- FLOATING WHATSAPP CS PELAYANAN -->
-<div id="rpFloatingWa" class="no-print fixed bottom-5 right-5 z-40 flex items-center gap-2 group">
-  <span class="hidden sm:inline-block px-3 py-1.5 rounded-full bg-black/80 backdrop-blur-md text-white text-xs font-semibold shadow-lg border border-white/15 opacity-0 group-hover:opacity-100 transition duration-200 pointer-events-none">
-    Tanya CS Pelayanan
-  </span>
-  <a href="https://wa.me/6281340538536?text=Halo%20RP%20CS%2C%20saya%20ingin%20bertanya%20mengenai%20pelayanan%20dan%20kebutuhan%20service%20di%20Royal%20Priesthood%20MDC"
-     target="_blank" rel="noopener noreferrer"
-     class="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-[#25D366] hover:bg-[#20bd5a] text-white flex items-center justify-center shadow-2xl hover:scale-105 transition-all duration-200 border-2 border-white/30"
-     title="Tanya CS Pelayanan" aria-label="Tanya CS Pelayanan">
-    <svg class="w-7 h-7 sm:w-8 sm:h-8 fill-current" viewBox="0 0 24 24">
+<!-- FLOATING WHATSAPP CS PELAYANAN (COMPACT & DRAGGABLE) -->
+<div id="rpFloatingWa" style="touch-action: none;" class="no-print fixed bottom-3.5 right-3.5 z-40 select-none cursor-grab active:cursor-grabbing">
+  <a id="rpFloatingWaLink"
+     href="https://wa.me/6281340538536?text=Halo%20RP%20CS%2C%20saya%20ingin%20bertanya%20mengenai%20pelayanan%20dan%20kebutuhan%20service%20di%20Royal%20Priesthood%20MDC"
+     target="_blank" rel="noopener noreferrer" draggable="false" ondragstart="return false;"
+     class="w-10 h-10 rounded-full bg-[#25D366]/90 hover:bg-[#20bd5a] text-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform duration-150 border border-white/30 backdrop-blur-sm"
+     title="CS Pelayanan (Klik untuk WA, geser untuk pindahkan posisi)" aria-label="Tanya CS Pelayanan">
+    <svg class="w-5 h-5 fill-current pointer-events-none" viewBox="0 0 24 24">
       <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.771-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.275.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.043.073.043.42-.101.825zM12 2C6.477 2 2 6.477 2 12c0 1.891.524 3.66 1.434 5.176L2 22l4.957-1.399C8.423 21.493 10.153 22 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/>
     </svg>
   </a>

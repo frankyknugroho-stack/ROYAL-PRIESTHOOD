@@ -38,6 +38,87 @@ function normalizeLanguageCode(raw) {
   return map[code] || (raw ? raw.trim() : 'Indonesia');
 }
 
+function extractPsalmNoteMediaVersions(html) {
+  const youtubeVersions = [];
+  const spotifyVersions = [];
+  const seenYtIds = new Set();
+  const seenSpKeys = new Set();
+
+  let lastHeading = '';
+  let lastHeadingPos = -1;
+  const tokenRegex = /<h4[^>]*>([\s\S]*?)<\/h4>|<iframe([^>]*)>|<a[^>]*href="(https?:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let tok;
+  while ((tok = tokenRegex.exec(html)) !== null) {
+    if (tok[1] !== undefined) {
+      lastHeading = stripTags(tok[1]);
+      lastHeadingPos = tok.index;
+      continue;
+    }
+
+    const nearHeading = lastHeadingPos >= 0 && (tok.index - lastHeadingPos) < 500 ? lastHeading : '';
+    if (tok[2] !== undefined) {
+      const attrs = tok[2];
+      const srcMatch = /src="([^"]+)"/i.exec(attrs);
+      const src = srcMatch ? srcMatch[1] : '';
+
+      const ytMatch = src.match(/^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/(?:embed\/|watch\?v=)([A-Za-z0-9_-]{6,})/i);
+      if (ytMatch && !seenYtIds.has(ytMatch[1])) {
+        const vid = ytMatch[1];
+        seenYtIds.add(vid);
+        const titleAttrMatch = /title="([^"]+)"/i.exec(attrs);
+        const titleFallback = titleAttrMatch ? titleAttrMatch[1].replace(/^Youtube video\s*[-–—:]\s*/i, '').trim() : '';
+        youtubeVersions.push({
+          label: nearHeading || titleFallback || `Versi ${youtubeVersions.length + 1}`,
+          url: `https://www.youtube.com/watch?v=${vid}`
+        });
+        lastHeading = '';
+        lastHeadingPos = -1;
+        continue;
+      }
+
+      const spMatch = src.match(/^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/i);
+      if (spMatch) {
+        const kind = spMatch[1].toLowerCase();
+        const spId = spMatch[2];
+        const dedupeKey = `${kind}:${spId}`;
+        if (!seenSpKeys.has(dedupeKey)) {
+          seenSpKeys.add(dedupeKey);
+          spotifyVersions.push({
+            label: nearHeading || `Spotify ${spotifyVersions.length + 1}`,
+            url: `https://open.spotify.com/${kind}/${spId}`
+          });
+          lastHeading = '';
+          lastHeadingPos = -1;
+        }
+      }
+      continue;
+    }
+
+    if (tok[3]) {
+      const kind = (tok[4] || '').toLowerCase();
+      const spId = tok[5];
+      const dedupeKey = `${kind}:${spId}`;
+      if (kind && spId && !seenSpKeys.has(dedupeKey)) {
+        seenSpKeys.add(dedupeKey);
+        const linkText = stripTags(tok[6] || '');
+        spotifyVersions.push({
+          label: nearHeading || linkText || `Spotify ${spotifyVersions.length + 1}`,
+          url: `https://open.spotify.com/${kind}/${spId}`
+        });
+        lastHeading = '';
+        lastHeadingPos = -1;
+      }
+    }
+  }
+
+  return {
+    youtubeUrl: youtubeVersions[0]?.url || '',
+    youtubeVersions,
+    spotifyUrl: spotifyVersions[0]?.url || '',
+    spotifyVersions
+  };
+}
+
 function parsePsalmNoteHtml(html, sourceUrl) {
   const titleMatch = /<h1[^>]*class="[^"]*songviewer-h1[^"]*"[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
   const ogTitleMatch = /<meta[^>]*property="og:site_name"[^>]*content="([^"]+)"/i.exec(html)
@@ -120,6 +201,8 @@ function parsePsalmNoteHtml(html, sourceUrl) {
     ...metaKeywords.filter(k => k.length < 40 && !/chords|lyrics|psalmnote/i.test(k))
   ].filter(Boolean))).slice(0, 6);
 
+  const media = extractPsalmNoteMediaVersions(html);
+
   return {
     title: rawTitle,
     artist,
@@ -131,6 +214,10 @@ function parsePsalmNoteHtml(html, sourceUrl) {
     key,
     songOrder: songPartsOrder.join(' → '),
     keywords: cleanKeywords,
+    youtubeUrl: media.youtubeUrl,
+    youtubeVersions: media.youtubeVersions,
+    spotifyUrl: media.spotifyUrl,
+    spotifyVersions: media.spotifyVersions,
     lyrics: lyricsAndChords,
     psalmNoteUrl: sourceUrl
   };
