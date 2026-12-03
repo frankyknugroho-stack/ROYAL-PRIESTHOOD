@@ -296,6 +296,7 @@
       left: 0;
       right: 0;
       width: 100%;
+      font-size: 14px;
       z-index: 45;
       background-color: rgba(7, 10, 15, 0.92);
       border-bottom: 1px solid rgba(255, 255, 255, 0.09);
@@ -399,37 +400,37 @@ const APP_ASSETS = {
 </div>
 
 <!-- TOP NAVIGATION BAR (TWO-TIER: TOP LOGO & USER CONTROLS, BOTTOM DEDICATED MENU BAR) -->
-<header class="no-print top-header-bar">
+<header id="appTopHeader" class="no-print top-header-bar">
   <!-- TIER 1: BRAND LOGO (LEFT) & USER / SETTINGS CONTROLS (RIGHT) -->
-  <div class="max-w-7xl mx-auto px-4 sm:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-6">
-    <div class="flex items-center min-w-0 shrink">
-      <button onclick="navigateTo('weekly'); handleTripleTapAdmin();" class="flex items-center text-left group focus:outline-none p-1 sm:p-1.5 rounded-2xl hover:bg-white/[0.05] transition" title="Royal Priesthood (Triple Tap: Whitelist)">
-        <img id="navRpLogo" alt="Royal Priesthood" class="h-8 sm:h-10 max-w-[170px] sm:max-w-[280px] w-auto object-contain adapt-logo-png" />
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3 lg:gap-5">
+    <div class="flex items-center min-w-0 flex-1 overflow-hidden">
+      <button onclick="navigateTo('weekly'); handleTripleTapAdmin();" class="min-w-0 max-w-full flex items-center text-left group focus:outline-none p-1 sm:p-1.5 rounded-2xl hover:bg-white/[0.05] transition overflow-hidden" title="Royal Priesthood (Triple Tap: Whitelist)">
+        <img id="navRpLogo" alt="Royal Priesthood" class="h-7 sm:h-8 lg:h-10 w-auto max-w-full sm:max-w-[210px] lg:max-w-[260px] object-contain object-left adapt-logo-png" />
       </button>
     </div>
 
-    <!-- Right Controls: Cloud Status, Font Size, Whitelist, Theme, User Profile, Mobile Drawer -->
-    <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-      <div id="cloudSyncIndicator" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/[0.1] text-xs cursor-pointer hover:bg-white/[0.1] transition" onclick="syncStateToCloud()" title="Status Sinkronisasi Cloud (Klik untuk Sync manual)">
+    <!-- Right Controls: Cloud Status, Online, Font Size (lg+), Whitelist (sm+), Theme, Profile, Mobile Drawer -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div id="cloudSyncIndicator" class="flex items-center gap-1.5 px-2 lg:px-2.5 py-1.5 lg:py-1 rounded-full bg-white/[0.06] border border-white/[0.1] text-xs cursor-pointer hover:bg-white/[0.1] transition shrink-0 whitespace-nowrap" onclick="syncStateToCloud()" title="Status Sinkronisasi Cloud (Klik untuk Sync manual)">
         <span class="w-2 h-2 rounded-full bg-blue-400"></span>
-        <span class="text-[10px] text-blue-300 font-bold hidden sm:inline">Local Active</span>
+        <span class="text-[11px] text-blue-300 font-bold hidden lg:inline">Local Active</span>
       </div>
 
-      <button id="onlinePresenceBadge" onclick="openOnlineUsersModal()" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs cursor-pointer transition shrink-0" title="Lihat anggota yang sedang online">
-        <span class="relative flex h-2 w-2">
+      <button id="onlinePresenceBadge" onclick="openOnlineUsersModal()" class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs cursor-pointer transition shrink-0 whitespace-nowrap" title="Lihat anggota yang sedang online">
+        <span class="relative flex h-2 w-2 shrink-0">
           <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
           <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
         </span>
-        <span id="onlinePresenceLabel" class="text-[10px] text-emerald-300 font-bold">0 Online</span>
+        <span id="onlinePresenceLabel" class="text-[11px] text-emerald-300 font-bold"><span class="hidden md:inline">0 Online</span><span class="md:hidden">0</span></span>
       </button>
 
-      <div class="hidden sm:flex items-center bg-white/[0.06] border border-white/[0.1] rounded-full p-0.5" title="Ukuran Font">
+      <div class="hidden lg:flex items-center bg-white/[0.06] border border-white/[0.1] rounded-full p-0.5 shrink-0" title="Ukuran Font">
         <button onclick="adjustFontSize(-0.08)" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold hover:bg-white/10 transition" aria-label="Perkecil Font">A-</button>
-        <span id="fontScaleLabel" class="px-1.5 text-[11px] font-semibold opacity-75">100%</span>
+        <span id="fontScaleLabel" class="px-1.5 text-[11px] font-semibold opacity-75 whitespace-nowrap">100%</span>
         <button onclick="adjustFontSize(0.08)" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold hover:bg-white/10 transition" aria-label="Perbesar Font">A+</button>
       </div>
 
-      <button id="headerWhitelistBtn" onclick="openWhitelistManagerModal()" class="hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center transition shrink-0" title="Cloud Whitelist Manager (Option + W)" aria-label="Cloud Whitelist Manager">
+      <button id="headerWhitelistBtn" onclick="openWhitelistManagerModal()" class="hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] items-center justify-center transition shrink-0" title="Cloud Whitelist Manager (Option + W)" aria-label="Cloud Whitelist Manager">
         <span class="text-xs sm:text-sm">🛡️</span>
       </button>
       <button onclick="toggleTheme()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center transition shrink-0" title="Ganti Dark / Light Mode" aria-label="Ganti Dark / Light Mode">
@@ -459,7 +460,7 @@ const APP_ASSETS = {
 </header>
 
 <!-- FIXED HEADER SPACER -->
-<div class="header-spacer h-[6.6rem] sm:h-[7.2rem] shrink-0 no-print" aria-hidden="true"></div>
+<div id="headerSpacer" class="header-spacer h-[6.2rem] sm:h-[6.7rem] shrink-0 no-print" aria-hidden="true"></div>
 
 <!-- MOBILE DRAWER -->
 <div id="mobileDrawer" class="no-print fixed inset-0 z-50 hidden">
@@ -2723,16 +2724,16 @@ function updateCloudSyncBadge(status, missingKeys = []) {
   const archCount = window.__v2Meta?.archivedMonths?.length || 0;
   const v2Info = loadedCount > 0 ? ` • Modular v2 (${loadedCount} bln aktif${archCount ? `, ${archCount} arsip` : ''})` : '';
   if (status === 'syncing') {
-    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span><span class="text-[10px] text-amber-300 font-bold hidden sm:inline">Syncing...</span>';
+    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span><span class="text-[11px] text-amber-300 font-bold hidden lg:inline">Syncing...</span>';
     badge.title = 'Sedang menyinkronkan modul yang berubah ke Cloud...';
   } else if (status === 'pending') {
-    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span class="text-[10px] text-amber-300 font-bold hidden sm:inline">Pending Sync</span>';
+    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span class="text-[11px] text-amber-300 font-bold hidden lg:inline">Pending Sync</span>';
     badge.title = 'Perubahan tersimpan di browser & menunggu koneksi ke Cloud (klik untuk sync ulang)';
   } else if (status === 'synced') {
-    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-[10px] text-emerald-300 font-bold hidden sm:inline">Cloud Synced</span>';
+    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-[11px] text-emerald-300 font-bold hidden lg:inline">Cloud Synced</span>';
     badge.title = 'Tersinkronisasi ke Cloudflare R2 Global' + v2Info;
   } else {
-    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-400"></span><span class="text-[10px] text-blue-300 font-bold hidden sm:inline">Local Active</span>';
+    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-blue-400"></span><span class="text-[11px] text-blue-300 font-bold hidden lg:inline">Local Active</span>';
     const missingText = Array.isArray(missingKeys) && missingKeys.length > 0
       ? ' (Belum redeploy / variabel belum diset: ' + missingKeys.join(', ') + ')'
       : ' (Tersimpan aman di browser lokal)';
@@ -2980,7 +2981,7 @@ function updateOnlinePresenceBadge() {
   const users = window.__onlineUsersCache || [];
   const count = users.length;
   const namesPreview = users.slice(0, 4).map(u => u.nickname || u.name).join(', ');
-  label.innerHTML = `<span class="hidden sm:inline">${count} Online</span><span class="sm:hidden">${count}</span>`;
+  label.innerHTML = `<span class="hidden md:inline">${count} Online</span><span class="md:hidden">${count}</span>`;
   badge.title = count > 0
     ? `Sedang online (${count}): ${namesPreview}${count > 4 ? '...' : ''} — Klik untuk detail`
     : 'Belum ada anggota online — Klik untuk detail';
@@ -3217,12 +3218,30 @@ function applyAssetsAndTheme() {
   refreshAdminOnlyUiVisibility();
   renderHeroSlide();
   highlightNav();
+  syncHeaderSpacerHeight();
+}
+
+function syncHeaderSpacerHeight() {
+  const hdr = document.getElementById('appTopHeader');
+  const sp = document.getElementById('headerSpacer');
+  if (hdr && sp && hdr.offsetHeight > 0) {
+    sp.style.height = hdr.offsetHeight + 'px';
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', () => {
+    if (typeof syncHeaderSpacerHeight === 'function') syncHeaderSpacerHeight();
+  });
 }
 
 function refreshAdminOnlyUiVisibility() {
   const rpm = isRPM();
   const wlBtn = document.getElementById('headerWhitelistBtn');
-  if (wlBtn) wlBtn.classList.toggle('hidden', !rpm);
+  if (wlBtn) {
+    wlBtn.classList.add('hidden');
+    wlBtn.classList.toggle('sm:flex', rpm);
+  }
   const mobWlBtn = document.getElementById('mobileWhitelistBtn');
   if (mobWlBtn) mobWlBtn.classList.toggle('hidden', !rpm);
   const mobGrid = document.getElementById('mobileQuickActionsGrid');
@@ -3401,12 +3420,12 @@ function renderAuthHeader() {
   }
 
   slot.innerHTML = `
-    <div class="flex items-center gap-2">
-      <button onclick="openProfileModal()" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.12] transition text-left" title="Buka Profil">
-        <img src="${u.photo || APP_ASSETS.FAVICON_LOGO}" alt="${u.nickname}" class="w-6 h-6 rounded-full object-cover" />
-        <div class="hidden md:block leading-tight">
-          <div class="text-xs font-semibold">${u.nickname}</div>
-          <div class="text-[10px] text-rpGold font-semibold">${roleBadge} • GCal ${u.calendarConnected ? 'ON' : 'OFF'}</div>
+    <div class="flex items-center">
+      <button onclick="openProfileModal()" class="flex items-center gap-1.5 pl-1 pr-1 md:pr-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.12] transition text-left shrink-0" title="Buka Profil">
+        <img src="${u.photo || APP_ASSETS.FAVICON_LOGO}" alt="${escapeHtml(u.nickname)}" class="w-6 h-6 rounded-full object-cover shrink-0" />
+        <div class="hidden md:block leading-tight max-w-[110px] xl:max-w-[155px] overflow-hidden">
+          <div class="text-xs font-semibold truncate">${escapeHtml(u.nickname)}</div>
+          <div class="text-[10px] text-rpGold font-semibold truncate">${roleBadge} • GCal ${u.calendarConnected ? 'ON' : 'OFF'}</div>
         </div>
       </button>
     </div>`;
