@@ -11940,23 +11940,24 @@ function amenPrayer(id) {
 
 // 8. APPS GUIDE (PANDUAN PEMAKAIAN & FAQ INTERAKTIF)
 const RP_GUIDE_ROLE_MATRIX = [
-  { role: 'RPM Admin', badge: 'bg-rpGold text-[#090C11]', desc: 'Kontrol penuh: kelola jadwal, Smart Calendar, formasi, upload banner & dresscode, arsip bulan, kelola Whitelist (🛡️), kategori posisi, verifikasi tukar jadwal, dan edit/hapus seluruh modul.' },
-  { role: 'WL / MD', badge: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30', desc: 'Susun Setlist (lagu dari Song Bank atau lagu baru, YouTube Playlist, lirik, chord, tujuan lagu), tambah/edit/hapus lagu Song Bank, susun & edit Service Rundown, serta share Briefing WA.' },
+  { role: 'RPM Admin', badge: 'bg-rpGold text-[#090C11]', desc: 'Kontrol penuh: kelola jadwal, Smart Calendar, formasi, upload slide banner (auto-resize WebP) & dresscode, arsip bulan, kelola Whitelist (🛡️), kategori posisi, verifikasi tukar jadwal, dan edit/hapus seluruh modul.' },
+  { role: 'WL / MD', badge: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30', desc: 'Susun Setlist (impor dari PsalmNote atau pilih Song Bank, YouTube Playlist, multi-versi YouTube & Spotify, lirik, chord, transpose & simpan Key, tujuan lagu), kelola Song Bank, susun/edit Service Rundown, serta share Briefing WA.' },
   { role: 'Service Coordinator', badge: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30', desc: 'Susun dan kelola Service Rundown menit-per-menit, atur jam mulai/selesai segmen otomatis, tulis catatan perlengkapan/teknis, serta cetak & bagikan Rundown ke tim.' },
-  { role: 'General Member', badge: 'bg-white/10 border border-white/20', desc: 'Lihat jadwal pelayanan, baca Edifikasi & Setlist (klik ayat menuju YouVersion), putar referensi lagu & playlist YouTube, ajukan Tukar Jadwal, isi Prayer Wall, beri komentar lagu, dan edit profil pribadi.' }
+  { role: 'General Member', badge: 'bg-white/10 border border-white/20', desc: 'Lihat jadwal pelayanan, baca Edifikasi & Setlist (klik ayat menuju YouVersion), transpose kunci sementara / mode Notasi Angka & Presenter view, putar langsung video YouTube & audio Spotify di dalam app, ajukan Tukar Jadwal, isi Prayer Wall, beri komentar lagu, dan edit profil pribadi.' }
 ];
 
 const RP_GUIDE_SECTIONS = [
   {
     id: 'guide-start',
     icon: '🔐',
-    title: '1. Masuk Aplikasi, Profil & Tampilan',
+    title: '1. Masuk Aplikasi, Tampilan & Tombol CS Draggable',
     targetTab: 'team',
     targetLabel: 'Buka RP TEAM',
     steps: [
       '<strong>Sign in Google:</strong> Klik tombol <em>Sign in with Google</em> dan pilih alamat Gmail yang sudah didaftarkan admin RPM di Cloud Whitelist.',
       '<strong>Lengkapi Profil Awal:</strong> Isi nama panggilan, No. WhatsApp, cabang pelayanan, dan posisi pelayanan di tab <strong>RP TEAM</strong> agar jadwal & undangan WA akurat.',
-      '<strong>Mode Terang / Gelap & Ukuran Huruf:</strong> Klik ikon <strong>☀️ / 🌙</strong> di pojok kanan atas untuk mengganti Dark/Light Mode, dan tekan <strong>A- / A+</strong> untuk memperkecil/memperbesar huruf sesuai kenyamanan layar HP atau tablet.'
+      '<strong>Mode Terang / Gelap & Ukuran Huruf:</strong> Klik ikon <strong>☀️ / 🌙</strong> di pojok kanan atas untuk mengganti Dark/Light Mode, dan tekan <strong>A- / A+</strong> untuk memperkecil/memperbesar ukuran huruf. Pada layar HP/tablet, menu utama otomatis tersusun rapi anti-tumpuk.',
+      '<strong>Slide Show Banner & Tombol CS WA Geser Bebas:</strong> Slide banner di bagian atas otomatis terkompresi (<em>WebP/JPEG</em> hingga <code>1440×540 px</code>) agar ringan saat dibuka. Ikon hijau <strong>CS Pelayanan</strong> di kanan bawah kini berukuran ringkas (<em>compact</em>) dan bisa <strong>digeser/drag bebas</strong> ke mana saja jika terasa menutupi tombol Edit/Hapus (posisi otomatis tersimpan).'
     ]
   },
   {
@@ -11975,15 +11976,14 @@ const RP_GUIDE_SECTIONS = [
   {
     id: 'guide-setlist',
     icon: '🎵',
-    title: '3. Setlist, Edifikasi, YouVersion & YouTube Playlist',
+    title: '3. Setlist, PsalmNote, Transpose & Inline Media Player',
     targetTab: 'setlist',
     targetLabel: 'Buka SETLIST',
     steps: [
       '<strong>Edifikasi & Ayat YouVersion:</strong> Baca subtema, sikap hati, dan ayat pendukung mingguan. Setiap pil ayat (mis. <em>Roma 3:23</em>) bisa langsung diklik untuk membuka pasal lengkapnya di <strong>YouVersion Alkitab (TB)</strong>.',
-      '<strong>Dresscode Ibadah:</strong> Klik foto panduan dresscode untuk memperbesar (*zoom*). RPM dapat mengunggah gambar baru lewat drag & drop.',
-      '<strong>YouTube Playlist Sesi:</strong> Tempelkan link playlist YouTube untuk ibadah terkait di panel <strong>YouTube Playlist Ibadah</strong> agar seluruh singer/pemusik bisa langsung memutar semua lagu berurutan.',
-      '<strong>Tambah Lagu & Detail Lengkap:</strong> WL/MD/RPM bisa memilih dari <strong>Song Bank</strong> atau membuat <strong>Lagu Baru</strong> lengkap dengan <em>Judul</em>, <em>Artis / Penyanyi</em>, <em>Tempo</em>, <em>Segmen</em>, <em>Key</em>, <em>Link YouTube multi-versi</em>, <em>Chord</em>, kolom fleksibel <em>Tujuan Lagu</em>, dan <em>Lirik</em>.',
-      '<strong>Komentar, Print & Briefing:</strong> Anggota dapat menulis catatan pada lagu (serta menghapus komentarnya sendiri lewat tombol <strong>✕</strong>). Klik <strong>PRINT LYRICS</strong> untuk cetak 2–3 kolom hemat kertas atau <strong>📢 Briefing WA (3-Pintu)</strong> untuk mengirim briefing ke tim.'
+      '<strong>Impor Otomatis dari PsalmNote (psalmnote.com):</strong> Di form Tambah/Edit Lagu, tempelkan link lagu dari <code>psalmnote.com/song/...</code> lalu klik <strong>⚡ Ambil Chord & Data</strong> untuk mengisi otomatis <em>Title</em>, <em>Artist</em>, <em>Album</em>, <em>Cover Art</em>, <em>Song Type</em>, <em>Language</em>, <em>Key</em>, <em>Song Order</em>, <em>Keywords</em>, <em>Lirik + Chord</em>, serta link versi <em>YouTube / Spotify</em>.',
+      '<strong>Live Transpose, Number Notation & Presenter View:</strong> Setiap lagu memiliki toolbar interaktif (<em>↑ Higher / ↓ Lower</em>, pilihan langsung grid nada <em>A–Ab</em>, toggle <em>Show chords</em> / <em>Show lyrics</em>, <em>Number notation</em> / Notasi Angka Nashville, <em>◫ Split</em> 2 kolom, zoom <em>A− / A+</em>, dan layar penuh <strong>🖥️ Presenter</strong>). WL/MD/RPM bisa menekan <strong>💾 Simpan Key</strong> untuk menyimpan kunci baru.',
+      '<strong>Keterangan Lagu (Sidebar Kanan) & Inline YouTube / Spotify Player:</strong> Di sebelah kanan lirik tampil info lengkap ala PsalmNote (<em>Cover, Tempo, Title, Artist, Album, Song type, Language, Song order, Keywords, Tujuan Lagu, Added/Modified by</em>). Di bawah lirik tersedia accordion 2 kolom <strong>YouTube</strong> & <strong>Spotify</strong> multi-versi yang bisa langsung diputar inline tanpa pindah tab (termasuk tombol <strong>▶ Putar di Sini</strong> untuk YouTube Playlist sesi).'
     ]
   },
   {
@@ -12000,12 +12000,12 @@ const RP_GUIDE_SECTIONS = [
   {
     id: 'guide-songbank-prayer',
     icon: '🎼',
-    title: '5. Song Bank & Prayer Wall',
+    title: '5. Song Bank (Pencarian Lirik Cerdas) & Prayer Wall',
     targetTab: 'songbank',
     targetLabel: 'Buka SONG BANK',
     steps: [
-      '<strong>Master Song Bank:</strong> Cari judul/artis/lirik atau filter <em>Lagu Cepat</em> & <em>Lagu Lambat</em>. Satu judul lagu mendukung banyak link versi YouTube (Original, JPCC, Akustik, dll) dan mencatat histori Key/WL yang pernah membawakannya.',
-      '<strong>Sinkronisasi Master Lagu:</strong> Mengubah lirik, artis, chord, atau versi YouTube di <strong>Edit Master Lagu</strong> otomatis memperbarui lagu tertaut di seluruh Setlist.',
+      '<strong>Pencarian Sensitif ke Lirik & Metadata:</strong> Kolom cari di <strong>SONG BANK</strong> maupun modal <strong>+ Dari Song Bank</strong> otomatis mengabaikan chord sisipan (mis. <code>Ka[C]sihMu</code>), melewati baris chord di atas lirik, menyamakan variasi kata ibadah (seperti <code>s&#39;bab</code> / <code>sebab</code>, <code>s&#39;perti</code> / <code>seperti</code>), mendukung pencarian lintas kata, dan langsung menyorot baris lirik yang cocok (<strong>🎵 Cocok di Lirik</strong>).',
+      '<strong>Multi-Versi YouTube & Spotify + Sinkronisasi Master:</strong> Satu judul lagu dapat menyimpan banyak versi <strong>YouTube</strong> & <strong>Spotify</strong> yang bisa langsung diputar di modal <em>Lihat Lirik</em>. Mengubah data/versi di <strong>Edit Master Lagu</strong> otomatis memperbarui lagu tertaut di seluruh Setlist.',
       '<strong>Prayer Wall:</strong> Ajukan pokok doa lewat <strong>+ Ajukan Pokok Doa</strong>, klik <strong>🙏 Amin, Saya Mendoakan</strong> (bisa toggle 1× per akun), dan gunakan tombol <strong>✅ Terjawab</strong>, <strong>Edit</strong>, atau <strong>Hapus</strong> pada doa yang Anda buat.'
     ]
   },
@@ -12019,7 +12019,7 @@ const RP_GUIDE_SECTIONS = [
       '<strong>Cloud Synced (Titik Hijau):</strong> Seluruh perubahan Anda sudah tersimpan aman di server Cloudflare R2 Global (tersedia juga di perangkat tim lain).',
       '<strong>Syncing... (Kuning Berkedip):</strong> Aplikasi sedang mengunggah perubahan modul ke Cloud (jeda otomatis 400ms setelah disimpan).',
       '<strong>Pending Sync (Kuning Diam):</strong> Koneksi internet sempat terganggu; perubahan tetap aman tersimpan di browser Anda dan otomatis diunggah lagi saat online (atau klik badge-nya untuk kirim manual).',
-      '<strong>Anti-Timpa (3-Way Merge & R2 Media):</strong> Gambar banner/dresscode diunggah ke R2 (`/api/media`) agar master data ringan (~100 KB), dan bila dua orang mengedit modul/lagu bersamaan, sistem menggabungkan keduanya secara otomatis.'
+      '<strong>Anti-Timpa (3-Way Merge & R2 Media WebP):</strong> Gambar banner & dresscode otomatis terkompresi ringkas dan disimpan ke R2 (<code>/api/media</code>) agar master data tetap ringan, dan bila dua orang mengedit modul berbeda atau menambah item bersamaan, sistem menggabungkan keduanya secara otomatis.'
     ]
   }
 ];
@@ -12028,12 +12028,37 @@ const RP_APPS_FAQ_ITEMS = [
   {
     id: 'faq-whitelist',
     q: 'Saya sudah Sign in Google, kenapa muncul pesan email belum terdaftar di Whitelist?',
-    a: 'Aplikasi Royal Priesthood MDC menggunakan Gatekeeper Cloud Whitelist untuk menjaga privasi data tim dan jadwal pelayanan. Silakan hubungi koordinator RPM melalui tombol CS Pelayanan (ikon WhatsApp hijau di kanan bawah) untuk mendaftarkan alamat Gmail Anda ke Whitelist.'
+    a: 'Aplikasi Royal Priesthood MDC menggunakan Gatekeeper Cloud Whitelist untuk menjaga privasi data tim dan jadwal pelayanan. Silakan hubungi koordinator RPM melalui tombol CS Pelayanan (ikon WhatsApp hijau compact yang bisa digeser) untuk mendaftarkan alamat Gmail Anda ke Whitelist.'
   },
   {
     id: 'faq-rbac',
     q: 'Kenapa tombol Smart Calendar, + Jadwal Baru, + Tambah Member, Upload Slide Banner, atau ikon Whitelist (🛡️) tidak muncul di akun saya?',
     a: 'Tombol-tombol administratif tersebut khusus untuk hak akses <strong>RPM Admin</strong> agar struktur jadwal dan keanggotaan terjaga rapi. Jika Anda bertugas sebagai <em>Worship Leader / Music Director</em>, Anda tetap melihat tombol pengelolaan lagu di tab <strong>SETLIST</strong> & <strong>SONG BANK</strong>. Untuk penyesuaian role, hubungi RPM.'
+  },
+  {
+    id: 'faq-psalmnote',
+    q: 'Bagaimana cara mengimpor lagu, chord, dan data lengkap dari PsalmNote (psalmnote.com)?',
+    a: 'Buka modal <strong>Tambah Lagu Baru</strong> atau <strong>Edit Lagu</strong> (di Setlist atau Song Bank), klik link <em>Cari Lagu di PsalmNote ↗</em> atau salin URL halaman lagu <code>https://www.psalmnote.com/song/...</code>, tempelkan di kotak impor PsalmNote, lalu tekan <strong>⚡ Ambil Chord & Data</strong>. Sistem otomatis mengisi Title, Artist, Album, Cover, Song type, Language, Key, Urutan lagu, Lirik + Chord rapi, serta daftar versi YouTube/Spotify bila tersedia.'
+  },
+  {
+    id: 'faq-transpose',
+    q: 'Apakah mengubah Transpose Chord atau Number Notation di Setlist akan mengubah setlist untuk anggota lain?',
+    a: 'Tidak langsung berubah untuk tim — tombol <strong>↑ Higher / ↓ Lower</strong>, grid kunci <strong>A–Ab</strong>, <strong>Number notation</strong>, <strong>◫ Split</strong>, dan <strong>🖥️ Presenter</strong> adalah preferensi latihan pribadi agar penyanyi/pemusik bebas mencoba kunci masing-masing. Namun jika Anda berhak edit (WL/MD/RPM) dan ingin menetapkan kunci hasil transpose untuk satu tim, klik tombol hijau <strong>💾 Simpan Key</strong>.'
+  },
+  {
+    id: 'faq-media-inline',
+    q: 'Bisakah memutar YouTube dan Spotify langsung di dalam aplikasi tanpa membuka banyak tab browser?',
+    a: 'Ya! Di bagian bawah setiap lagu pada tab <strong>SETLIST</strong> maupun modal <strong>Lihat Lirik</strong> di <strong>SONG BANK</strong>, tersedia panel 2 kolom <strong>YouTube</strong> & <strong>Spotify</strong> sesuai daftar versi lagu yang ditambahkan. Cukup klik baris versinya untuk memutar player di dalam aplikasi. Untuk playlist ibadah di Setlist, klik tombol <strong>▶ Putar di Sini</strong>.'
+  },
+  {
+    id: 'faq-song-search',
+    q: 'Saya lupa judul lagu tapi ingat sepenggal lirik atau ejaannya sedikit beda (misalnya "sbab" vs "sebab"). Apakah tetap ketemu di Song Bank?',
+    a: 'Ya! Pencarian Song Bank dirancang sensitif terhadap lirik: sistem otomatis membersihkan tanda chord di tengah kata/atas lirik, mengabaikan tanda baca/apostrof, menyamakan singkatan lirik ibadah umum (seperti <code>s&#39;bab</code> ↔ <code>sebab</code>, <code>s&#39;perti</code> ↔ <code>seperti</code>, <code>s&#39;lalu</code> ↔ <code>selalu</code>, <code>t&#39;rima</code> ↔ <code>terima</code>), dan langsung menyorot baris lirik yang cocok pada hasil pencarian.'
+  },
+  {
+    id: 'faq-floating-wa',
+    q: 'Apakah tombol hijau WhatsApp CS di pojok kanan bawah bisa dipindahkan jika menutupi tombol Edit / Hapus?',
+    a: 'Bisa! Tekan dan tahan (klik & seret di laptop atau sentuh & geser di HP) ikon WhatsApp CS ke bagian layar mana pun yang nyaman. Posisi terakhir akan tersimpan otomatis di browser Anda, dan klik singkat tetap membuka chat CS Pelayanan.'
   },
   {
     id: 'faq-data-loss',
@@ -12053,7 +12078,7 @@ const RP_APPS_FAQ_ITEMS = [
   {
     id: 'faq-add-song',
     q: 'Lagu yang mau dipakai di Setlist belum ada di Song Bank, apakah harus input dua kali?',
-    a: 'Tidak perlu. Di tab <strong>SETLIST</strong>, klik <strong>+ Tambah / Buat Lagu Baru</strong> — lagu yang Anda buat akan otomatis masuk ke Setlist sesi tersebut sekaligus tersimpan permanen ke Master <strong>SONG BANK</strong> lengkap dengan Artis, Chord, Lirik, Tujuan Lagu, dan link YouTube multi-versi.'
+    a: 'Tidak perlu. Di tab <strong>SETLIST</strong>, klik <strong>+ Tambah Lagu Baru</strong> — lagu yang Anda buat akan otomatis masuk ke Setlist sesi tersebut sekaligus tersimpan permanen ke Master <strong>SONG BANK</strong> lengkap dengan Artis, Album, Chord, Lirik, Tujuan Lagu, dan link multi-versi YouTube & Spotify.'
   },
   {
     id: 'faq-bible-link',
@@ -12073,7 +12098,7 @@ const RP_APPS_FAQ_ITEMS = [
   {
     id: 'faq-images',
     q: 'Apakah upload gambar Banner atau foto Dresscode beresolusi besar akan membuat aplikasi berat atau gagal simpan?',
-    a: 'Tidak. Saat diunggah, aplikasi otomatis mengompresi ukuran dimensi/kualitas gambar untuk web lalu menyimpannya ke storage file terpisah di Cloudflare R2 (<code>/api/media</code>), sehingga data utama aplikasi tetap super ringan.'
+    a: 'Tidak. Saat diunggah, aplikasi otomatis menjalankan <em>auto-resize</em> dan kompresi cerdas ke format <strong>WebP / JPEG</strong> (untuk slide banner maksimal <code>1440×540 px</code> dengan target ukuran sangat ringan) lalu menyimpannya ke storage file terpisah di Cloudflare R2 (<code>/api/media</code>), sehingga tampilan tetap tajam sekaligus hemat kuota dan cepat dimuat.'
   },
   {
     id: 'faq-prayer-comment',
@@ -12205,7 +12230,7 @@ function renderAppsGuideResultsHtml() {
       <div class="apple-card p-8 text-center space-y-2">
         <div class="text-3xl">🔍</div>
         <div class="font-bold text-sm">Panduan atau FAQ tidak ditemukan</div>
-        <p class="text-xs opacity-70">Coba kata kunci lain seperti <em>setlist</em>, <em>tukar jadwal</em>, <em>sync</em>, <em>arsip</em>, atau <em>YouVersion</em>.</p>
+        <p class="text-xs opacity-70">Coba kata kunci lain seperti <em>psalmnote</em>, <em>transpose</em>, <em>spotify</em>, <em>lirik</em>, <em>tukar jadwal</em>, atau <em>arsip</em>.</p>
       </div>
     `;
   }
