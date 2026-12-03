@@ -2107,14 +2107,41 @@ window.__cloudBaseUpdatedAt = __initialSyncMeta.cloudBaseUpdatedAt || null;
 window.__hasPendingLocalEdits = !!__initialSyncMeta.hasPendingLocalEdits;
 window.__cloudBaseSnapshot = loadSyncBaseSnapshot();
 
+function getMemberAvatarFallbackUrl(name = 'RP') {
+  const clean = String(name || 'RP').trim() || 'RP';
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(clean)}&background=E5B567&color=090C11&bold=true`;
+}
+
+function getMemberPhotoUrl(m, fallbackName = '') {
+  const mem = m || {};
+  if (mem.avatarMode === 'initials') {
+    return fallbackName ? getMemberAvatarFallbackUrl(fallbackName) : '';
+  }
+  if (mem.hasCustomAvatar || mem.avatarMode === 'custom') {
+    const customUrl = mem.customAvatar || mem.photo || mem.avatarUrl || mem.avatar || '';
+    if (customUrl && customUrl !== APP_ASSETS.FAVICON_LOGO) return customUrl;
+  }
+  const own = mem.photo || mem.avatarUrl || mem.avatar || mem.googlePicture || '';
+  if (own && own !== APP_ASSETS.FAVICON_LOGO) return own;
+  const curEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
+  if (curEmail && mem.email && mem.email.toLowerCase() === curEmail && APP_STATE.currentUser?.photo && APP_STATE.currentUser.photo !== APP_ASSETS.FAVICON_LOGO) {
+    return APP_STATE.currentUser.photo;
+  }
+  return fallbackName ? getMemberAvatarFallbackUrl(fallbackName) : '';
+}
+
 function syncAuthUserFromLoadedState() {
   if (APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email) {
     const curEmail = APP_STATE.currentUser.email.toLowerCase();
     const syncedMember = (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === curEmail);
     if (syncedMember) {
-      const memberPhoto = syncedMember.photo || syncedMember.avatarUrl || syncedMember.avatar;
-      if (memberPhoto && (!APP_STATE.currentUser.photo || APP_STATE.currentUser.photo === APP_ASSETS.FAVICON_LOGO)) {
-        APP_STATE.currentUser.photo = memberPhoto;
+      if (syncedMember.hasCustomAvatar || syncedMember.avatarMode === 'custom' || syncedMember.avatarMode === 'initials') {
+        APP_STATE.currentUser.photo = getMemberPhotoUrl(syncedMember, syncedMember.nickname || APP_STATE.currentUser.nickname || 'RP');
+      } else {
+        const memberPhoto = getMemberPhotoUrl(syncedMember);
+        if (memberPhoto && (!APP_STATE.currentUser.photo || APP_STATE.currentUser.photo === APP_ASSETS.FAVICON_LOGO)) {
+          APP_STATE.currentUser.photo = memberPhoto;
+        }
       }
     }
     if ((APP_STATE.rpmEmails || []).some(e => e.toLowerCase() === curEmail) || curEmail === MASTER_SUPER_ADMIN.toLowerCase()) {
@@ -2196,23 +2223,32 @@ function compressImageToDataUrl(file, options = {}) {
     maxH = 1200,
     quality = 0.84,
     maxTargetBytes = 280000,
-    preferWebp = true
+    preferWebp = true,
+    cropSquare = false
   } = options;
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = function(e) {
       const img = new Image();
       img.onload = function() {
-        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (cropSquare) {
+          const side = Math.min(img.width, img.height);
+          sx = Math.round((img.width - side) / 2);
+          sy = Math.round((img.height - side) / 2);
+          sw = side;
+          sh = side;
+        }
+        const scale = Math.min(maxW / sw, maxH / sh, 1);
+        const w = Math.max(1, Math.round(sw * scale));
+        const h = Math.max(1, Math.round(sh * scale));
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, w, h);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 
         let mimeType = 'image/jpeg';
         if (preferWebp) {
@@ -3087,7 +3123,9 @@ function renderOnlineUsersModalListHtml() {
     const mem = (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === (u.email || '').toLowerCase());
     const displayNick = u.nickname || mem?.nickname || (u.email || '').split('@')[0];
     const displayFull = u.name || mem?.fullName || displayNick;
-    const photoUrl = u.photo || mem?.photo || mem?.avatarUrl || mem?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayNick)}&background=E5B567&color=090C11&bold=true`;
+    const photoUrl = (mem && (mem.hasCustomAvatar || mem.avatarMode === 'custom' || mem.avatarMode === 'initials'))
+      ? getMemberPhotoUrl(mem, displayNick)
+      : (u.photo || getMemberPhotoUrl(mem, displayNick));
     const roleLabel = u.role === 'RPM' ? 'RPM' : (u.role === 'WL_MD' ? 'WL / MD' : (u.role === 'SERVICE_COORD' ? 'Service Coord' : 'Member'));
     const roleCls = u.role === 'RPM'
       ? 'bg-rpGold/20 text-rpGold border-rpGold/35'
@@ -3549,14 +3587,21 @@ function initGoogleOAuth() {
             createdNewMember = true;
           } else {
             if (role) member.role = role;
-            if (profile.picture) member.avatar = profile.picture;
+            if (profile.picture) member.googlePicture = profile.picture;
+            if (profile.picture && !member.hasCustomAvatar && member.avatarMode !== 'initials') {
+              member.avatar = profile.picture;
+            }
           }
+
+          const effectivePhoto = (member.hasCustomAvatar || member.avatarMode === 'initials')
+            ? getMemberPhotoUrl(member, member.nickname || profile.given_name || email.split('@')[0])
+            : (profile.picture || getMemberPhotoUrl(member) || APP_ASSETS.FAVICON_LOGO);
 
           APP_STATE.currentUser = {
             email,
             name: member.fullName || profile.name || email.split('@')[0],
             nickname: member.nickname || profile.given_name || email.split('@')[0],
-            photo: profile.picture || member.avatar || APP_ASSETS.FAVICON_LOGO,
+            photo: effectivePhoto,
             role,
             isLoggedIn: true,
             calendarConnected: gcal,
@@ -5957,26 +6002,24 @@ function getMemberAvatarHtml(memberName, sizeClass = "w-7 h-7 text-xs") {
     (x.fullName && x.fullName.toLowerCase() === clean.toLowerCase())
   );
 
-  let photoUrl = m ? (m.avatarUrl || m.photo) : null;
-  const isCur = APP_STATE.currentUser?.nickname && (
-    clean.toLowerCase() === APP_STATE.currentUser.nickname.toLowerCase() ||
-    clean.toLowerCase().includes('franky')
-  );
-  if (isCur && APP_STATE.currentUser?.photo) {
-    photoUrl = APP_STATE.currentUser.photo;
-  }
-  if (!photoUrl && m && m.email && APP_STATE.currentUser?.email && m.email.toLowerCase() === APP_STATE.currentUser.email.toLowerCase()) {
-    photoUrl = APP_STATE.currentUser?.photo;
+  let photoUrl = m ? getMemberPhotoUrl(m) : '';
+  if (!photoUrl) {
+    const isCur = APP_STATE.currentUser?.nickname && (
+      clean.toLowerCase() === APP_STATE.currentUser.nickname.toLowerCase()
+    );
+    if (isCur && APP_STATE.currentUser?.photo && APP_STATE.currentUser.photo !== APP_ASSETS.FAVICON_LOGO) {
+      photoUrl = APP_STATE.currentUser.photo;
+    } else if (m && m.email && APP_STATE.currentUser?.email && m.email.toLowerCase() === APP_STATE.currentUser.email.toLowerCase() && APP_STATE.currentUser?.photo && APP_STATE.currentUser.photo !== APP_ASSETS.FAVICON_LOGO) {
+      photoUrl = APP_STATE.currentUser.photo;
+    }
   }
 
   if (photoUrl) {
-    return `<img src="${photoUrl}" alt="${clean}" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(clean)}&background=E5B567&color=090C11&bold=true';" class="${sizeClass} rounded-full object-cover border border-rpGold/50 shadow-sm shrink-0 inline-block align-middle" />`;
+    return `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(clean)}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(clean))}';" class="${sizeClass} rounded-full object-cover border border-rpGold/50 shadow-sm shrink-0 inline-block align-middle" />`;
   }
-  
-  // High quality elegant avatar with persona initials
-  const initial = clean.charAt(0).toUpperCase();
-  const uiAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(clean)}&background=E5B567&color=090C11&bold=true`;
-  return `<img src="${uiAvatar}" alt="${clean}" class="${sizeClass} rounded-full object-cover border border-amber-400/40 shadow-sm shrink-0 inline-block align-middle" />`;
+
+  const uiAvatar = getMemberAvatarFallbackUrl(clean);
+  return `<img src="${escapeHtml(uiAvatar)}" alt="${escapeHtml(clean)}" class="${sizeClass} rounded-full object-cover border border-amber-400/40 shadow-sm shrink-0 inline-block align-middle" />`;
 }
 
 function renderMembersWithAvatars(namesArr) {
@@ -11256,16 +11299,7 @@ function renderTeamListHtml() {
       return `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold uppercase">${escapeHtml(label)}</span>`;
     }).join('');
 
-    let photoUrl = m.photo || m.avatarUrl || m.avatar;
-    if (!photoUrl && isSelf && APP_STATE.currentUser?.photo) {
-      photoUrl = APP_STATE.currentUser.photo;
-    }
-    if (!photoUrl && m.email && APP_STATE.currentUser?.email && m.email.toLowerCase() === APP_STATE.currentUser.email.toLowerCase()) {
-      photoUrl = APP_STATE.currentUser.photo;
-    }
-    if (!photoUrl) {
-      photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(m.nickname || m.fullName || 'Member')}&background=E5B567&color=090C11&bold=true`;
-    }
+    const photoUrl = getMemberPhotoUrl(m, m.nickname || m.fullName || 'Member');
 
     const isOnline = typeof isMemberOnline === 'function' && isMemberOnline(m.email, m.nickname);
     const photoHtml = `
@@ -11391,10 +11425,14 @@ function openMemberDetailModal(memberId) {
   const uEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
   const canEdit = isRPM() || (uEmail && (m.email || '').toLowerCase() === uEmail);
 
+  const detailPhoto = getMemberPhotoUrl(m, m.nickname || m.fullName || 'Member');
   openModal(`${m.nickname} — ${m.fullName}`, `
     <div class="space-y-4 text-xs sm:text-sm">
-      <div class="flex flex-wrap gap-1.5">
-        ${(m.positions || []).map(p => `<span class="px-3 py-1 rounded-full bg-rpGold/20 text-rpGold text-xs font-bold">${escapeHtml(p)}</span>`).join('')}
+      <div class="flex items-center gap-3.5">
+        <img src="${escapeHtml(detailPhoto)}" alt="${escapeHtml(m.nickname)}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(m.nickname || 'RP'))}';" class="w-16 h-16 rounded-full object-cover border-2 border-rpGold/60 shadow-md shrink-0" />
+        <div class="flex flex-wrap gap-1.5">
+          ${(m.positions || []).map(p => `<span class="px-3 py-1 rounded-full bg-rpGold/20 text-rpGold text-xs font-bold">${escapeHtml(p)}</span>`).join('')}
+        </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 apple-card-soft p-4 text-xs">
         <div><span class="opacity-60 block">Nama Lengkap</span><strong>${escapeHtml(m.fullName || '-')}</strong></div>
@@ -11453,8 +11491,33 @@ function buildMemberFormHtml(m = {}) {
     </label>
   `).join('');
 
+  const previewName = m.nickname || m.fullName || 'Member';
+  const currentAvatarUrl = getMemberPhotoUrl(m, previewName);
+  const storedRawUrl = m.avatarMode === 'initials' ? '' : (m.customAvatar || m.photo || m.avatarUrl || m.avatar || '');
+  const initialMode = m.avatarMode || (m.hasCustomAvatar ? 'custom' : (storedRawUrl ? 'google' : 'initials'));
+  const googlePic = m.googlePicture || ((m.email && APP_STATE.currentUser?.email && m.email.toLowerCase() === APP_STATE.currentUser.email.toLowerCase() && !m.hasCustomAvatar) ? (APP_STATE.currentUser?.photo || '') : '');
+
   return `
     <div class="space-y-3 text-xs sm:text-sm">
+      <div class="p-3.5 rounded-2xl bg-black/25 border border-white/15 flex flex-col sm:flex-row sm:items-center gap-3.5">
+        <img id="mfAvatarPreview" src="${escapeHtml(currentAvatarUrl)}" alt="${escapeHtml(previewName)}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(previewName))}';" class="w-16 h-16 rounded-full object-cover border-2 border-rpGold/60 shadow shrink-0 self-center sm:self-auto" />
+        <div class="flex-1 min-w-0 space-y-2">
+          <div>
+            <div class="text-xs font-bold text-rpGold">Foto Profil Tim</div>
+            <p class="text-[11px] opacity-70">Otomatis auto-crop <code>320×320 px</code> WebP (&lt; 45 KB) ke Cloud R2 — bebas ganti tanpa wajib pakai foto akun Google.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <input id="mfAvatarFileInput" type="file" accept="image/*" class="hidden" onchange="handleMemberAvatarUpload(this)" />
+            <button type="button" id="mfAvatarUploadBtn" onclick="document.getElementById('mfAvatarFileInput')?.click()" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold border border-rpGold/35 transition">📷 Upload Foto</button>
+            ${googlePic ? `<button type="button" onclick="setMemberFormGoogleAvatar('${escapeJsArg(googlePic)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">Pakai Foto Google</button>` : ''}
+            <button type="button" onclick="resetMemberFormAvatarToInitials()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold opacity-80 transition">Inisial Nama</button>
+          </div>
+          <div id="mfAvatarStatus" class="text-[11px] font-medium hidden"></div>
+          <input id="mfAvatarUrl" type="hidden" value="${escapeHtml(storedRawUrl)}" />
+          <input id="mfAvatarMode" type="hidden" value="${escapeHtml(initialMode)}" />
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Nama Lengkap *</label>
@@ -11540,23 +11603,90 @@ function buildMemberFormHtml(m = {}) {
 
 
 async function handleMemberAvatarUpload(input) {
-  if (input.files && input.files[0]) {
-    try {
-      const { url } = await compressAndUploadMediaFile(input.files[0], 'avatars', { maxW: 512, maxH: 512, quality: 0.84 });
-      const valEl = document.getElementById("mfAvatarUrl");
-      const prevEl = document.getElementById("mfAvatarPreview");
-      if (valEl) valEl.value = url;
-      if (prevEl) prevEl.src = url;
-      showToast("Foto profil berhasil dimuat.");
-    } catch (err) {
-      showToast(err.message || "Gagal memuat foto profil.");
+  if (!input?.files?.[0]) return;
+  const file = input.files[0];
+  const btn = document.getElementById('mfAvatarUploadBtn');
+  const statusEl = document.getElementById('mfAvatarStatus');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Mengompresi...'; }
+  if (statusEl) {
+    statusEl.textContent = 'Mengoptimasi ukuran foto (320×320 WebP) & mengunggah...';
+    statusEl.className = 'text-[11px] text-amber-300 font-medium';
+    statusEl.classList.remove('hidden');
+  }
+  try {
+    const { url, dataUrl, width, height, isCloudUrl } = await compressAndUploadMediaFile(file, 'avatars', {
+      maxW: 320,
+      maxH: 320,
+      quality: 0.82,
+      maxTargetBytes: 45000,
+      preferWebp: true,
+      cropSquare: true
+    });
+    const sizeKb = Math.max(1, Math.round(dataUrl.length * 0.75 / 1024));
+    const valEl = document.getElementById('mfAvatarUrl');
+    const modeEl = document.getElementById('mfAvatarMode');
+    const prevEl = document.getElementById('mfAvatarPreview');
+    if (valEl) valEl.value = url;
+    if (modeEl) modeEl.value = 'custom';
+    if (prevEl) prevEl.src = url;
+    if (statusEl) {
+      statusEl.textContent = isCloudUrl
+        ? `✓ Foto profil siap (${width}×${height} px, ~${sizeKb} KB WebP • Cloud R2)`
+        : `✓ Foto profil terkompresi (${width}×${height} px, ~${sizeKb} KB)`;
+      statusEl.className = 'text-[11px] text-emerald-400 font-medium';
     }
+    showToast(`Foto profil berhasil dioptimasi (~${sizeKb} KB). Klik Simpan Perubahan!`);
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = err.message || 'Gagal mengunggah foto profil.';
+      statusEl.className = 'text-[11px] text-rose-400 font-medium';
+    }
+    showToast(err.message || 'Gagal memuat foto profil.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '📷 Upload Foto'; }
+  }
+}
+
+function setMemberFormGoogleAvatar(googleUrl) {
+  if (!googleUrl) return;
+  const valEl = document.getElementById('mfAvatarUrl');
+  const modeEl = document.getElementById('mfAvatarMode');
+  const prevEl = document.getElementById('mfAvatarPreview');
+  const statusEl = document.getElementById('mfAvatarStatus');
+  if (valEl) valEl.value = googleUrl;
+  if (modeEl) modeEl.value = 'google';
+  if (prevEl) prevEl.src = googleUrl;
+  if (statusEl) {
+    statusEl.textContent = '✓ Menggunakan foto profil akun Google.';
+    statusEl.className = 'text-[11px] text-sky-300 font-medium';
+    statusEl.classList.remove('hidden');
+  }
+}
+
+function resetMemberFormAvatarToInitials() {
+  const nick = document.getElementById('mfNickname')?.value.trim() || document.getElementById('mfFullName')?.value.trim() || 'RP';
+  const valEl = document.getElementById('mfAvatarUrl');
+  const modeEl = document.getElementById('mfAvatarMode');
+  const prevEl = document.getElementById('mfAvatarPreview');
+  const statusEl = document.getElementById('mfAvatarStatus');
+  if (valEl) valEl.value = '';
+  if (modeEl) modeEl.value = 'initials';
+  if (prevEl) prevEl.src = getMemberAvatarFallbackUrl(nick);
+  if (statusEl) {
+    statusEl.textContent = '✓ Foto profil disetel ke inisial nama.';
+    statusEl.className = 'text-[11px] opacity-75 font-medium';
+    statusEl.classList.remove('hidden');
   }
 }
 
 function collectMemberFormValues() {
   const positions = Array.from(document.querySelectorAll('input[name="memPosBox"]:checked')).map(x => x.value);
   const branches = Array.from(document.querySelectorAll('input[name="memBranchBox"]:checked')).map(x => x.value);
+  const avatarUrlRaw = document.getElementById('mfAvatarUrl')?.value.trim() || '';
+  const avatarModeRaw = document.getElementById('mfAvatarMode')?.value || '';
+  const isCustom = avatarModeRaw === 'custom' && !!avatarUrlRaw;
+  const isInitials = avatarModeRaw === 'initials';
+
   return {
     fullName: document.getElementById('mfFullName').value.trim(),
     nickname: document.getElementById('mfNickname').value.trim(),
@@ -11564,13 +11694,20 @@ function collectMemberFormValues() {
     branches: branches.length ? branches : ['putat'],
     phone: document.getElementById('mfPhone').value.trim(),
     email: document.getElementById('mfEmail').value.trim(),
+    birthday: document.getElementById('mfBirthday')?.value || '',
     instagram: document.getElementById('mfIg').value.trim(),
     tiktok: document.getElementById('mfTiktok').value.trim(),
     altContact: document.getElementById('mfAltContact').value.trim(),
     hobby: document.getElementById('mfHobby').value.trim(),
     favoriteSong: document.getElementById('mfFavSong').value.trim(),
     role: document.getElementById('mfRole').value,
-    notes: document.getElementById('mfNotes').value.trim()
+    notes: document.getElementById('mfNotes').value.trim(),
+    avatarMode: isInitials ? 'initials' : (isCustom ? 'custom' : (avatarUrlRaw ? 'google' : 'initials')),
+    hasCustomAvatar: isCustom,
+    customAvatar: isCustom ? avatarUrlRaw : '',
+    photo: isInitials ? '' : avatarUrlRaw,
+    avatar: isInitials ? '' : avatarUrlRaw,
+    avatarUrl: isInitials ? '' : avatarUrlRaw
   };
 }
 
@@ -11636,8 +11773,10 @@ function saveEditedMember(memberId) {
   }
   const returnWl = !!window.__returnToWhitelistOnEditDone;
   window.__returnToWhitelistOnEditDone = false;
+  syncAuthUserFromLoadedState();
   saveState();
   closeModal();
+  if (typeof renderNavigationMenu === 'function') renderNavigationMenu();
   renderCurrentView();
   showToast(`Profil "${m.nickname}" diperbarui.`);
   if (returnWl && isRPM()) {
@@ -11955,7 +12094,7 @@ const RP_GUIDE_SECTIONS = [
     targetLabel: 'Buka RP TEAM',
     steps: [
       '<strong>Sign in Google:</strong> Klik tombol <em>Sign in with Google</em> dan pilih alamat Gmail yang sudah didaftarkan admin RPM di Cloud Whitelist.',
-      '<strong>Lengkapi Profil Awal:</strong> Isi nama panggilan, No. WhatsApp, cabang pelayanan, dan posisi pelayanan di tab <strong>RP TEAM</strong> agar jadwal & undangan WA akurat.',
+      '<strong>Lengkapi Profil Awal & Foto Profil Bebas:</strong> Isi nama panggilan, No. WhatsApp, cabang pelayanan, dan posisi pelayanan di tab <strong>RP TEAM</strong>. Di bagian atas form <strong>Edit Profil</strong>, Anda bebas mengunggah foto profil sendiri (auto-crop <code>320×320 px</code> WebP <code>&lt; 45 KB</code> ke Cloud R2, tidak tertimpa saat login Google), kembali ke foto Google, atau memakai inisial nama.',
       '<strong>Mode Terang / Gelap & Ukuran Huruf:</strong> Klik ikon <strong>☀️ / 🌙</strong> di pojok kanan atas untuk mengganti Dark/Light Mode, dan tekan <strong>A- / A+</strong> untuk memperkecil/memperbesar ukuran huruf. Pada layar HP/tablet, menu utama otomatis tersusun rapi anti-tumpuk.',
       '<strong>Slide Show Banner & Tombol CS WA Geser Bebas:</strong> Slide banner di bagian atas otomatis terkompresi (<em>WebP/JPEG</em> hingga <code>1440×540 px</code>) agar ringan saat dibuka. Ikon hijau <strong>CS Pelayanan</strong> di kanan bawah kini berukuran ringkas (<em>compact</em>) dan bisa <strong>digeser/drag bebas</strong> ke mana saja jika terasa menutupi tombol Edit/Hapus (posisi otomatis tersimpan).'
     ]
@@ -12059,6 +12198,11 @@ const RP_APPS_FAQ_ITEMS = [
     id: 'faq-floating-wa',
     q: 'Apakah tombol hijau WhatsApp CS di pojok kanan bawah bisa dipindahkan jika menutupi tombol Edit / Hapus?',
     a: 'Bisa! Tekan dan tahan (klik & seret di laptop atau sentuh & geser di HP) ikon WhatsApp CS ke bagian layar mana pun yang nyaman. Posisi terakhir akan tersimpan otomatis di browser Anda, dan klik singkat tetap membuka chat CS Pelayanan.'
+  },
+  {
+    id: 'faq-profile-photo',
+    q: 'Bisakah saya mengganti foto profil di RP TEAM tanpa harus memakai foto profil akun Google saya?',
+    a: 'Bisa! Buka tab <strong>RP TEAM</strong> → klik <strong>Edit</strong> pada profil Anda (atau RPM saat menambah/edit anggota) → tekan <strong>📷 Upload Foto</strong> di kotak Foto Profil Tim. Foto otomatis di-crop kotak <code>320×320 px</code> format WebP berukuran sangat kecil (<code>&lt; 45 KB</code>) dan disimpan ke Cloud R2 (<code>/api/media</code>), jadi tidak membebani sistem dan tidak tertimpa lagi saat Anda login ulang dengan Google.'
   },
   {
     id: 'faq-data-loss',
