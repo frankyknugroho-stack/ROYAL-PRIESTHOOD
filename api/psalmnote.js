@@ -46,7 +46,16 @@ function extractPsalmNoteMediaVersions(html) {
 
   let lastHeading = '';
   let lastHeadingPos = -1;
-  const tokenRegex = /<h4[^>]*>([\s\S]*?)<\/h4>|<iframe([^>]*)>|<a[^>]*href="(https?:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi;
+  const tokenRegex = /<h4[^>]*>([\s\S]*?)<\/h4>|<iframe([^>]*)>|<a[^>]*href="(https?:\/\/(?:open|embed)\.spotify\.com\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  const parseSpotifyKindId = (rawUrl) => {
+    const u = String(rawUrl || '').trim();
+    const openMatch = u.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/i);
+    if (openMatch) return { kind: openMatch[1].toLowerCase(), id: openMatch[2] };
+    const uriMatch = u.match(/spotify:(track|album|playlist|episode):([A-Za-z0-9]+)/i);
+    if (uriMatch) return { kind: uriMatch[1].toLowerCase(), id: uriMatch[2] };
+    return null;
+  };
+
   let tok;
   while ((tok = tokenRegex.exec(html)) !== null) {
     if (tok[1] !== undefined) {
@@ -59,14 +68,15 @@ function extractPsalmNoteMediaVersions(html) {
     if (tok[2] !== undefined) {
       const attrs = tok[2];
       const srcMatch = /src="([^"]+)"/i.exec(attrs);
-      const src = srcMatch ? srcMatch[1] : '';
+      const src = srcMatch ? decodeHtmlEntities(srcMatch[1]) : '';
+      const titleAttrMatch = /title="([^"]+)"/i.exec(attrs);
+      const titleAttr = titleAttrMatch ? decodeHtmlEntities(titleAttrMatch[1]) : '';
 
-      const ytMatch = src.match(/^https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/(?:embed\/|watch\?v=)([A-Za-z0-9_-]{6,})/i);
+      const ytMatch = src.match(/^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/(?:embed\/|live\/|shorts\/|watch\?v=)([A-Za-z0-9_-]{6,})/i);
       if (ytMatch && !seenYtIds.has(ytMatch[1])) {
         const vid = ytMatch[1];
         seenYtIds.add(vid);
-        const titleAttrMatch = /title="([^"]+)"/i.exec(attrs);
-        const titleFallback = titleAttrMatch ? titleAttrMatch[1].replace(/^Youtube video\s*[-–—:]\s*/i, '').trim() : '';
+        const titleFallback = titleAttr.replace(/^Youtube\s*video\s*[-–—:]\s*/i, '').trim();
         youtubeVersions.push({
           label: nearHeading || titleFallback || `Versi ${youtubeVersions.length + 1}`,
           url: `https://www.youtube.com/watch?v=${vid}`
@@ -76,16 +86,15 @@ function extractPsalmNoteMediaVersions(html) {
         continue;
       }
 
-      const spMatch = src.match(/^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/i);
-      if (spMatch) {
-        const kind = spMatch[1].toLowerCase();
-        const spId = spMatch[2];
-        const dedupeKey = `${kind}:${spId}`;
+      const spInfo = parseSpotifyKindId(src);
+      if (spInfo) {
+        const dedupeKey = `${spInfo.kind}:${spInfo.id}`;
         if (!seenSpKeys.has(dedupeKey)) {
           seenSpKeys.add(dedupeKey);
+          const spFallback = titleAttr.replace(/^Spotify\s*(?:track|album|playlist|episode)?\s*[-–—:]\s*/i, '').trim();
           spotifyVersions.push({
-            label: nearHeading || `Spotify ${spotifyVersions.length + 1}`,
-            url: `https://open.spotify.com/${kind}/${spId}`
+            label: nearHeading || spFallback || `Spotify ${spotifyVersions.length + 1}`,
+            url: `https://open.spotify.com/${spInfo.kind}/${spInfo.id}`
           });
           lastHeading = '';
           lastHeadingPos = -1;
@@ -95,18 +104,19 @@ function extractPsalmNoteMediaVersions(html) {
     }
 
     if (tok[3]) {
-      const kind = (tok[4] || '').toLowerCase();
-      const spId = tok[5];
-      const dedupeKey = `${kind}:${spId}`;
-      if (kind && spId && !seenSpKeys.has(dedupeKey)) {
-        seenSpKeys.add(dedupeKey);
-        const linkText = stripTags(tok[6] || '');
-        spotifyVersions.push({
-          label: nearHeading || linkText || `Spotify ${spotifyVersions.length + 1}`,
-          url: `https://open.spotify.com/${kind}/${spId}`
-        });
-        lastHeading = '';
-        lastHeadingPos = -1;
+      const spInfo = parseSpotifyKindId(decodeHtmlEntities(tok[3]));
+      if (spInfo) {
+        const dedupeKey = `${spInfo.kind}:${spInfo.id}`;
+        if (!seenSpKeys.has(dedupeKey)) {
+          seenSpKeys.add(dedupeKey);
+          const linkText = stripTags(tok[4] || '');
+          spotifyVersions.push({
+            label: nearHeading || linkText || `Spotify ${spotifyVersions.length + 1}`,
+            url: `https://open.spotify.com/${spInfo.kind}/${spInfo.id}`
+          });
+          lastHeading = '';
+          lastHeadingPos = -1;
+        }
       }
     }
   }

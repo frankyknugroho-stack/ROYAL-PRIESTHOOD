@@ -6823,8 +6823,15 @@ function getSongSpotifyVersions(song) {
 
 function extractYoutubeId(url) {
   if (!url) return '';
-  const m = String(url).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/);
-  return m ? m[1] : '';
+  let s = String(url).trim();
+  const iframeSrc = /<iframe[^>]*src=["']([^"']+)["']/i.exec(s);
+  if (iframeSrc) s = iframeSrc[1];
+  const m = s.match(/(?:youtu\.be\/|(?:youtube\.com|youtube-nocookie\.com)\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
+  if (m) return m[1];
+  const shortFallback = s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{6,})/);
+  if (shortFallback) return shortFallback[1];
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  return '';
 }
 
 function extractYoutubePlaylistId(url) {
@@ -6848,9 +6855,11 @@ function getYoutubeThumb(url) {
 
 function extractSpotifyEmbedInfo(url) {
   if (!url) return null;
-  const s = String(url).trim();
+  let s = String(url).trim();
+  const iframeSrc = /<iframe[^>]*src=["']([^"']+)["']/i.exec(s);
+  if (iframeSrc) s = iframeSrc[1];
   const webMatch = s.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/i);
-  const uriMatch = !webMatch && s.match(/^spotify:(track|album|playlist|episode):([A-Za-z0-9]+)/i);
+  const uriMatch = !webMatch && s.match(/spotify:(track|album|playlist|episode):([A-Za-z0-9]+)/i);
   const m = webMatch || uriMatch;
   if (!m) return null;
   const kind = m[1].toLowerCase();
@@ -6889,7 +6898,17 @@ function addSongVersionInputRow(containerId, label = '', url = '', kind = 'youtu
 function populateMediaVersionsList(containerId, items, kind = 'youtube', fallbackLabel = 'Versi Utama') {
   const container = document.getElementById(containerId);
   if (!container) return;
-  const list = Array.isArray(items) && items.length ? items : [{ label: fallbackLabel, url: '' }];
+  const incoming = Array.isArray(items) ? items.filter(x => x && x.url) : [];
+  const existing = collectMediaVersionRows(containerId).filter(x => x && x.url);
+  const merged = [];
+  const seen = new Set();
+  for (const item of [...existing, ...incoming]) {
+    const key = String(item.url || '').trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+  }
+  const list = merged.length ? merged : [{ label: fallbackLabel, url: '' }];
   container.innerHTML = '';
   list.forEach((item, idx) => {
     container.appendChild(createVersionRowElement(item.label || fallbackLabel, item.url || '', kind, idx > 0));
@@ -6950,6 +6969,11 @@ function collectMediaVersionRows(containerId) {
 function collectSongMediaValues(prefix) {
   const versions = collectMediaVersionRows(prefix + 'YtVersionsList');
   const spotifyVersions = collectMediaVersionRows(prefix + 'SpVersionsList');
+  const invalidYt = versions.filter(v => !getYoutubeEmbedUrl(v.url));
+  const invalidSp = spotifyVersions.filter(v => !extractSpotifyEmbedInfo(v.url));
+  if (invalidYt.length || invalidSp.length) {
+    setTimeout(() => showToast('⚠️ Ada kolom link berisi teks judul/URL belum valid. Pastikan pakai link lengkap https://youtu.be/... atau open.spotify.com/... agar bisa langsung play.'), 350);
+  }
   return {
     versions,
     youtubeUrl: versions[0]?.url || '',
@@ -6961,16 +6985,21 @@ function collectSongMediaValues(prefix) {
 window.__openSongMediaMap = window.__openSongMediaMap || {};
 
 function buildMediaEmbedIframeHtml(kind, url, title) {
+  const raw = String(url || '').trim();
   if (kind === 'spotify') {
-    const info = extractSpotifyEmbedInfo(url);
+    const info = extractSpotifyEmbedInfo(raw);
     if (!info) {
-      return `<div class="p-3 rounded-xl bg-black/30 text-[11px] opacity-80 flex items-center justify-between gap-2"><span>Link Spotify tidak mendukung embed langsung.</span><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-emerald-300 font-bold underline">Buka Spotify ↗</a></div>`;
+      const searchHref = `https://open.spotify.com/search/${encodeURIComponent(raw || title || '')}`;
+      const isHttp = /^https?:\/\//i.test(raw);
+      return `<div class="p-3 rounded-xl bg-black/30 text-[11px] opacity-85 flex flex-wrap items-center justify-between gap-2"><span>${isHttp ? 'Link Spotify tidak mendukung embed langsung.' : 'Teks bukan link Spotify (tempel URL https://open.spotify.com/track/...).'}</span><a href="${escapeHtml(isHttp ? raw : searchHref)}" target="_blank" rel="noopener noreferrer" class="text-emerald-300 font-bold underline">${isHttp ? 'Buka Spotify ↗' : '🔍 Cari di Spotify ↗'}</a></div>`;
     }
     return `<iframe src="${escapeHtml(info.embedUrl)}" title="Spotify - ${escapeHtml(title)}" class="w-full h-[152px] rounded-xl border-0 bg-black/40" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
   }
-  const embedUrl = getYoutubeEmbedUrl(url);
+  const embedUrl = getYoutubeEmbedUrl(raw);
   if (!embedUrl) {
-    return `<div class="p-3 rounded-xl bg-black/30 text-[11px] opacity-80 flex items-center justify-between gap-2"><span>Link YouTube tidak mendukung player inline.</span><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-rpGold font-bold underline">Buka YouTube ↗</a></div>`;
+    const isHttp = /^https?:\/\//i.test(raw);
+    const searchHref = `https://www.youtube.com/results?search_query=${encodeURIComponent(raw || title || '')}`;
+    return `<div class="p-3 rounded-xl bg-black/30 text-[11px] opacity-85 flex flex-wrap items-center justify-between gap-2"><span>${isHttp ? 'Link YouTube tidak mendukung player inline.' : 'Format bukan URL YouTube — Anda menempel teks judul, bukan link <code>https://youtu.be/...</code>.'}</span><a href="${escapeHtml(isHttp ? raw : searchHref)}" target="_blank" rel="noopener noreferrer" class="text-rpGold font-bold underline shrink-0">${isHttp ? 'Buka YouTube ↗' : '🔍 Cari Video di YouTube ↗'}</a></div>`;
   }
   return `<div class="aspect-video w-full rounded-xl overflow-hidden bg-black/70 border border-white/10"><iframe src="${escapeHtml(embedUrl)}" title="YouTube - ${escapeHtml(title)}" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe></div>`;
 }
@@ -12187,7 +12216,7 @@ const RP_APPS_FAQ_ITEMS = [
   {
     id: 'faq-media-inline',
     q: 'Bisakah memutar YouTube dan Spotify langsung di dalam aplikasi tanpa membuka banyak tab browser?',
-    a: 'Ya! Di bagian bawah setiap lagu pada tab <strong>SETLIST</strong> maupun modal <strong>Lihat Lirik</strong> di <strong>SONG BANK</strong>, tersedia panel 2 kolom <strong>YouTube</strong> & <strong>Spotify</strong> sesuai daftar versi lagu yang ditambahkan. Cukup klik baris versinya untuk memutar player di dalam aplikasi. Untuk playlist ibadah di Setlist, klik tombol <strong>▶ Putar di Sini</strong>.'
+    a: 'Ya! Di bagian bawah setiap lagu pada tab <strong>SETLIST</strong> maupun modal <strong>Lihat Lirik</strong> di <strong>SONG BANK</strong>, tersedia panel 2 kolom <strong>YouTube</strong> & <strong>Spotify</strong> sesuai daftar versi lagu yang ditambahkan (termasuk hasil impor otomatis dari PsalmNote). Pastikan link yang ditempel adalah URL valid (<code>https://youtu.be/...</code>, <code>youtube.com/live/...</code>, <code>open.spotify.com/track/...</code>), bukan sekadar teks judul video. Cukup klik baris versinya untuk memutar player inline, atau klik <strong>▶ Putar di Sini</strong> untuk playlist Setlist.'
   },
   {
     id: 'faq-song-search',
