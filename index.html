@@ -8077,23 +8077,25 @@ function applyDresscodePreset(schId, idx) {
 }
 
 function renderPickSongBankRows(schId, query) {
-  const q = (query || '').toLowerCase().trim();
-  const filtered = APP_STATE.songBank.filter(sb => {
-    return !q ||
-      sb.title.toLowerCase().includes(q) ||
-      (sb.artist || '').toLowerCase().includes(q) ||
-      (sb.lyrics || '').toLowerCase().includes(q) ||
-      (getSongVersions(sb).some(v => v.label.toLowerCase().includes(q)));
-  });
+  const scored = (APP_STATE.songBank || [])
+    .map((sb, idx) => ({ sb, idx, match: evaluateSongBankMatch(sb, query) }))
+    .filter(item => item.match.matched);
 
-  if (!filtered.length) {
+  if (normalizeSongSearchText(query)) {
+    scored.sort((a, b) => (b.match.score - a.match.score) || (a.idx - b.idx));
+  }
+
+  if (!scored.length) {
     return '<div class="p-6 text-center text-xs opacity-60">Tidak ada lagu yang cocok dengan kata kunci pencarian.</div>';
   }
 
-  return filtered.map(sb => {
+  return scored.map(({ sb, match }) => {
     const vers = getSongVersions(sb);
     const verPills = vers.length > 1
-      ? `<div class="flex flex-wrap gap-1 mt-1">${vers.map(v => `<span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-amber-200">▶ ${v.label}</span>`).join('')}</div>`
+      ? `<div class="flex flex-wrap gap-1 mt-1">${vers.map(v => `<span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-amber-200">▶ ${escapeHtml(v.label)}</span>`).join('')}</div>`
+      : '';
+    const lyricHint = match.matchedLine
+      ? `<div class="mt-1 px-2 py-1 rounded-lg bg-rpGold/10 border border-rpGold/20 text-[11px] text-white/85 line-clamp-2"><span class="text-rpGold font-bold">🎵 Lirik:</span> ${renderHighlightedLyricSnippetHtml(match.matchedLine, query)}</div>`
       : '';
 
     return `
@@ -8101,12 +8103,13 @@ function renderPickSongBankRows(schId, query) {
         <div class="flex items-center gap-3 min-w-0">
           <img src="${getYoutubeThumb(sb.youtubeUrl)}" class="w-12 h-9 rounded-lg object-cover shrink-0" />
           <div class="min-w-0">
-            <div class="text-xs sm:text-sm font-bold truncate">${sb.title}</div>
-            <div class="text-[11px] opacity-70 truncate">${sb.artist || '-'} • <span class="text-rpGold font-semibold">${sb.tempoCategory}</span></div>
+            <div class="text-xs sm:text-sm font-bold truncate">${escapeHtml(sb.title)}</div>
+            <div class="text-[11px] opacity-70 truncate">${escapeHtml(sb.artist || '-')} • <span class="text-rpGold font-semibold">${escapeHtml(sb.tempoCategory)}</span></div>
             ${verPills}
+            ${lyricHint}
           </div>
         </div>
-        <button onclick="selectSongFromBank('${schId}', '${sb.id}')" class="px-3.5 py-1.5 rounded-full bg-rpGold text-[#090C11] text-xs font-bold shrink-0 hover:bg-amber-300 transition">Pilih</button>
+        <button onclick="selectSongFromBank('${escapeJsArg(schId)}', '${escapeJsArg(sb.id)}')" class="px-3.5 py-1.5 rounded-full bg-rpGold text-[#090C11] text-xs font-bold shrink-0 hover:bg-amber-300 transition">Pilih</button>
       </div>
     `;
   }).join('');
@@ -9532,31 +9535,197 @@ function openWhatsAppBriefingModal(schId, activeTab = 'sound') {
 }
 
 
-// 4. SONG BANK (LAGU CEPAT / LAGU LAMBAT, NO FIXED KEY, HISTORY OF WL + KEY USED)
-function getFilteredSongBank() {
-  const filter = APP_STATE.songBankFilter || 'ALL';
-  const q = (APP_STATE.songBankSearch || '').toLowerCase().trim();
+// 4. SONG BANK (LAGU CEPAT / LAGU LAMBAT, LYRIC-SENSITIVE SEARCH, HISTORY OF WL + KEY USED)
+const RP_WORSHIP_CONTRACTIONS = {
+  sbab: 'sebab',
+  sperti: 'seperti',
+  slalu: 'selalu',
+  sgala: 'segala',
+  trima: 'terima',
+  tlah: 'telah',
+  skarang: 'sekarang',
+  smua: 'semua',
+  trus: 'terus',
+  bri: 'beri',
+  brikan: 'berikan',
+  kbangkitan: 'kebangkitan',
+  trbesar: 'terbesar'
+};
 
-  return APP_STATE.songBank.filter(sb => {
-    const matchCat = filter === 'ALL' || sb.tempoCategory === filter;
-    const matchQ = !q ||
-      sb.title.toLowerCase().includes(q) ||
-      (sb.artist || '').toLowerCase().includes(q) ||
-      (sb.lyrics || '').toLowerCase().includes(q) ||
-      getSongVersions(sb).some(v => v.label.toLowerCase().includes(q));
-    return matchCat && matchQ;
+function normalizeSongSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’`]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(w => RP_WORSHIP_CONTRACTIONS[w] || w)
+    .join(' ');
+}
+
+function extractPlainLyricLines(lyrics) {
+  const lines = String(lyrics || '').split(/\r?\n/);
+  const out = [];
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    if (/^\[[^\]]+\]$/.test(trimmed)) continue;
+    if (typeof isChordOnlyLine === 'function' && isChordOnlyLine(trimmed)) continue;
+    const stripped = trimmed
+      .replace(/\[([^\]]+)\]/g, (full, inner) => {
+        const tok = String(inner || '').trim();
+        if (typeof RP_CHORD_TOKEN_RE !== 'undefined' && RP_CHORD_TOKEN_RE.test(tok)) return '';
+        if (/^(verse|chorus|reff|bridge|intro|outro|pre-chorus|interlude|ending|tag)\b/i.test(tok)) return '';
+        return full;
+      })
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (stripped) out.push(stripped);
+  }
+  return out;
+}
+
+function evaluateSongBankMatch(sb, rawQuery) {
+  const qNorm = normalizeSongSearchText(rawQuery);
+  if (!qNorm) return { matched: true, score: 1, matchedLine: '' };
+
+  const tokens = qNorm.split(' ').filter(Boolean);
+  const metaFields = [
+    sb.title,
+    sb.artist,
+    sb.album,
+    sb.language,
+    sb.songType,
+    sb.tempoCategory,
+    sb.key,
+    sb.chords,
+    sb.songOrder,
+    ...(Array.isArray(sb.keywords) ? sb.keywords : [sb.keywords || '']),
+    ...getSongVersions(sb).map(v => v.label),
+    ...getSongSpotifyVersions(sb).map(v => v.label)
+  ];
+  const metaNorm = normalizeSongSearchText(metaFields.filter(Boolean).join(' '));
+  const lyricLines = extractPlainLyricLines(sb.lyrics || '');
+  const lyricsNorm = normalizeSongSearchText(lyricLines.join(' '));
+  const combinedNorm = (metaNorm + ' ' + lyricsNorm).trim();
+
+  const metaPhraseHit = metaNorm.includes(qNorm);
+  const lyricPhraseHit = lyricsNorm.includes(qNorm);
+  const allTokensInLyrics = tokens.length > 0 && tokens.every(t => lyricsNorm.includes(t));
+  const allTokensInCombined = tokens.length > 0 && tokens.every(t => combinedNorm.includes(t));
+
+  const matched = metaPhraseHit || lyricPhraseHit || allTokensInLyrics || allTokensInCombined;
+  if (!matched) return { matched: false, score: 0, matchedLine: '' };
+
+  let bestLine = '';
+  let bestLineScore = 0;
+  for (const line of lyricLines) {
+    const lnNorm = normalizeSongSearchText(line);
+    if (!lnNorm) continue;
+    let lineScore = 0;
+    if (lnNorm.includes(qNorm)) {
+      lineScore = 1000;
+    } else {
+      for (const tok of tokens) {
+        if (lnNorm.includes(tok)) lineScore += 10;
+      }
+    }
+    if (lineScore > bestLineScore) {
+      bestLineScore = lineScore;
+      bestLine = line;
+    }
+  }
+
+  let score = 1;
+  if (metaPhraseHit) score = 4;
+  else if (lyricPhraseHit) score = 3;
+  else if (allTokensInLyrics) score = 2;
+
+  return { matched: true, score, matchedLine: bestLine };
+}
+
+function renderHighlightedLyricSnippetHtml(line, rawQuery) {
+  const plain = String(line || '').trim();
+  const qNorm = normalizeSongSearchText(rawQuery);
+  if (!plain || !qNorm) return escapeHtml(plain);
+
+  const rawWords = qNorm.split(' ').filter(w => w.length >= 2);
+  if (!rawWords.length) return escapeHtml(plain);
+
+  const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const revContractions = {};
+  Object.entries(RP_WORSHIP_CONTRACTIONS).forEach(([shortW, fullW]) => {
+    revContractions[fullW] = shortW;
   });
+
+  const makeFuzzyWordRe = (w) => {
+    const buildPat = s => s.split('').map(ch => escapeRe(ch) + "['’`]?").join('');
+    const variants = [buildPat(w)];
+    if (revContractions[w]) variants.push(buildPat(revContractions[w]));
+    return variants.join('|');
+  };
+
+  const wordPatterns = Array.from(new Set(rawWords))
+    .sort((a, b) => b.length - a.length)
+    .map(makeFuzzyWordRe);
+
+  const re = new RegExp(`(${wordPatterns.join('|')})`, 'gi');
+  let out = '';
+  let lastIdx = 0;
+  let m;
+  while ((m = re.exec(plain)) !== null) {
+    if (m.index > lastIdx) {
+      out += escapeHtml(plain.slice(lastIdx, m.index));
+    }
+    out += `<mark class="bg-rpGold/35 text-amber-100 px-0.5 rounded font-semibold">${escapeHtml(m[0])}</mark>`;
+    lastIdx = re.lastIndex;
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  if (lastIdx < plain.length) {
+    out += escapeHtml(plain.slice(lastIdx));
+  }
+  return out;
+}
+
+function getFilteredSongBankMatches() {
+  const filter = APP_STATE.songBankFilter || 'ALL';
+  const rawQuery = APP_STATE.songBankSearch || '';
+  const hasQuery = !!normalizeSongSearchText(rawQuery);
+
+  const items = (APP_STATE.songBank || [])
+    .map((sb, idx) => {
+      const matchCat = filter === 'ALL' || sb.tempoCategory === filter;
+      if (!matchCat) return null;
+      const match = evaluateSongBankMatch(sb, rawQuery);
+      return match.matched ? { sb, idx, match } : null;
+    })
+    .filter(Boolean);
+
+  if (hasQuery) {
+    items.sort((a, b) => (b.match.score - a.match.score) || (a.idx - b.idx));
+  }
+  return items;
+}
+
+function getFilteredSongBank() {
+  return getFilteredSongBankMatches().map(x => x.sb);
 }
 
 function renderSongBankCardsHtml() {
-  const filtered = getFilteredSongBank();
+  const rawQuery = APP_STATE.songBankSearch || '';
+  const filtered = getFilteredSongBankMatches();
   if (!filtered.length) {
-    return '<div class="col-span-full apple-card p-8 text-center text-xs opacity-70">Tidak ada lagu yang cocok dengan kata kunci pencarian.</div>';
+    return '<div class="col-span-full apple-card p-8 text-center text-xs opacity-70">Tidak ada lagu yang cocok dengan kata kunci pencarian (judul, artis, maupun lirik).</div>';
   }
 
-  return filtered.map(sb => {
+  return filtered.map(({ sb, match }) => {
     const thumb = getYoutubeThumb(sb.youtubeUrl);
     const versions = getSongVersions(sb);
+    const lyricMatchBox = match.matchedLine
+      ? `<div class="p-2.5 rounded-xl bg-rpGold/10 border border-rpGold/25 text-[11px] leading-relaxed"><span class="font-bold text-rpGold">🎵 Cocok di Lirik:</span> <span class="italic opacity-95">“${renderHighlightedLyricSnippetHtml(match.matchedLine, rawQuery)}”</span></div>`
+      : '';
 
     const histHtml = (sb.usageHistory || []).length
       ? sb.usageHistory.map(h =>
@@ -9604,6 +9773,7 @@ function renderSongBankCardsHtml() {
           </div>
 
           <div class="space-y-1.5">
+            ${lyricMatchBox}
             <div class="text-[10px] uppercase tracking-wider font-bold text-rpGold">Histori Pemakaian (WL & Key yang Dipakai)</div>
             <div class="flex flex-wrap gap-1.5">${histHtml}</div>
           </div>
@@ -9627,6 +9797,11 @@ function onSongBankSearchInput(val) {
   const grid = document.getElementById('songBankCardsGrid');
   if (grid) {
     grid.innerHTML = renderSongBankCardsHtml();
+  }
+  const statusEl = document.getElementById('songBankSearchStatus');
+  if (statusEl) {
+    const hasQ = !!normalizeSongSearchText(val);
+    statusEl.textContent = hasQ ? `${getFilteredSongBankMatches().length} lagu cocok` : '';
   }
 }
 
@@ -9653,7 +9828,8 @@ function renderSongBankTab() {
           <button onclick="setSongBankFilter('Lagu Lambat')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'Lagu Lambat' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Lagu Lambat</button>
         </div>
         <div class="relative sm:w-80">
-          <input type="text" id="songBankSearchInput" value="${escapeHtml(APP_STATE.songBankSearch || '')}" oninput="onSongBankSearchInput(this.value)" placeholder="🔍 Cari judul, artis, lirik, atau versi..." class="w-full pl-4 pr-4 py-2 rounded-full bg-white/[0.06] border border-white/15 text-xs focus:border-rpGold focus:outline-none transition" />
+          <input type="text" id="songBankSearchInput" value="${escapeHtml(APP_STATE.songBankSearch || '')}" oninput="onSongBankSearchInput(this.value)" placeholder="🔍 Cari judul, penggalan lirik, artis, atau versi..." class="w-full pl-4 pr-24 py-2 rounded-full bg-white/[0.06] border border-white/15 text-xs focus:border-rpGold focus:outline-none transition" />
+          <span id="songBankSearchStatus" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-rpGold pointer-events-none">${normalizeSongSearchText(APP_STATE.songBankSearch || '') ? `${getFilteredSongBankMatches().length} lagu cocok` : ''}</span>
         </div>
       </div>
 
