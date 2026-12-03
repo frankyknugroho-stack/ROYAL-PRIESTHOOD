@@ -6772,6 +6772,585 @@ function getYoutubeThumb(url) {
   return vid ? `https://img.youtube.com/vi/${vid}/hqdefault.jpg` : APP_ASSETS.HERO_BANNER;
 }
 
+// ==========================================
+// MUSIC TRANSPOSE, NUMBER NOTATION & PSALMNOTE IMPORTER ENGINE
+// ==========================================
+const RP_KEY_GRID = ['A', 'Bb', 'B', 'C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab'];
+const RP_NOTE_TO_SEMITONE = {
+  'C': 0, 'B#': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3,
+  'E': 4, 'Fb': 4, 'F': 5, 'E#': 5, 'F#': 6, 'Gb': 6, 'G': 7,
+  'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'Cb': 11
+};
+const RP_SHARP_SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const RP_FLAT_SCALE  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const RP_FLAT_KEYS = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm', 'Ebm']);
+const RP_NASHVILLE_DEGREES = ['1', 'b2', '2', 'b3', '3', '4', '#4', '5', 'b6', '6', 'b7', '7'];
+const RP_CHORD_TOKEN_RE = /^([A-G](?:#|b)?)(maj|min|m|M|aug|dim|sus|add|Δ|°|ø)?(\d{0,2})((?:maj|min|m|M|aug|dim|sus|add|[#b+-]\d+)*)(?:\/([A-G](?:#|b)?))?$/;
+
+window.__songViewPrefs = window.__songViewPrefs || {};
+
+function getSongViewPrefs(viewId) {
+  if (!window.__songViewPrefs[viewId]) {
+    window.__songViewPrefs[viewId] = {
+      semitones: 0,
+      showChords: true,
+      showLyrics: true,
+      numberNotation: false,
+      splitCols: true,
+      lyricScale: 1
+    };
+  }
+  return window.__songViewPrefs[viewId];
+}
+
+function normalizeKeyRoot(keyStr) {
+  const raw = String(keyStr || '').trim();
+  const m = /^([A-G](?:#|b)?)(m)?/i.exec(raw);
+  if (!m) return { index: 0, root: 'C', isMinor: false };
+  const letter = m[1].charAt(0).toUpperCase() + (m[1].slice(1) || '');
+  const isMinor = m[2] === 'm';
+  const index = RP_NOTE_TO_SEMITONE[letter] !== undefined ? RP_NOTE_TO_SEMITONE[letter] : 0;
+  return { index, root: letter, isMinor };
+}
+
+function getEffectiveKeyName(baseKey, semitones = 0) {
+  const { index, root, isMinor } = normalizeKeyRoot(baseKey);
+  const nextIdx = ((index + semitones) % 12 + 12) % 12;
+  const preferFlat = semitones === 0 ? RP_FLAT_KEYS.has(root + (isMinor ? 'm' : '')) : [1, 3, 5, 8, 10].includes(nextIdx);
+  const scale = preferFlat ? RP_FLAT_SCALE : RP_SHARP_SCALE;
+  return scale[nextIdx] + (isMinor ? 'm' : '');
+}
+
+function getTargetKeyButtonSemitoneOffset(baseKey, targetGridKey) {
+  const baseIdx = normalizeKeyRoot(baseKey).index;
+  const targetIdx = RP_NOTE_TO_SEMITONE[targetGridKey];
+  if (targetIdx === undefined) return 0;
+  return ((targetIdx - baseIdx) % 12 + 12) % 12;
+}
+
+function transposeChordToken(token, semitones = 0, targetKeyName = 'C', numberNotation = false, baseKeyIdx = 0) {
+  const m = RP_CHORD_TOKEN_RE.exec(String(token || '').trim());
+  if (!m) return token;
+  const [, rootRaw, qual = '', num = '', ext = '', bassRaw] = m;
+  const rootNote = rootRaw.charAt(0).toUpperCase() + (rootRaw.slice(1) || '');
+  const rIdx = RP_NOTE_TO_SEMITONE[rootNote];
+  if (rIdx === undefined) return token;
+
+  const effIdx = ((baseKeyIdx + semitones) % 12 + 12) % 12;
+  const suffix = `${qual}${num}${ext}`;
+
+  if (numberNotation) {
+    const degRoot = RP_NASHVILLE_DEGREES[((rIdx + semitones - effIdx) % 12 + 12) % 12];
+    let degBass = '';
+    if (bassRaw) {
+      const bNote = bassRaw.charAt(0).toUpperCase() + (bassRaw.slice(1) || '');
+      const bIdx = RP_NOTE_TO_SEMITONE[bNote];
+      if (bIdx !== undefined) {
+        degBass = '/' + RP_NASHVILLE_DEGREES[((bIdx + semitones - effIdx) % 12 + 12) % 12];
+      }
+    }
+    return degRoot + suffix + degBass;
+  }
+
+  const useFlat = RP_FLAT_KEYS.has(targetKeyName);
+  const scale = useFlat ? RP_FLAT_SCALE : RP_SHARP_SCALE;
+  const nextRoot = scale[((rIdx + semitones) % 12 + 12) % 12];
+  let nextBass = '';
+  if (bassRaw) {
+    const bNote = bassRaw.charAt(0).toUpperCase() + (bassRaw.slice(1) || '');
+    const bIdx = RP_NOTE_TO_SEMITONE[bNote];
+    if (bIdx !== undefined) {
+      nextBass = '/' + scale[((bIdx + semitones) % 12 + 12) % 12];
+    }
+  }
+  return nextRoot + suffix + nextBass;
+}
+
+function isChordOnlyLine(line) {
+  const trimmed = String(line || '').trim();
+  if (!trimmed) return false;
+  if (/^\[.*\]$/.test(trimmed)) return false;
+  const cleaned = trimmed.replace(/[|\-–—.,•()\[\]]/g, ' ').replace(/\b\d+x\b|\bx\d+\b/gi, ' ');
+  const tokens = cleaned.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return false;
+  // Require strict match on every token; single standalone "A" without spaces must be preceded/followed cleanly
+  if (tokens.length === 1 && tokens[0] === 'A' && trimmed === 'A') return false;
+  return tokens.every(tok => RP_CHORD_TOKEN_RE.test(tok));
+}
+
+function transposeChordLinePreservingSpacing(line, semitones, targetKeyName, numberNotation, baseKeyIdx) {
+  let out = '';
+  let carryDelta = 0;
+  const partRe = /(\s+)(\S+)|(\S+)/g;
+  let lastIdx = 0;
+  let m;
+  while ((m = partRe.exec(line)) !== null) {
+    const spaces = m[1] || '';
+    const tok = m[2] || m[3] || '';
+    let adjSpaces = spaces;
+    if (spaces.length > 0 && carryDelta !== 0) {
+      const nextSpaceLen = Math.max(1, spaces.length - carryDelta);
+      adjSpaces = ' '.repeat(nextSpaceLen);
+      carryDelta = 0;
+    }
+    const cleanLead = tok.match(/^([(|[\]]*)(.+?)([),.;:|[\]]*)$/);
+    const prefix = cleanLead ? cleanLead[1] : '';
+    const core = cleanLead ? cleanLead[2] : tok;
+    const suffix = cleanLead ? cleanLead[3] : '';
+    const nextCore = RP_CHORD_TOKEN_RE.test(core)
+      ? transposeChordToken(core, semitones, targetKeyName, numberNotation, baseKeyIdx)
+      : core;
+    carryDelta += (nextCore.length - core.length);
+    out += adjSpaces + prefix + nextCore + suffix;
+    lastIdx = partRe.lastIndex;
+  }
+  out += line.slice(lastIdx);
+  return out;
+}
+
+function transposeInlineTextOrProgression(text, baseKey, prefs) {
+  const { semitones = 0, numberNotation = false } = prefs || {};
+  const raw = String(text || '');
+  if (!raw) return '';
+  if (semitones === 0 && !numberNotation) return raw;
+  const baseKeyIdx = normalizeKeyRoot(baseKey).index;
+  const targetKey = getEffectiveKeyName(baseKey, semitones);
+
+  // Transpose tokens inside brackets [C], OR split words separated by dashes/pipes in progression strings
+  return raw.replace(/\[([^\]]+)\]/g, (full, inner) => {
+    const t = inner.trim();
+    if (RP_CHORD_TOKEN_RE.test(t)) {
+      return '[' + transposeChordToken(t, semitones, targetKey, numberNotation, baseKeyIdx) + ']';
+    }
+    return full;
+  }).replace(/(^|[\s:|\-(])([A-G](?:#|b)?(?:maj|min|m|M|aug|dim|sus|add)?\d{0,2}(?:(?:maj|min|m|M|aug|dim|sus|add|[#b+-]\d+)*)(?:\/[A-G](?:#|b)?)?)(?=$|[\s\-|,.)])/g,
+    (m, lead, tok) => lead + transposeChordToken(tok, semitones, targetKey, numberNotation, baseKeyIdx)
+  );
+}
+
+function formatSongLyricsAndChordsHtml(lyricsText, baseKey, prefs) {
+  const { semitones = 0, showChords = true, showLyrics = true, numberNotation = false } = prefs || {};
+  const raw = String(lyricsText || '');
+  if (!raw.trim()) return '<div class="text-xs opacity-50 italic">Lirik / chord belum ditambahkan.</div>';
+
+  const baseKeyIdx = normalizeKeyRoot(baseKey).index;
+  const targetKey = getEffectiveKeyName(baseKey, semitones);
+  const sectionLineRe = /^(?:\[([^\]]+)\]|((?:Intro|Verse|Bait|Pre-Chorus|Chorus|Reff|Refrein|Bridge|Interlude|Outro|Ending|Tag|Coda)(?:\s*\d*[A-Za-z]*)?):?)$/i;
+
+  const lines = raw.split(/\r?\n/);
+  const blocks = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) {
+      blocks.push('<div class="h-2"></div>');
+      continue;
+    }
+
+    const secMatch = sectionLineRe.exec(trimmed);
+    if (secMatch) {
+      const label = (secMatch[1] || secMatch[2] || '').trim();
+      blocks.push(`<div class="pt-1.5 pb-0.5"><span class="inline-block px-2.5 py-0.5 rounded-md bg-rose-600/85 text-white text-[11px] font-bold tracking-wide shadow-sm">${escapeHtml(label)}</span></div>`);
+      continue;
+    }
+
+    if (isChordOnlyLine(line)) {
+      if (!showChords) continue;
+      const transposed = (semitones !== 0 || numberNotation)
+        ? transposeChordLinePreservingSpacing(line, semitones, targetKey, numberNotation, baseKeyIdx)
+        : line;
+      blocks.push(`<div class="font-mono font-bold text-rpGold text-[0.95em] whitespace-pre leading-snug tracking-tight overflow-x-auto no-scrollbar">${escapeHtml(transposed)}</div>`);
+      continue;
+    }
+
+    if (!showLyrics) continue;
+
+    // Handle inline [Chord] annotations cleanly inside lyric lines
+    const renderedLyric = escapeHtml(line).replace(/\[([^\]]+)\]/g, (full, inner) => {
+      const cTok = inner.trim();
+      if (!RP_CHORD_TOKEN_RE.test(cTok)) return full;
+      if (!showChords) return '';
+      const tr = transposeChordToken(cTok, semitones, targetKey, numberNotation, baseKeyIdx);
+      return `<span class="inline-block px-1 mx-0.5 rounded bg-rpGold/15 text-rpGold font-mono font-bold text-[0.88em]">${escapeHtml(tr)}</span>`;
+    });
+
+    blocks.push(`<div class="font-sans leading-relaxed whitespace-pre-wrap">${renderedLyric}</div>`);
+  }
+
+  return blocks.join('');
+}
+
+function getSongFullMeta(song) {
+  const s = song || {};
+  const bank = s.songId ? ((APP_STATE.songBank || []).find(x => x.id === s.songId) || {}) : {};
+  const keywordsRaw = s.keywords !== undefined ? s.keywords : bank.keywords;
+  const keywords = Array.isArray(keywordsRaw)
+    ? keywordsRaw
+    : String(keywordsRaw || '').split(',').map(k => k.trim()).filter(Boolean);
+  const tempoCat = s.tempoCategory || bank.tempoCategory || 'Lagu Lambat';
+  return {
+    title: s.title || bank.title || '-',
+    artist: s.artist || bank.artist || 'MDC Worship',
+    album: s.album || bank.album || '',
+    coverImage: s.coverImage || bank.coverImage || '',
+    tempoCategory: tempoCat,
+    songType: s.songType || bank.songType || (tempoCat === 'Lagu Cepat' ? 'Upbeat (Praise)' : 'Slowbeat (Worship)'),
+    language: s.language || bank.language || 'Indonesia',
+    keywords,
+    key: s.key || bank.key || 'C',
+    songOrder: s.songOrder || bank.songOrder || '',
+    psalmNoteUrl: s.psalmNoteUrl || bank.psalmNoteUrl || '',
+    addedBy: s.addedBy || bank.addedBy || '',
+    addedAt: s.addedAt || bank.addedAt || '',
+    modifiedBy: s.modifiedBy || bank.modifiedBy || '',
+    modifiedAt: s.modifiedAt || bank.modifiedAt || ''
+  };
+}
+
+function buildPsalmNoteSearchUrl(title = '', artist = '') {
+  const q = [title, artist].filter(Boolean).join(' ').trim();
+  return 'https://www.psalmnote.com/search?q=' + encodeURIComponent(q || 'worship');
+}
+
+function updatePsalmNoteSearchHref(prefix) {
+  const a = document.getElementById(prefix + 'PnSearchLink');
+  if (!a) return;
+  const titleEl = document.getElementById(prefix + 'Title');
+  const artistEl = document.getElementById(prefix + 'Artist');
+  a.href = buildPsalmNoteSearchUrl(titleEl?.value || '', artistEl?.value || '');
+}
+
+function renderPsalmNoteImportBoxHtml(prefix, existingUrl = '') {
+  return `
+    <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-400/30 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+          <span>🎼</span><span>Impor Otomatis dari PsalmNote (psalmnote.com)</span>
+        </label>
+        <a id="${prefix}PnSearchLink" href="${escapeHtml(buildPsalmNoteSearchUrl())}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-rpGold hover:underline">
+          🔍 Cari Lagu di PsalmNote ↗
+        </a>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="${prefix}PnUrl" type="url" value="${escapeHtml(existingUrl || '')}" placeholder="Tempel link lagu: https://www.psalmnote.com/song/..." class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs" />
+        <button type="button" id="${prefix}PnImportBtn" onclick="importFromPsalmNoteUrl('${escapeJsArg(prefix)}')" class="px-4 py-1.5 rounded-full bg-sky-500 hover:bg-sky-400 text-black text-xs font-extrabold shrink-0 transition">
+          ⚡ Ambil Chord & Data
+        </button>
+      </div>
+      <p class="text-[10px] opacity-70">Otomatis mengisi Judul, Artist, Album, Song type, Language, Key, Urutan lagu, dan Lirik + Chord rapi.</p>
+    </div>
+  `;
+}
+
+async function importFromPsalmNoteUrl(prefix) {
+  const urlEl = document.getElementById(prefix + 'PnUrl');
+  const btn = document.getElementById(prefix + 'PnImportBtn');
+  const url = urlEl?.value.trim();
+  if (!url) return showToast('Tempel link halaman lagu PsalmNote terlebih dahulu.');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Mengambil...'; }
+  try {
+    const res = await fetch('/api/psalmnote?url=' + encodeURIComponent(url), { cache: 'no-store' });
+    const json = await res.json();
+    if (!res.ok || !json.success || !json.song) {
+      return showToast(json.message || 'Gagal mengimpor data dari PsalmNote.');
+    }
+    const s = json.song;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+    setVal(prefix + 'Title', s.title);
+    setVal(prefix + 'Artist', s.artist);
+    setVal(prefix + 'Album', s.album);
+    setVal(prefix + 'CoverImage', s.coverImage);
+    setVal(prefix + 'SongType', s.songType);
+    setVal(prefix + 'Tempo', s.tempoCategory);
+    setVal(prefix + 'Language', s.language);
+    setVal(prefix + 'Keywords', Array.isArray(s.keywords) ? s.keywords.join(', ') : (s.keywords || ''));
+    setVal(prefix + 'Key', s.key);
+    setVal(prefix + 'SongOrder', s.songOrder);
+    setVal(prefix + 'Lyrics', s.lyrics);
+    if (urlEl && s.psalmNoteUrl) urlEl.value = s.psalmNoteUrl;
+    updatePsalmNoteSearchHref(prefix);
+    showToast(`✓ Data "${s.title || 'Lagu'}" & chord berhasil diimpor dari PsalmNote!`);
+  } catch (err) {
+    showToast('Error saat mengambil PsalmNote: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⚡ Ambil Chord & Data'; }
+  }
+}
+
+function buildExtendedSongMetadataInputsHtml(prefix, src = {}, opts = {}) {
+  const { showTempoSelect = true, titleEditable = true } = opts;
+  const meta = getSongFullMeta(src);
+  const kwStr = meta.keywords.join(', ');
+  return `
+    ${renderPsalmNoteImportBoxHtml(prefix, meta.psalmNoteUrl)}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-semibold mb-1">Title (Judul Lagu)</label>
+        <input id="${prefix}Title" type="text" value="${escapeHtml(src.title || '')}" ${titleEditable ? '' : 'readonly'} oninput="updatePsalmNoteSearchHref('${escapeJsArg(prefix)}')" placeholder="Contoh: Speak O Lord / KebaikanMu" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Artist (Penyanyi)</label>
+        <input id="${prefix}Artist" type="text" value="${escapeHtml(src.artist || meta.artist || '')}" oninput="updatePsalmNoteSearchHref('${escapeJsArg(prefix)}')" placeholder="Contoh: Stuart Townend / JPCC Worship" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-semibold mb-1">Album</label>
+        <input id="${prefix}Album" type="text" value="${escapeHtml(src.album || meta.album || '')}" placeholder="Nama Album (Opsional)" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Cover Art URL (Opsional)</label>
+        <input id="${prefix}CoverImage" type="url" value="${escapeHtml(src.coverImage || meta.coverImage || '')}" placeholder="Otomatis dari PsalmNote / Thumbnail YouTube" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs" />
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      ${showTempoSelect ? `
+        <div>
+          <label class="block text-xs font-semibold mb-1">Kategori Tempo</label>
+          <select id="${prefix}Tempo" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15">
+            <option value="Lagu Lambat" ${meta.tempoCategory === 'Lagu Lambat' ? 'selected' : ''}>Lagu Lambat</option>
+            <option value="Lagu Cepat" ${meta.tempoCategory === 'Lagu Cepat' ? 'selected' : ''}>Lagu Cepat</option>
+          </select>
+        </div>
+      ` : ''}
+      <div>
+        <label class="block text-xs font-semibold mb-1">Song Type (Gaya)</label>
+        <input id="${prefix}SongType" type="text" value="${escapeHtml(src.songType || meta.songType || '')}" placeholder="Slowbeat (Worship) / Upbeat" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Language (Bahasa)</label>
+        <input id="${prefix}Language" type="text" value="${escapeHtml(src.language || meta.language || 'Indonesia')}" list="${prefix}LangOpts" placeholder="Indonesia / English" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+        <datalist id="${prefix}LangOpts">
+          <option value="Indonesia"></option>
+          <option value="English"></option>
+          <option value="Bilingual (ID/EN)"></option>
+          <option value="Mandarin"></option>
+        </datalist>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-semibold mb-1">Keywords / Tag (pisahkan koma)</label>
+        <input id="${prefix}Keywords" type="text" value="${escapeHtml(kwStr)}" placeholder="Contoh: Firman, Penyembahan, Anugerah" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Song Order (Urutan Bagian)</label>
+        <input id="${prefix}SongOrder" type="text" value="${escapeHtml(src.songOrder || meta.songOrder || '')}" placeholder="Verse 1 → Chorus → Verse 2 → Bridge → Chorus" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs" />
+      </div>
+    </div>
+  `;
+}
+
+function collectExtendedSongMetadataValues(prefix) {
+  const kwRaw = document.getElementById(prefix + 'Keywords')?.value || '';
+  return {
+    album: document.getElementById(prefix + 'Album')?.value.trim() || '',
+    coverImage: document.getElementById(prefix + 'CoverImage')?.value.trim() || '',
+    songType: document.getElementById(prefix + 'SongType')?.value.trim() || '',
+    language: document.getElementById(prefix + 'Language')?.value.trim() || 'Indonesia',
+    keywords: kwRaw.split(',').map(k => k.trim()).filter(Boolean),
+    songOrder: document.getElementById(prefix + 'SongOrder')?.value.trim() || '',
+    psalmNoteUrl: document.getElementById(prefix + 'PnUrl')?.value.trim() || ''
+  };
+}
+
+function formatSongAuditStamp() {
+  const actor = APP_STATE.currentUser?.nickname || APP_STATE.currentUser?.name || APP_STATE.currentUser?.email || 'Tim RP';
+  const nowStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return { actor, nowStr };
+}
+
+function renderSongTransposeToolbarHtml(viewId, baseKey, opts = {}) {
+  const { schId = '', songId = '', editable = false, onRefreshExpr = '' } = opts;
+  const prefs = getSongViewPrefs(viewId);
+  const effKey = getEffectiveKeyName(baseKey, prefs.semitones);
+  const activeGridKey = effKey.replace(/m$/, '');
+
+  const keyButtons = RP_KEY_GRID.map(k => {
+    const isActive = activeGridKey === k;
+    return `<button type="button" onclick="setSongViewTargetKey('${escapeJsArg(viewId)}', '${escapeJsArg(baseKey)}', '${escapeJsArg(k)}', '${escapeJsArg(onRefreshExpr)}')" class="px-2 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${isActive ? 'bg-rose-600 text-white shadow' : 'bg-white/10 hover:bg-white/20'}">${k}</button>`;
+  }).join('');
+
+  return `
+    <div class="no-print p-3 rounded-2xl bg-black/30 border border-white/10 space-y-2.5 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-rpGold mr-1">Transpose:</span>
+          <button type="button" onclick="stepSongViewTranspose('${escapeJsArg(viewId)}', 1, '${escapeJsArg(onRefreshExpr)}')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-bold">↑ Higher</button>
+          <button type="button" onclick="stepSongViewTranspose('${escapeJsArg(viewId)}', -1, '${escapeJsArg(onRefreshExpr)}')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-bold">↓ Lower</button>
+          ${prefs.semitones !== 0 ? `<button type="button" onclick="resetSongViewTranspose('${escapeJsArg(viewId)}', '${escapeJsArg(onRefreshExpr)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px]">Reset (${escapeHtml(baseKey)})</button>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="toggleSongViewProp('${escapeJsArg(viewId)}', 'splitCols', '${escapeJsArg(onRefreshExpr)}')" class="px-2.5 py-1 rounded-lg ${prefs.splitCols ? 'bg-rpGold/25 text-rpGold border border-rpGold/40' : 'bg-white/10'} font-bold text-[11px]">◫ Split</button>
+          <button type="button" onclick="adjustSongViewScale('${escapeJsArg(viewId)}', -0.1, '${escapeJsArg(onRefreshExpr)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-bold text-[11px]">A−</button>
+          <button type="button" onclick="adjustSongViewScale('${escapeJsArg(viewId)}', 0.1, '${escapeJsArg(onRefreshExpr)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-bold text-[11px]">A+</button>
+          <button type="button" onclick="openSongPresenterModal('${escapeJsArg(viewId)}', '${escapeJsArg(schId)}', '${escapeJsArg(songId)}')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-bold text-[11px]">🖥️ Presenter</button>
+          ${editable && schId && songId && prefs.semitones !== 0 ? `<button type="button" onclick="applyTransposedKeyToSetlistSong('${escapeJsArg(viewId)}', '${escapeJsArg(schId)}', '${escapeJsArg(songId)}')" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-extrabold text-[11px] shadow">💾 Simpan Key ${escapeHtml(effKey)}</button>` : ''}
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/[0.08]">
+        <div class="flex flex-wrap items-center gap-1">${keyButtons}</div>
+        <div class="flex flex-wrap items-center gap-3 text-[11px]">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" ${prefs.showChords ? 'checked' : ''} onchange="toggleSongViewProp('${escapeJsArg(viewId)}', 'showChords', '${escapeJsArg(onRefreshExpr)}')" class="accent-amber-400" />
+            <span>Show chords</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" ${prefs.showLyrics ? 'checked' : ''} onchange="toggleSongViewProp('${escapeJsArg(viewId)}', 'showLyrics', '${escapeJsArg(onRefreshExpr)}')" class="accent-amber-400" />
+            <span>Show lyrics</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none" title="Notasi Angka (Nashville Numbers)">
+            <input type="checkbox" ${prefs.numberNotation ? 'checked' : ''} onchange="toggleSongViewProp('${escapeJsArg(viewId)}', 'numberNotation', '${escapeJsArg(onRefreshExpr)}')" class="accent-amber-400" />
+            <span>Number notation</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSongMetadataSidebarHtml(song, opts = {}) {
+  const { showPurpose = true, thumbUrl = '' } = opts;
+  const meta = getSongFullMeta(song);
+  const cover = meta.coverImage || thumbUrl || getYoutubeThumb(song.youtubeUrl);
+  const kwHtml = meta.keywords.length
+    ? meta.keywords.map(k => `<span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 text-[10px] font-bold">${escapeHtml(k)}</span>`).join(' ')
+    : '<span class="opacity-50 text-[11px]">-</span>';
+
+  return `
+    <div class="apple-card-soft p-3.5 sm:p-4 rounded-2xl border border-white/[0.08] space-y-2.5 text-xs h-full">
+      <div class="relative rounded-xl overflow-hidden aspect-video bg-black/40 border border-white/10">
+        <img src="${escapeHtml(cover)}" alt="${escapeHtml(meta.title)}" class="w-full h-full object-cover" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
+        <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${meta.tempoCategory === 'Lagu Cepat' ? 'bg-amber-400 text-black' : 'bg-sky-400 text-black'}">${escapeHtml(meta.tempoCategory)}</span>
+      </div>
+      <div class="text-[10px] uppercase tracking-widest text-rpGold font-bold pt-0.5">Keterangan Lagu</div>
+      <div class="space-y-1.5">
+        <div><span class="opacity-60 block text-[10px]">Title</span><strong class="text-xs">${escapeHtml(meta.title)}</strong></div>
+        <div><span class="opacity-60 block text-[10px]">Artist</span><strong>${escapeHtml(meta.artist)}</strong></div>
+        <div><span class="opacity-60 block text-[10px]">Album</span><span>${escapeHtml(meta.album || '-')}</span></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><span class="opacity-60 block text-[10px]">Song type</span><span>${escapeHtml(meta.songType)}</span></div>
+          <div><span class="opacity-60 block text-[10px]">Language</span><span>${escapeHtml(meta.language)}</span></div>
+        </div>
+        ${meta.songOrder ? `<div><span class="opacity-60 block text-[10px]">Song order</span><span class="text-rpGoldSoft font-medium">${escapeHtml(meta.songOrder)}</span></div>` : ''}
+        <div><span class="opacity-60 block text-[10px] mb-1">Keywords</span><div class="flex flex-wrap gap-1">${kwHtml}</div></div>
+        ${showPurpose ? `<div class="pt-1 border-t border-white/10"><span class="opacity-60 block text-[10px]">Tujuan Lagu</span><span class="leading-relaxed opacity-90 whitespace-pre-wrap">${escapeHtml(song.purpose || '-')}</span></div>` : ''}
+        <div class="pt-1.5 border-t border-white/10 space-y-1 text-[11px] opacity-80">
+          ${meta.addedBy ? `<div><span class="opacity-65">Added by:</span> <strong>${escapeHtml(meta.addedBy)}</strong>${meta.addedAt ? ` <span class="opacity-65">• ${escapeHtml(meta.addedAt)}</span>` : ''}</div>` : ''}
+          ${meta.modifiedBy ? `<div><span class="opacity-65">Last modified by:</span> <strong>${escapeHtml(meta.modifiedBy)}</strong>${meta.modifiedAt ? ` <span class="opacity-65">• ${escapeHtml(meta.modifiedAt)}</span>` : ''}</div>` : ''}
+          ${meta.psalmNoteUrl ? `<div class="pt-1"><a href="${escapeHtml(meta.psalmNoteUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-sky-300 font-bold hover:underline">🎼 Sumber PsalmNote ↗</a></div>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function refreshSongViewContainer(viewId, customRefreshExpr) {
+  if (customRefreshExpr && customRefreshExpr.startsWith('bank:')) {
+    openSongBankLyricsModal(customRefreshExpr.slice(5));
+    return;
+  }
+  if (customRefreshExpr && customRefreshExpr.startsWith('presenter:')) {
+    const [, schId, songId] = customRefreshExpr.split(':');
+    openSongPresenterModal(viewId, schId, songId);
+    return;
+  }
+  renderCurrentView();
+}
+
+function stepSongViewTranspose(viewId, delta, customRefreshExpr = '') {
+  const p = getSongViewPrefs(viewId);
+  p.semitones = ((p.semitones + delta) % 12 + 12) % 12;
+  refreshSongViewContainer(viewId, customRefreshExpr);
+}
+
+function setSongViewTargetKey(viewId, baseKey, targetGridKey, customRefreshExpr = '') {
+  const p = getSongViewPrefs(viewId);
+  p.semitones = getTargetKeyButtonSemitoneOffset(baseKey, targetGridKey);
+  refreshSongViewContainer(viewId, customRefreshExpr);
+}
+
+function resetSongViewTranspose(viewId, customRefreshExpr = '') {
+  const p = getSongViewPrefs(viewId);
+  p.semitones = 0;
+  refreshSongViewContainer(viewId, customRefreshExpr);
+}
+
+function toggleSongViewProp(viewId, prop, customRefreshExpr = '') {
+  const p = getSongViewPrefs(viewId);
+  p[prop] = !p[prop];
+  refreshSongViewContainer(viewId, customRefreshExpr);
+}
+
+function adjustSongViewScale(viewId, delta, customRefreshExpr = '') {
+  const p = getSongViewPrefs(viewId);
+  p.lyricScale = Math.min(1.45, Math.max(0.75, Number(((p.lyricScale || 1) + delta).toFixed(2))));
+  refreshSongViewContainer(viewId, customRefreshExpr);
+}
+
+function applyTransposedKeyToSetlistSong(viewId, schId, songId) {
+  if (!canEditSetlist()) return showToast('Hanya WL / MD atau RPM yang dapat menyimpan perubahan Key.');
+  const sl = ensureSetlistRecord(schId);
+  const song = (sl.songs || []).find(s => s.id === songId);
+  if (!song) return;
+  const p = getSongViewPrefs(viewId);
+  const prevKey = song.key || 'C';
+  const nextKey = getEffectiveKeyName(prevKey, p.semitones);
+  const targetKey = nextKey;
+  const baseKeyIdx = normalizeKeyRoot(prevKey).index;
+
+  if (p.semitones !== 0) {
+    if (song.chords) song.chords = transposeInlineTextOrProgression(song.chords, prevKey, { semitones: p.semitones, numberNotation: false });
+    if (song.lyrics) {
+      song.lyrics = song.lyrics.split(/\r?\n/).map(ln => {
+        if (isChordOnlyLine(ln)) return transposeChordLinePreservingSpacing(ln, p.semitones, targetKey, false, baseKeyIdx);
+        return ln.replace(/\[([^\]]+)\]/g, (f, inner) => RP_CHORD_TOKEN_RE.test(inner.trim()) ? '[' + transposeChordToken(inner.trim(), p.semitones, targetKey, false, baseKeyIdx) + ']' : f);
+      }).join('\n');
+    }
+    song.key = nextKey;
+    const { actor, nowStr } = formatSongAuditStamp();
+    song.modifiedBy = actor;
+    song.modifiedAt = nowStr;
+    p.semitones = 0;
+    saveState();
+    renderCurrentView();
+    showToast(`✓ Key & chord lagu disimpan ke "${nextKey}".`);
+  }
+}
+
+function openSongPresenterModal(viewId, schId, songId) {
+  let song = null;
+  if (schId && songId) {
+    const sl = ensureSetlistRecord(schId);
+    song = (sl.songs || []).find(s => s.id === songId);
+  } else if (songId) {
+    song = (APP_STATE.songBank || []).find(x => x.id === songId);
+  }
+  if (!song) return;
+
+  const modalBox = document.getElementById('modalBox');
+  if (modalBox) {
+    modalBox.classList.remove('max-w-2xl', 'max-w-3xl');
+    modalBox.classList.add('max-w-4xl');
+  }
+  const prefs = getSongViewPrefs(viewId);
+  const baseKey = song.key || 'C';
+  const effKey = getEffectiveKeyName(baseKey, prefs.semitones);
+  const customRef = `presenter:${schId || ''}:${songId || ''}`;
+  const lyricsHtml = formatSongLyricsAndChordsHtml(song.lyrics || '', baseKey, prefs);
+
+  openModal(`🖥️ Presenter View — ${song.title} (Key: ${effKey})`, `
+    <div class="space-y-4">
+      ${renderSongTransposeToolbarHtml(viewId, baseKey, { schId, songId, editable: false, onRefreshExpr: customRef })}
+      <div class="p-5 sm:p-7 rounded-2xl bg-black/50 border border-white/10 max-h-[65vh] overflow-y-auto ${prefs.splitCols ? 'md:columns-2 md:gap-8' : ''}" style="font-size: ${Math.round((prefs.lyricScale || 1) * 16)}px;">
+        ${lyricsHtml}
+      </div>
+    </div>
+  `);
+}
+
 function getEffectiveSetlistId(schId) {
   if (!schId) return schId;
   const sch = (APP_STATE.schedules || []).find(s => s.id === schId);
@@ -6866,7 +7445,16 @@ function renderSetlistTab() {
   const cmtUserEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
   const cmtUserNick = (APP_STATE.currentUser?.nickname || '').toLowerCase();
   const songsHtml = (sl.songs || []).map((song, idx) => {
-    const thumb = getYoutubeThumb(song.youtubeUrl);
+    const viewId = 'sl_' + song.id;
+    const prefs = getSongViewPrefs(viewId);
+    const meta = getSongFullMeta(song);
+    const thumb = meta.coverImage || getYoutubeThumb(song.youtubeUrl);
+    const baseKey = song.key || meta.key || 'C';
+    const effKey = getEffectiveKeyName(baseKey, prefs.semitones);
+    const baseChords = typeof getSongChords === 'function' ? getSongChords(song) : (song.chords || '');
+    const effChords = baseChords ? transposeInlineTextOrProgression(baseChords, baseKey, prefs) : '';
+    const lyricsRenderedHtml = formatSongLyricsAndChordsHtml(song.lyrics || '', baseKey, prefs);
+
     const commentsHtml = (song.comments || []).map((c, cIdx) => {
       const canDelCmt = isRPM()
         || (cmtUserEmail && c.authorEmail && c.authorEmail.toLowerCase() === cmtUserEmail)
@@ -6875,17 +7463,19 @@ function renderSetlistTab() {
     }).join("");
 
     return `
-      <div class="apple-card-soft p-4 sm:p-5 space-y-3 border border-white/[0.09] lyrics-print-item">
+      <div class="apple-card-soft p-4 sm:p-5 space-y-3.5 border border-white/[0.09] lyrics-print-item">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(song.title)}" class="no-print w-16 h-12 rounded-xl object-cover border border-white/10 shrink-0" />
+            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(song.title)}" class="no-print w-16 h-12 rounded-xl object-cover border border-white/10 shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-bold uppercase">${escapeHtml(song.segment || "Pujian")}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-bold">Key: ${escapeHtml(song.key || "-")}</span>
+                <span class="px-2.5 py-0.5 rounded-full ${prefs.semitones !== 0 ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40' : 'bg-white/10'} text-[11px] font-bold">
+                  Key: ${escapeHtml(effKey)}${prefs.semitones !== 0 ? ` <span class="opacity-70 font-normal">(Asli: ${escapeHtml(baseKey)})</span>` : ''}
+                </span>
                 <span class="text-[11px] opacity-75">Lead: <strong>${escapeHtml(song.leadBy || "-")}</strong></span>
               </div>
-              <h4 class="text-base font-bold mt-1">${idx + 1}. ${escapeHtml(song.title)}${song.artist ? ` <span class="text-xs font-normal opacity-70">— ${escapeHtml(song.artist)}</span>` : ''}</h4>
+              <h4 class="text-base sm:text-lg font-bold mt-1">${idx + 1}. ${escapeHtml(song.title)}${meta.artist ? ` <span class="text-xs font-normal opacity-70">— ${escapeHtml(meta.artist)}</span>` : ''}</h4>
               <div class="text-xs opacity-75">Nuansa: <strong>${escapeHtml(song.nuance || "-")}</strong></div>
             </div>
           </div>
@@ -6905,12 +7495,21 @@ function renderSetlistTab() {
           </div>
         </div>
 
-        <div class="no-print text-xs bg-black/20 rounded-xl p-3 space-y-1">
-          <div><span class="font-bold text-rpGoldSoft">Tujuan Lagu:</span> ${escapeHtml(song.purpose || "-")}</div>
-          ${(typeof getSongChords === 'function' && getSongChords(song)) ? `<div><span class="font-bold text-rpGold">🎹 Kunci / Chord:</span> <span class="font-mono">${escapeHtml(getSongChords(song))}</span></div>` : ''}
-        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <!-- LEFT / MAIN: TRANSPOSE TOOLBAR + CHORDS & LYRICS -->
+          <div class="lg:col-span-8 space-y-2.5">
+            ${renderSongTransposeToolbarHtml(viewId, baseKey, { schId: sch.id, songId: song.id, editable })}
+            ${effChords && prefs.showChords ? `<div class="no-print text-xs bg-rpGold/10 border border-rpGold/25 rounded-xl px-3 py-2"><span class="font-bold text-rpGold">🎹 Progresi Chord:</span> <span class="font-mono font-semibold">${escapeHtml(effChords)}</span></div>` : ''}
+            <div class="bg-black/25 rounded-2xl p-4 sm:p-5 border border-white/[0.06] ${prefs.splitCols ? 'md:columns-2 md:gap-8 [column-fill:balance]' : ''}" style="font-size: ${Math.round((prefs.lyricScale || 1) * 13)}px;">
+              ${lyricsRenderedHtml}
+            </div>
+          </div>
 
-        <div class="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-black/25 rounded-2xl p-4 sm:p-5 border border-white/[0.06] md:columns-2 lg:columns-3 md:gap-8 lg:gap-10 [column-fill:balance]">${escapeHtml(song.lyrics || "")}</div>
+          <!-- RIGHT: KETERANGAN LENGKAP LAGU (ALA PSALMNOTE SIDEBAR) -->
+          <div class="no-print lg:col-span-4">
+            ${renderSongMetadataSidebarHtml(song, { showPurpose: true, thumbUrl: thumb })}
+          </div>
+        </div>
 
         <div class="no-print space-y-2 pt-1">
           <div class="text-[11px] font-bold opacity-75">Catatan & Komentar Tim (${(song.comments || []).length})</div>
@@ -7348,12 +7947,27 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
   const chords = document.getElementById('setChords')?.value.trim() || sb.chords || '';
   const purpose = document.getElementById('setPurpose').value.trim() || 'Mengarahkan hati jemaat merespons firman dan penyertaan Tuhan.';
 
+  const meta = getSongFullMeta(sb);
+  const { actor, nowStr } = formatSongAuditStamp();
+
   sl.songs.push({
     id: 'sl-' + Date.now(),
     songId: sb.id,
     segment,
     title: sb.title,
     artist: sb.artist || '',
+    album: meta.album || '',
+    coverImage: meta.coverImage || '',
+    songType: meta.songType || '',
+    tempoCategory: sb.tempoCategory || 'Lagu Lambat',
+    language: meta.language || 'Indonesia',
+    keywords: structuredClone(meta.keywords || []),
+    songOrder: meta.songOrder || '',
+    psalmNoteUrl: meta.psalmNoteUrl || '',
+    addedBy: meta.addedBy || actor,
+    addedAt: meta.addedAt || nowStr,
+    modifiedBy: meta.modifiedBy || actor,
+    modifiedAt: meta.modifiedAt || nowStr,
     leadBy,
     key,
     chords,
@@ -7380,25 +7994,12 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
 }
 
 function openAddCustomSongModal(schId) {
+  const modalBox = document.getElementById('modalBox');
+  if (modalBox) { modalBox.classList.remove('max-w-2xl'); modalBox.classList.add('max-w-3xl'); }
   openModal('Tambah Lagu Baru ke Setlist & Song Bank', `
-    <div class="space-y-3.5 text-xs sm:text-sm max-h-[78vh] overflow-y-auto pr-1">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold mb-1">Judul Lagu</label>
-          <input id="newSongTitle" type="text" placeholder="Contoh: KebaikanMu / Goodness of God" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Artist (Penyanyi)</label>
-          <input id="newSongArtist" type="text" placeholder="Contoh: JPCC Worship / True Worshippers / Bethel" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold mb-1">Kategori Tempo di Song Bank</label>
-        <select id="newSongTempo" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">
-          <option value="Lagu Lambat">Lagu Lambat</option>
-          <option value="Lagu Cepat">Lagu Cepat</option>
-        </select>
-      </div>
+    <div class="space-y-3.5 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
+      ${buildExtendedSongMetadataInputsHtml('newSong', {}, { showTempoSelect: true, titleEditable: true })}
+
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Segmen</label>
@@ -7412,11 +8013,11 @@ function openAddCustomSongModal(schId) {
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Lead / WL</label>
-          <input id="newSongLead" type="text" value="${APP_STATE.currentUser?.nickname || 'WL'}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="newSongLead" type="text" value="${escapeHtml(APP_STATE.currentUser?.nickname || 'WL')}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Key Sesi Ini</label>
-          <input id="newSongKey" type="text" placeholder="G / A / F - G" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="newSongKey" type="text" placeholder="G / D / A / F - G" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
       </div>
       <div>
@@ -7450,12 +8051,12 @@ function openAddCustomSongModal(schId) {
         <textarea id="newSongPurpose" rows="3" placeholder="Tujuan lagu untuk ibadah minggu ini (bisa ditarik/diperpanjang)..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed resize-y"></textarea>
       </div>
       <div>
-        <label class="block text-xs font-semibold mb-1">Lirik Lengkap (Bisa sertakan chord di atas/dalam lirik)</label>
-        <textarea id="newSongLyrics" rows="5" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs resize-y"></textarea>
+        <label class="block text-xs font-semibold mb-1">Lirik Lengkap & Chord (Chord di atas lirik atau pakai kurung [C])</label>
+        <textarea id="newSongLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs resize-y"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
-        <button onclick="saveCustomSongToSetlist('${schId}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan ke Setlist & Song Bank</button>
+        <button onclick="saveCustomSongToSetlist('${escapeJsArg(schId)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan ke Setlist & Song Bank</button>
       </div>
     </div>
   `);
@@ -7465,7 +8066,7 @@ function saveCustomSongToSetlist(schId) {
   const title = document.getElementById('newSongTitle').value.trim();
   if (!title) return showToast('Judul lagu wajib diisi.');
   const artist = document.getElementById('newSongArtist')?.value.trim() || 'MDC Worship';
-  const tempoCategory = document.getElementById('newSongTempo').value;
+  const tempoCategory = document.getElementById('newSongTempo')?.value || 'Lagu Lambat';
   const segment = document.getElementById('newSongSeg').value;
   const leadBy = document.getElementById('newSongLead').value.trim() || 'WL';
   const key = document.getElementById('newSongKey').value.trim() || 'C';
@@ -7473,6 +8074,8 @@ function saveCustomSongToSetlist(schId) {
   const chords = document.getElementById('newSongChords')?.value.trim() || '';
   const purpose = document.getElementById('newSongPurpose').value.trim() || '-';
   const lyrics = document.getElementById('newSongLyrics').value;
+  const extMeta = collectExtendedSongMetadataValues('newSong');
+  const { actor, nowStr } = formatSongAuditStamp();
 
   const versions = [];
   document.querySelectorAll('#addCustomSongVersionsList .version-row').forEach(row => {
@@ -7490,11 +8093,17 @@ function saveCustomSongToSetlist(schId) {
     id: bankId,
     title,
     artist,
+    ...extMeta,
     tempoCategory,
+    key,
     chords,
     youtubeUrl: primaryYt,
     versions: versions,
     lyrics,
+    addedBy: actor,
+    addedAt: nowStr,
+    modifiedBy: actor,
+    modifiedAt: nowStr,
     usageHistory: [
       {
         date: sch ? sch.dateLabel : 'Desember 2026',
@@ -7511,6 +8120,8 @@ function saveCustomSongToSetlist(schId) {
     segment,
     title,
     artist,
+    ...extMeta,
+    tempoCategory,
     leadBy,
     key,
     chords,
@@ -7519,6 +8130,10 @@ function saveCustomSongToSetlist(schId) {
     youtubeUrl: primaryYt,
     versions: versions,
     lyrics,
+    addedBy: actor,
+    addedAt: nowStr,
+    modifiedBy: actor,
+    modifiedAt: nowStr,
     comments: []
   });
 
@@ -7532,46 +8147,45 @@ function openEditSetlistSongModal(schId, itemId) {
   const sl = ensureSetlistRecord(schId);
   const item = (sl.songs || []).find(s => s.id === itemId);
   if (!item) return;
+  const modalBox = document.getElementById('modalBox');
+  if (modalBox) { modalBox.classList.remove('max-w-2xl'); modalBox.classList.add('max-w-3xl'); }
 
   openModal(`Edit Lagu di Setlist — ${item.title}`, `
-    <div class="space-y-3 text-xs sm:text-sm max-h-[78vh] overflow-y-auto pr-1">
-      <div>
-        <label class="block text-xs font-semibold mb-1">Artist (Penyanyi)</label>
-        <input id="edSongArtist" type="text" value="${item.artist || ''}" placeholder="Contoh: JPCC Worship / True Worshippers" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-      </div>
+    <div class="space-y-3 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
+      ${buildExtendedSongMetadataInputsHtml('edSong', item, { showTempoSelect: false, titleEditable: true })}
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Segmen</label>
-          <input id="edSongSeg" type="text" value="${item.segment}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="edSongSeg" type="text" value="${escapeHtml(item.segment)}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Lead / WL</label>
-          <input id="edSongLead" type="text" value="${item.leadBy}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="edSongLead" type="text" value="${escapeHtml(item.leadBy)}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Key Sesi Ini</label>
-          <input id="edSongKey" type="text" value="${item.key}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="edSongKey" type="text" value="${escapeHtml(item.key)}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Nuansa</label>
-        <input id="edSongNuance" type="text" value="${item.nuance || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+        <input id="edSongNuance" type="text" value="${escapeHtml(item.nuance || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
-        <input id="edSongChords" type="text" value="${(typeof getSongChords === 'function' ? getSongChords(item) : (item.chords || ''))}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
+        <input id="edSongChords" type="text" value="${escapeHtml(typeof getSongChords === 'function' ? getSongChords(item) : (item.chords || ''))}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Tujuan Lagu</label>
-        <textarea id="edSongPurpose" rows="3" placeholder="Tujuan lagu untuk ibadah minggu ini (bisa ditarik/diperpanjang)..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed resize-y">${item.purpose || ''}</textarea>
+        <textarea id="edSongPurpose" rows="3" placeholder="Tujuan lagu untuk ibadah minggu ini (bisa ditarik/diperpanjang)..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed resize-y">${escapeHtml(item.purpose || '')}</textarea>
       </div>
       <div>
-        <label class="block text-xs font-semibold mb-1">Lirik (Bisa sertakan chord di atas/dalam lirik)</label>
-        <textarea id="edSongLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs resize-y">${item.lyrics || ''}</textarea>
+        <label class="block text-xs font-semibold mb-1">Lirik & Chord (Chord di atas lirik atau pakai kurung [C])</label>
+        <textarea id="edSongLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs resize-y">${escapeHtml(item.lyrics || '')}</textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
-        <button onclick="saveEditedSetlistSong('${schId}', '${item.id}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan</button>
+        <button onclick="saveEditedSetlistSong('${escapeJsArg(schId)}', '${escapeJsArg(item.id)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan</button>
       </div>
     </div>
   `);
@@ -7581,6 +8195,8 @@ function saveEditedSetlistSong(schId, itemId) {
   const sl = ensureSetlistRecord(schId);
   const item = (sl.songs || []).find(s => s.id === itemId);
   if (!item) return;
+  const nextTitle = document.getElementById('edSongTitle')?.value.trim();
+  if (nextTitle) item.title = nextTitle;
   item.artist = document.getElementById('edSongArtist')?.value.trim() || item.artist || '';
   item.segment = document.getElementById('edSongSeg').value.trim() || item.segment;
   item.leadBy = document.getElementById('edSongLead').value.trim() || item.leadBy;
@@ -7589,6 +8205,17 @@ function saveEditedSetlistSong(schId, itemId) {
   item.chords = document.getElementById('edSongChords')?.value.trim() || '';
   item.purpose = document.getElementById('edSongPurpose').value.trim();
   item.lyrics = document.getElementById('edSongLyrics').value;
+  Object.assign(item, collectExtendedSongMetadataValues('edSong'));
+  const { actor, nowStr } = formatSongAuditStamp();
+  if (!item.addedBy) { item.addedBy = actor; item.addedAt = nowStr; }
+  item.modifiedBy = actor;
+  item.modifiedAt = nowStr;
+
+  // Reset live transpose view offset after manual save
+  if (window.__songViewPrefs && window.__songViewPrefs['sl_' + item.id]) {
+    window.__songViewPrefs['sl_' + item.id].semitones = 0;
+  }
+
   saveState();
   closeModal();
   renderCurrentView();
@@ -8731,7 +9358,11 @@ function renderSongBankCardsHtml() {
 
           <div>
             <h3 class="text-base font-bold leading-snug">${escapeHtml(sb.title)}</h3>
-            <div class="text-xs opacity-70">${escapeHtml(sb.artist || 'MDC Worship')}</div>
+            <div class="text-xs opacity-70">${escapeHtml(sb.artist || 'MDC Worship')}${sb.album ? ` • ${escapeHtml(sb.album)}` : ''}</div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+              ${sb.language ? `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-semibold">${escapeHtml(sb.language)}</span>` : ''}
+              ${sb.key ? `<span class="px-2 py-0.5 rounded-md bg-rpGold/15 text-rpGold text-[10px] font-bold">Key: ${escapeHtml(sb.key)}</span>` : ''}
+            </div>
             ${versionPills}
           </div>
 
@@ -8805,36 +9436,45 @@ function setSongBankFilter(f) {
 function openSongBankLyricsModal(id) {
   const sb = APP_STATE.songBank.find(x => x.id === id);
   if (!sb) return;
-  openModal(`${sb.title} — ${sb.tempoCategory}`, `
-    <div class="space-y-3 text-xs sm:text-sm">
-      <div class="flex flex-wrap gap-1.5">
-        ${(sb.usageHistory || []).map(h => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${escapeHtml(h.wl)} • Key ${escapeHtml(h.keyUsed)} (${escapeHtml(h.date)})</span>`).join('')}
+  const modalBox = document.getElementById('modalBox');
+  if (modalBox) { modalBox.classList.remove('max-w-2xl', 'max-w-3xl'); modalBox.classList.add('max-w-4xl'); }
+  const viewId = 'sb_' + sb.id;
+  const prefs = getSongViewPrefs(viewId);
+  const meta = getSongFullMeta(sb);
+  const baseKey = meta.key || 'C';
+  const effKey = getEffectiveKeyName(baseKey, prefs.semitones);
+  const effChords = sb.chords ? transposeInlineTextOrProgression(sb.chords, baseKey, prefs) : '';
+  const lyricsHtml = formatSongLyricsAndChordsHtml(sb.lyrics || '', baseKey, prefs);
+
+  openModal(`${sb.title} — Key ${effKey} (${sb.tempoCategory})`, `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start max-h-[82vh] overflow-y-auto pr-1 text-xs sm:text-sm">
+      <div class="lg:col-span-8 space-y-3">
+        ${renderSongTransposeToolbarHtml(viewId, baseKey, { songId: sb.id, onRefreshExpr: 'bank:' + sb.id })}
+        <div class="flex flex-wrap gap-1.5">
+          ${(sb.usageHistory || []).map(h => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${escapeHtml(h.wl)} • Key ${escapeHtml(h.keyUsed)} (${escapeHtml(h.date)})</span>`).join('')}
+        </div>
+        ${effChords && prefs.showChords ? `<div class="p-3 rounded-xl bg-rpGold/10 border border-rpGold/25 text-xs font-mono"><span class="font-bold text-rpGold font-sans">🎹 Kunci / Progresi Chord:</span> ${escapeHtml(effChords)}</div>` : ''}
+        <div class="bg-black/25 p-4 rounded-2xl border border-white/10 ${prefs.splitCols ? 'md:columns-2 md:gap-6' : ''}" style="font-size: ${Math.round((prefs.lyricScale || 1) * 13)}px;">
+          ${lyricsHtml}
+        </div>
       </div>
-      ${sb.chords ? `<div class="p-3 rounded-xl bg-rpGold/10 border border-rpGold/25 text-xs font-mono"><span class="font-bold text-rpGold font-sans">🎹 Kunci / Progresi Chord:</span> ${escapeHtml(sb.chords)}</div>` : ''}
-      <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm leading-relaxed bg-black/25 p-4 rounded-2xl border border-white/10">${escapeHtml(sb.lyrics || '')}</pre>
+      <div class="lg:col-span-4">
+        ${renderSongMetadataSidebarHtml(sb, { showPurpose: false })}
+      </div>
     </div>
   `);
 }
 
 function openNewSongBankModal() {
+  const modalBox = document.getElementById('modalBox');
+  if (modalBox) { modalBox.classList.remove('max-w-2xl'); modalBox.classList.add('max-w-3xl'); }
   openModal('Tambah Lagu ke Song Bank', `
-    <div class="space-y-3.5 text-xs sm:text-sm max-h-[78vh] overflow-y-auto pr-1">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold mb-1">Judul Lagu</label>
-          <input id="sbNewTitle" type="text" placeholder="Contoh: Immanuel / KebaikanMu" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Kategori Tempo</label>
-          <select id="sbNewTempo" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">
-            <option value="Lagu Lambat">Lagu Lambat</option>
-            <option value="Lagu Cepat">Lagu Cepat</option>
-          </select>
-        </div>
-      </div>
+    <div class="space-y-3.5 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
+      ${buildExtendedSongMetadataInputsHtml('sbNew', {}, { showTempoSelect: true, titleEditable: true })}
+
       <div>
-        <label class="block text-xs font-semibold mb-1">Artis / Penulis</label>
-        <input id="sbNewArtist" type="text" placeholder="JPCC / LOJ / MDC Worship" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+        <label class="block text-xs font-semibold mb-1">Kunci Dasar Asli (Key)</label>
+        <input id="sbNewKey" type="text" placeholder="Contoh: C / D / F / Bb" value="C" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
 
       <!-- MULTI-VERSION YOUTUBE BUILDER -->
@@ -8859,8 +9499,8 @@ function openNewSongBankModal() {
         <input id="sbNewChords" type="text" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
       </div>
       <div>
-        <label class="block text-xs font-semibold mb-1">Lirik Lengkap (Bisa sertakan chord di atas/dalam lirik)</label>
-        <textarea id="sbNewLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs"></textarea>
+        <label class="block text-xs font-semibold mb-1">Lirik Lengkap & Chord (Chord di atas lirik atau pakai kurung [C])</label>
+        <textarea id="sbNewLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs resize-y"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
@@ -8881,16 +9521,24 @@ function saveNewSongBank() {
     if (url) versions.push({ label: lbl, url });
   });
   const primaryYt = versions.length > 0 ? versions[0].url : '';
+  const extMeta = collectExtendedSongMetadataValues('sbNew');
+  const { actor, nowStr } = formatSongAuditStamp();
 
   APP_STATE.songBank.unshift({
     id: 'song-' + Date.now(),
     title,
     artist: document.getElementById('sbNewArtist').value.trim() || 'MDC Worship',
+    ...extMeta,
     tempoCategory: document.getElementById('sbNewTempo').value,
+    key: document.getElementById('sbNewKey')?.value.trim() || 'C',
     chords: document.getElementById('sbNewChords')?.value.trim() || '',
     youtubeUrl: primaryYt,
     versions: versions,
     lyrics: document.getElementById('sbNewLyrics').value,
+    addedBy: actor,
+    addedAt: nowStr,
+    modifiedBy: actor,
+    modifiedAt: nowStr,
     usageHistory: []
   });
   saveState();
@@ -8902,6 +9550,8 @@ function saveNewSongBank() {
 function openEditSongBankModal(id) {
   const sb = APP_STATE.songBank.find(x => x.id === id);
   if (!sb) return;
+  const modalBox = document.getElementById('modalBox');
+  if (modalBox) { modalBox.classList.remove('max-w-2xl'); modalBox.classList.add('max-w-3xl'); }
   const versions = getSongVersions(sb);
 
   const versionRowsHtml = (versions.length ? versions : [{ label: 'Versi Utama', url: sb.youtubeUrl || '' }]).map((v, i) => `
@@ -8915,23 +9565,12 @@ function openEditSongBankModal(id) {
   `).join('');
 
   openModal(`Edit Master Lagu — ${sb.title}`, `
-    <div class="space-y-3.5 text-xs sm:text-sm max-h-[78vh] overflow-y-auto pr-1">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold mb-1">Judul Lagu</label>
-          <input id="sbEdTitle" type="text" value="${escapeHtml(sb.title)}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Kategori Tempo</label>
-          <select id="sbEdTempo" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">
-            <option value="Lagu Lambat" ${sb.tempoCategory === 'Lagu Lambat' ? 'selected' : ''}>Lagu Lambat</option>
-            <option value="Lagu Cepat" ${sb.tempoCategory === 'Lagu Cepat' ? 'selected' : ''}>Lagu Cepat</option>
-          </select>
-        </div>
-      </div>
+    <div class="space-y-3.5 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
+      ${buildExtendedSongMetadataInputsHtml('sbEd', sb, { showTempoSelect: true, titleEditable: true })}
+
       <div>
-        <label class="block text-xs font-semibold mb-1">Artis / Versi</label>
-        <input id="sbEdArtist" type="text" value="${escapeHtml(sb.artist || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+        <label class="block text-xs font-semibold mb-1">Kunci Dasar Asli (Key)</label>
+        <input id="sbEdKey" type="text" value="${escapeHtml(sb.key || 'C')}" placeholder="Contoh: C / D / F / Bb" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
 
       <!-- MULTI-VERSION YOUTUBE BUILDER -->
@@ -8951,8 +9590,8 @@ function openEditSongBankModal(id) {
         <input id="sbEdChords" type="text" value="${escapeHtml(sb.chords || '')}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
       </div>
       <div>
-        <label class="block text-xs font-semibold mb-1">Lirik Lengkap (Bisa sertakan chord di atas/dalam lirik)</label>
-        <textarea id="sbEdLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs">${escapeHtml(sb.lyrics || '')}</textarea>
+        <label class="block text-xs font-semibold mb-1">Lirik Lengkap & Chord (Chord di atas lirik atau pakai kurung [C])</label>
+        <textarea id="sbEdLyrics" rows="6" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs resize-y">${escapeHtml(sb.lyrics || '')}</textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
@@ -8968,8 +9607,14 @@ function saveEditedSongBank(id) {
   sb.title = document.getElementById('sbEdTitle').value.trim() || sb.title;
   sb.tempoCategory = document.getElementById('sbEdTempo').value;
   sb.artist = document.getElementById('sbEdArtist').value.trim();
+  sb.key = document.getElementById('sbEdKey')?.value.trim() || sb.key || 'C';
   sb.chords = document.getElementById('sbEdChords')?.value.trim() || '';
   sb.lyrics = document.getElementById('sbEdLyrics').value;
+  Object.assign(sb, collectExtendedSongMetadataValues('sbEd'));
+  const { actor, nowStr } = formatSongAuditStamp();
+  if (!sb.addedBy) { sb.addedBy = actor; sb.addedAt = nowStr; }
+  sb.modifiedBy = actor;
+  sb.modifiedAt = nowStr;
 
   const versions = [];
   document.querySelectorAll('#sbEdVersionsList .version-row').forEach(row => {
@@ -8986,10 +9631,19 @@ function saveEditedSongBank(id) {
       if (s.songId === id) {
         s.title = sb.title;
         s.artist = sb.artist;
+        s.album = sb.album;
+        s.coverImage = sb.coverImage;
+        s.songType = sb.songType;
+        s.language = sb.language;
+        s.keywords = structuredClone(sb.keywords || []);
+        s.songOrder = sb.songOrder;
+        s.psalmNoteUrl = sb.psalmNoteUrl;
         s.chords = sb.chords;
         s.lyrics = sb.lyrics;
         s.youtubeUrl = sb.youtubeUrl;
         s.versions = structuredClone(sb.versions || []);
+        s.modifiedBy = sb.modifiedBy;
+        s.modifiedAt = sb.modifiedAt;
         syncedCount++;
       }
     });
