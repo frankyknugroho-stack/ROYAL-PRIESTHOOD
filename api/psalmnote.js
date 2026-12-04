@@ -6,15 +6,26 @@
 
 function decodeHtmlEntities(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#x27;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  const decodeOnce = (input) => String(input)
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&lsquo;|&rsquo;|&#0*39;|&#0*8216;|&#0*8217;/gi, "'")
+    .replace(/&ldquo;|&rdquo;|&#0*8220;|&#0*8221;/gi, '"')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&#0*(\d+);/g, (m, dec) => {
+      const code = parseInt(dec, 10);
+      return code > 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : m;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (m, hex) => {
+      const code = parseInt(hex, 16);
+      return code > 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : m;
+    });
+  return decodeOnce(decodeOnce(str));
 }
 
 function stripTags(html) {

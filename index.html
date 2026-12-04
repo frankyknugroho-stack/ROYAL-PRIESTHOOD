@@ -4605,6 +4605,7 @@ function openMandatoryProfileModal(member) {
       </div>
 
       <div class="space-y-3">
+        ${renderMemberAvatarPickerHtml('mand', m)}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold mb-1 text-rpGold">Nama Lengkap *</label>
@@ -4711,6 +4712,7 @@ function saveMandatoryProfile(memberId) {
   m.tiktok = document.getElementById('mandTiktok')?.value?.trim() || '-';
   m.notes = document.getElementById('mandNotes')?.value?.trim() || '-';
   m.profileCompleted = true;
+  Object.assign(m, collectMemberAvatarValues('mand'));
 
   if (APP_STATE.currentUser) {
     APP_STATE.currentUser.name = fullName;
@@ -4718,9 +4720,11 @@ function saveMandatoryProfile(memberId) {
     APP_STATE.currentUser.phone = phone;
   }
 
+  syncAuthUserFromLoadedState();
   saveState();
   syncStateToCloud();
   renderAuthHeader();
+  if (typeof renderNavigationMenu === 'function') renderNavigationMenu();
   renderCurrentView();
   closeModal();
   showToast('Profil pelayanan berhasil disimpan dan disinkronkan ke Cloud!');
@@ -4728,6 +4732,9 @@ function saveMandatoryProfile(memberId) {
 
 function openProfileModal() {
   const u = APP_STATE.currentUser || {};
+  const emailLower = (u.email || '').toLowerCase();
+  const matchedMem = (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === emailLower);
+  const profilePhoto = matchedMem ? getMemberPhotoUrl(matchedMem, u.nickname || u.name || 'RP') : (u.photo || getMemberAvatarFallbackUrl(u.nickname || u.name || 'RP'));
   const roleBadge = isRPM()
     ? 'Royal Priesthood Manager (RPM)'
     : getRoleDisplayName(u.role);
@@ -4735,11 +4742,11 @@ function openProfileModal() {
   openModal('Profil & Sesi Akun', `
     <div class="space-y-4 text-xs sm:text-sm">
       <div class="apple-card-soft p-4 flex items-center gap-3.5">
-        <img src="${u.photo || APP_ASSETS.FAVICON_LOGO}" alt="${u.nickname}" class="w-12 h-12 rounded-full object-cover border border-rpGold/40 shrink-0" />
+        <img src="${escapeHtml(profilePhoto)}" alt="${escapeHtml(u.nickname || 'RP')}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(u.nickname || 'RP'))}';" class="w-12 h-12 rounded-full object-cover border border-rpGold/40 shrink-0" />
         <div class="min-w-0 flex-1">
-          <div class="text-base font-bold truncate">${u.name}</div>
-          <div class="text-xs opacity-70 truncate">${u.email}</div>
-          <div class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold font-bold text-[11px]">${roleBadge}</div>
+          <div class="text-base font-bold truncate">${escapeHtml(u.name || '-')}</div>
+          <div class="text-xs opacity-70 truncate">${escapeHtml(u.email || '-')}</div>
+          <div class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold font-bold text-[11px]">${escapeHtml(roleBadge)}</div>
           <div class="text-[11px] text-emerald-300 font-semibold mt-1">🔒 Tetap Login Permanen (kecuali klik Keluar)</div>
         </div>
       </div>
@@ -4752,8 +4759,8 @@ function openProfileModal() {
         <input id="gcalToggleProfile" type="checkbox" onchange="toggleProfileGcal(this.checked)" ${u.calendarConnected !== false ? 'checked' : ''} class="w-4 h-4 accent-amber-400" />
       </div>
 
-      <button onclick="openMandatoryProfileModal(APP_STATE.teamMembers.find(m => (m.email || '').toLowerCase() === (APP_STATE.currentUser?.email || '').toLowerCase()) || { id: 'm-' + Date.now(), email: APP_STATE.currentUser?.email, fullName: APP_STATE.currentUser?.name, nickname: APP_STATE.currentUser?.nickname });" class="w-full py-2.5 rounded-full gold-pill-btn text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow">
-        <span>✏️</span> <span>Lengkapi / Edit Profil Pelayanan</span>
+      <button onclick="openMandatoryProfileModal(APP_STATE.teamMembers.find(m => (m.email || '').toLowerCase() === (APP_STATE.currentUser?.email || '').toLowerCase()) || { id: 'm-' + Date.now(), email: APP_STATE.currentUser?.email, fullName: APP_STATE.currentUser?.name, nickname: APP_STATE.currentUser?.nickname, googlePicture: APP_STATE.currentUser?.photo });" class="w-full py-2.5 rounded-full gold-pill-btn text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow">
+        <span>📷</span> <span>Ganti Foto & Edit Profil Pelayanan</span>
       </button>
 
       <div class="pt-2 flex flex-col sm:flex-row items-center justify-between gap-2.5">
@@ -7239,9 +7246,30 @@ function transposeInlineTextOrProgression(text, baseKey, prefs) {
   );
 }
 
+function decodeHtmlTextEntities(str) {
+  if (!str) return '';
+  const decodeOnce = (input) => String(input)
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&lsquo;|&rsquo;|&#0*39;|&#0*8216;|&#0*8217;/gi, "'")
+    .replace(/&ldquo;|&rdquo;|&#0*8220;|&#0*8221;/gi, '"')
+    .replace(/&#0*(\d+);/g, (m, dec) => {
+      const code = parseInt(dec, 10);
+      return code > 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : m;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (m, hex) => {
+      const code = parseInt(hex, 16);
+      return code > 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : m;
+    });
+  return decodeOnce(decodeOnce(str));
+}
+
 function formatSongLyricsAndChordsHtml(lyricsText, baseKey, prefs) {
   const { semitones = 0, showChords = true, showLyrics = true, numberNotation = false } = prefs || {};
-  const raw = String(lyricsText || '');
+  const raw = decodeHtmlTextEntities(lyricsText || '');
   if (!raw.trim()) return '<div class="text-xs opacity-50 italic">Lirik / chord belum ditambahkan.</div>';
 
   const baseKeyIdx = normalizeKeyRoot(baseKey).index;
@@ -7301,9 +7329,9 @@ function getSongFullMeta(song) {
     : String(keywordsRaw || '').split(',').map(k => k.trim()).filter(Boolean);
   const tempoCat = s.tempoCategory || bank.tempoCategory || 'Lagu Lambat';
   return {
-    title: s.title || bank.title || '-',
-    artist: s.artist || bank.artist || 'MDC Worship',
-    album: s.album || bank.album || '',
+    title: decodeHtmlTextEntities(s.title || bank.title || '-'),
+    artist: decodeHtmlTextEntities(s.artist || bank.artist || 'MDC Worship'),
+    album: decodeHtmlTextEntities(s.album || bank.album || ''),
     coverImage: s.coverImage || bank.coverImage || '',
     tempoCategory: tempoCat,
     songType: s.songType || bank.songType || (tempoCat === 'Lagu Cepat' ? 'Upbeat (Praise)' : 'Slowbeat (Worship)'),
@@ -9638,7 +9666,7 @@ function normalizeSongSearchText(str) {
 }
 
 function extractPlainLyricLines(lyrics) {
-  const lines = String(lyrics || '').split(/\r?\n/);
+  const lines = decodeHtmlTextEntities(lyrics || '').split(/\r?\n/);
   const out = [];
   for (const raw of lines) {
     const trimmed = raw.trim();
@@ -11494,6 +11522,35 @@ function openMemberDetailModal(memberId) {
   `);
 }
 
+function renderMemberAvatarPickerHtml(prefix = 'mf', m = {}) {
+  const previewName = m.nickname || m.fullName || 'Member';
+  const currentAvatarUrl = getMemberPhotoUrl(m, previewName);
+  const storedRawUrl = m.avatarMode === 'initials' ? '' : (m.customAvatar || m.photo || m.avatarUrl || m.avatar || '');
+  const initialMode = m.avatarMode || (m.hasCustomAvatar ? 'custom' : (storedRawUrl ? 'google' : 'initials'));
+  const googlePic = m.googlePicture || ((m.email && APP_STATE.currentUser?.email && m.email.toLowerCase() === APP_STATE.currentUser.email.toLowerCase() && !m.hasCustomAvatar && APP_STATE.currentUser?.photo && APP_STATE.currentUser.photo !== APP_ASSETS.FAVICON_LOGO) ? APP_STATE.currentUser.photo : '');
+
+  return `
+    <div class="p-3.5 rounded-2xl bg-black/25 border border-white/15 flex flex-col sm:flex-row sm:items-center gap-3.5">
+      <img id="${prefix}AvatarPreview" src="${escapeHtml(currentAvatarUrl)}" alt="${escapeHtml(previewName)}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(previewName))}';" class="w-16 h-16 rounded-full object-cover border-2 border-rpGold/60 shadow shrink-0 self-center sm:self-auto" />
+      <div class="flex-1 min-w-0 space-y-2">
+        <div>
+          <div class="text-xs font-bold text-rpGold">Foto Profil Tim</div>
+          <p class="text-[11px] opacity-70">Otomatis auto-crop <code>320×320 px</code> WebP (&lt; 45 KB) ke Cloud R2 — bebas ganti tanpa wajib pakai foto akun Google.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input id="${prefix}AvatarFileInput" type="file" accept="image/*" class="hidden" onchange="handleMemberAvatarUpload(this, '${escapeJsArg(prefix)}')" />
+          <button type="button" id="${prefix}AvatarUploadBtn" onclick="document.getElementById('${prefix}AvatarFileInput')?.click()" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold border border-rpGold/35 transition">📷 Upload Foto</button>
+          ${googlePic ? `<button type="button" onclick="setMemberFormGoogleAvatar('${escapeJsArg(prefix)}', '${escapeJsArg(googlePic)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">Pakai Foto Google</button>` : ''}
+          <button type="button" onclick="resetMemberFormAvatarToInitials('${escapeJsArg(prefix)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold opacity-80 transition">Inisial Nama</button>
+        </div>
+        <div id="${prefix}AvatarStatus" class="text-[11px] font-medium hidden"></div>
+        <input id="${prefix}AvatarUrl" type="hidden" value="${escapeHtml(storedRawUrl)}" />
+        <input id="${prefix}AvatarMode" type="hidden" value="${escapeHtml(initialMode)}" />
+      </div>
+    </div>
+  `;
+}
+
 function buildMemberFormHtml(m = {}) {
   const selectedPos = m.positions || [];
   const posCheckboxes = APP_STATE.servicePositions.map(p => `
@@ -11520,32 +11577,9 @@ function buildMemberFormHtml(m = {}) {
     </label>
   `).join('');
 
-  const previewName = m.nickname || m.fullName || 'Member';
-  const currentAvatarUrl = getMemberPhotoUrl(m, previewName);
-  const storedRawUrl = m.avatarMode === 'initials' ? '' : (m.customAvatar || m.photo || m.avatarUrl || m.avatar || '');
-  const initialMode = m.avatarMode || (m.hasCustomAvatar ? 'custom' : (storedRawUrl ? 'google' : 'initials'));
-  const googlePic = m.googlePicture || ((m.email && APP_STATE.currentUser?.email && m.email.toLowerCase() === APP_STATE.currentUser.email.toLowerCase() && !m.hasCustomAvatar) ? (APP_STATE.currentUser?.photo || '') : '');
-
   return `
     <div class="space-y-3 text-xs sm:text-sm">
-      <div class="p-3.5 rounded-2xl bg-black/25 border border-white/15 flex flex-col sm:flex-row sm:items-center gap-3.5">
-        <img id="mfAvatarPreview" src="${escapeHtml(currentAvatarUrl)}" alt="${escapeHtml(previewName)}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(previewName))}';" class="w-16 h-16 rounded-full object-cover border-2 border-rpGold/60 shadow shrink-0 self-center sm:self-auto" />
-        <div class="flex-1 min-w-0 space-y-2">
-          <div>
-            <div class="text-xs font-bold text-rpGold">Foto Profil Tim</div>
-            <p class="text-[11px] opacity-70">Otomatis auto-crop <code>320×320 px</code> WebP (&lt; 45 KB) ke Cloud R2 — bebas ganti tanpa wajib pakai foto akun Google.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <input id="mfAvatarFileInput" type="file" accept="image/*" class="hidden" onchange="handleMemberAvatarUpload(this)" />
-            <button type="button" id="mfAvatarUploadBtn" onclick="document.getElementById('mfAvatarFileInput')?.click()" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold border border-rpGold/35 transition">📷 Upload Foto</button>
-            ${googlePic ? `<button type="button" onclick="setMemberFormGoogleAvatar('${escapeJsArg(googlePic)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">Pakai Foto Google</button>` : ''}
-            <button type="button" onclick="resetMemberFormAvatarToInitials()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold opacity-80 transition">Inisial Nama</button>
-          </div>
-          <div id="mfAvatarStatus" class="text-[11px] font-medium hidden"></div>
-          <input id="mfAvatarUrl" type="hidden" value="${escapeHtml(storedRawUrl)}" />
-          <input id="mfAvatarMode" type="hidden" value="${escapeHtml(initialMode)}" />
-        </div>
-      </div>
+      ${renderMemberAvatarPickerHtml('mf', m)}
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
@@ -11631,11 +11665,11 @@ function buildMemberFormHtml(m = {}) {
 }
 
 
-async function handleMemberAvatarUpload(input) {
+async function handleMemberAvatarUpload(input, prefix = 'mf') {
   if (!input?.files?.[0]) return;
   const file = input.files[0];
-  const btn = document.getElementById('mfAvatarUploadBtn');
-  const statusEl = document.getElementById('mfAvatarStatus');
+  const btn = document.getElementById(prefix + 'AvatarUploadBtn');
+  const statusEl = document.getElementById(prefix + 'AvatarStatus');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Mengompresi...'; }
   if (statusEl) {
     statusEl.textContent = 'Mengoptimasi ukuran foto (320×320 WebP) & mengunggah...';
@@ -11652,9 +11686,9 @@ async function handleMemberAvatarUpload(input) {
       cropSquare: true
     });
     const sizeKb = Math.max(1, Math.round(dataUrl.length * 0.75 / 1024));
-    const valEl = document.getElementById('mfAvatarUrl');
-    const modeEl = document.getElementById('mfAvatarMode');
-    const prevEl = document.getElementById('mfAvatarPreview');
+    const valEl = document.getElementById(prefix + 'AvatarUrl');
+    const modeEl = document.getElementById(prefix + 'AvatarMode');
+    const prevEl = document.getElementById(prefix + 'AvatarPreview');
     if (valEl) valEl.value = url;
     if (modeEl) modeEl.value = 'custom';
     if (prevEl) prevEl.src = url;
@@ -11664,7 +11698,7 @@ async function handleMemberAvatarUpload(input) {
         : `✓ Foto profil terkompresi (${width}×${height} px, ~${sizeKb} KB)`;
       statusEl.className = 'text-[11px] text-emerald-400 font-medium';
     }
-    showToast(`Foto profil berhasil dioptimasi (~${sizeKb} KB). Klik Simpan Perubahan!`);
+    showToast(`Foto profil berhasil dioptimasi (~${sizeKb} KB). Klik Simpan!`);
   } catch (err) {
     if (statusEl) {
       statusEl.textContent = err.message || 'Gagal mengunggah foto profil.';
@@ -11676,12 +11710,12 @@ async function handleMemberAvatarUpload(input) {
   }
 }
 
-function setMemberFormGoogleAvatar(googleUrl) {
+function setMemberFormGoogleAvatar(prefix = 'mf', googleUrl = '') {
   if (!googleUrl) return;
-  const valEl = document.getElementById('mfAvatarUrl');
-  const modeEl = document.getElementById('mfAvatarMode');
-  const prevEl = document.getElementById('mfAvatarPreview');
-  const statusEl = document.getElementById('mfAvatarStatus');
+  const valEl = document.getElementById(prefix + 'AvatarUrl');
+  const modeEl = document.getElementById(prefix + 'AvatarMode');
+  const prevEl = document.getElementById(prefix + 'AvatarPreview');
+  const statusEl = document.getElementById(prefix + 'AvatarStatus');
   if (valEl) valEl.value = googleUrl;
   if (modeEl) modeEl.value = 'google';
   if (prevEl) prevEl.src = googleUrl;
@@ -11692,12 +11726,14 @@ function setMemberFormGoogleAvatar(googleUrl) {
   }
 }
 
-function resetMemberFormAvatarToInitials() {
-  const nick = document.getElementById('mfNickname')?.value.trim() || document.getElementById('mfFullName')?.value.trim() || 'RP';
-  const valEl = document.getElementById('mfAvatarUrl');
-  const modeEl = document.getElementById('mfAvatarMode');
-  const prevEl = document.getElementById('mfAvatarPreview');
-  const statusEl = document.getElementById('mfAvatarStatus');
+function resetMemberFormAvatarToInitials(prefix = 'mf') {
+  const nick = document.getElementById(prefix + 'Nickname')?.value.trim()
+    || document.getElementById(prefix + 'FullName')?.value.trim()
+    || 'RP';
+  const valEl = document.getElementById(prefix + 'AvatarUrl');
+  const modeEl = document.getElementById(prefix + 'AvatarMode');
+  const prevEl = document.getElementById(prefix + 'AvatarPreview');
+  const statusEl = document.getElementById(prefix + 'AvatarStatus');
   if (valEl) valEl.value = '';
   if (modeEl) modeEl.value = 'initials';
   if (prevEl) prevEl.src = getMemberAvatarFallbackUrl(nick);
@@ -11708,14 +11744,24 @@ function resetMemberFormAvatarToInitials() {
   }
 }
 
+function collectMemberAvatarValues(prefix = 'mf') {
+  const avatarUrlRaw = document.getElementById(prefix + 'AvatarUrl')?.value.trim() || '';
+  const avatarModeRaw = document.getElementById(prefix + 'AvatarMode')?.value || '';
+  const isCustom = avatarModeRaw === 'custom' && !!avatarUrlRaw;
+  const isInitials = avatarModeRaw === 'initials';
+  return {
+    avatarMode: isInitials ? 'initials' : (isCustom ? 'custom' : (avatarUrlRaw ? 'google' : 'initials')),
+    hasCustomAvatar: isCustom,
+    customAvatar: isCustom ? avatarUrlRaw : '',
+    photo: isInitials ? '' : avatarUrlRaw,
+    avatar: isInitials ? '' : avatarUrlRaw,
+    avatarUrl: isInitials ? '' : avatarUrlRaw
+  };
+}
+
 function collectMemberFormValues() {
   const positions = Array.from(document.querySelectorAll('input[name="memPosBox"]:checked')).map(x => x.value);
   const branches = Array.from(document.querySelectorAll('input[name="memBranchBox"]:checked')).map(x => x.value);
-  const avatarUrlRaw = document.getElementById('mfAvatarUrl')?.value.trim() || '';
-  const avatarModeRaw = document.getElementById('mfAvatarMode')?.value || '';
-  const isCustom = avatarModeRaw === 'custom' && !!avatarUrlRaw;
-  const isInitials = avatarModeRaw === 'initials';
-
   return {
     fullName: document.getElementById('mfFullName').value.trim(),
     nickname: document.getElementById('mfNickname').value.trim(),
@@ -11731,12 +11777,7 @@ function collectMemberFormValues() {
     favoriteSong: document.getElementById('mfFavSong').value.trim(),
     role: document.getElementById('mfRole').value,
     notes: document.getElementById('mfNotes').value.trim(),
-    avatarMode: isInitials ? 'initials' : (isCustom ? 'custom' : (avatarUrlRaw ? 'google' : 'initials')),
-    hasCustomAvatar: isCustom,
-    customAvatar: isCustom ? avatarUrlRaw : '',
-    photo: isInitials ? '' : avatarUrlRaw,
-    avatar: isInitials ? '' : avatarUrlRaw,
-    avatarUrl: isInitials ? '' : avatarUrlRaw
+    ...collectMemberAvatarValues('mf')
   };
 }
 
@@ -11805,6 +11846,7 @@ function saveEditedMember(memberId) {
   syncAuthUserFromLoadedState();
   saveState();
   closeModal();
+  if (typeof renderAuthHeader === 'function') renderAuthHeader();
   if (typeof renderNavigationMenu === 'function') renderNavigationMenu();
   renderCurrentView();
   showToast(`Profil "${m.nickname}" diperbarui.`);
@@ -12123,7 +12165,7 @@ const RP_GUIDE_SECTIONS = [
     targetLabel: 'Buka RP TEAM',
     steps: [
       '<strong>Sign in Google:</strong> Klik tombol <em>Sign in with Google</em> dan pilih alamat Gmail yang sudah didaftarkan admin RPM di Cloud Whitelist.',
-      '<strong>Lengkapi Profil Awal & Foto Profil Bebas:</strong> Isi nama panggilan, No. WhatsApp, cabang pelayanan, dan posisi pelayanan di tab <strong>RP TEAM</strong>. Di bagian atas form <strong>Edit Profil</strong>, Anda bebas mengunggah foto profil sendiri (auto-crop <code>320×320 px</code> WebP <code>&lt; 45 KB</code> ke Cloud R2, tidak tertimpa saat login Google), kembali ke foto Google, atau memakai inisial nama.',
+      '<strong>Lengkapi Profil Awal & Foto Profil Bebas:</strong> Klik ikon profil di kanan atas (→ <strong>📷 Ganti Foto &amp; Edit Profil Pelayanan</strong>) atau tombol <strong>Edit</strong> di tab <strong>RP TEAM</strong> untuk mengisi data dan mengunggah foto profil Anda sendiri (auto-crop <code>320×320 px</code> WebP <code>&lt; 45 KB</code> ke Cloud R2, tidak tertimpa saat login Google). Anda juga tetap bisa memilih foto akun Google atau inisial nama.',
       '<strong>Mode Terang / Gelap & Ukuran Huruf:</strong> Klik ikon <strong>☀️ / 🌙</strong> di pojok kanan atas untuk mengganti Dark/Light Mode, dan tekan <strong>A- / A+</strong> untuk memperkecil/memperbesar ukuran huruf. Pada layar HP/tablet, menu utama otomatis tersusun rapi anti-tumpuk.',
       '<strong>Slide Show Banner & Tombol CS WA Geser Bebas:</strong> Slide banner di bagian atas otomatis terkompresi (<em>WebP/JPEG</em> hingga <code>1440×540 px</code>) agar ringan saat dibuka. Ikon hijau <strong>CS Pelayanan</strong> di kanan bawah kini berukuran ringkas (<em>compact</em>) dan bisa <strong>digeser/drag bebas</strong> ke mana saja jika terasa menutupi tombol Edit/Hapus (posisi otomatis tersimpan).'
     ]
