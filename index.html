@@ -1790,6 +1790,9 @@ function loadState() {
       if (s.sessionName) s.sessionName = s.sessionName.replace(/, CW & Manukan/gi, ' & CW');
       if (s.rehearsalNote) s.rehearsalNote = s.rehearsalNote.replace(/, CW & Manukan/gi, ' & CW');
     });
+
+    // Heal legacy PsalmNote imports that were stored with HTML entities (e.g. &#039;).
+    normalizeAllSongTextData(merged);
     return merged;
   } catch (e) {
     const fallback = structuredClone(DEFAULT_STATE);
@@ -1884,6 +1887,8 @@ function loadSyncBaseSnapshot() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
+        // Same cleanup as APP_STATE, so healed lyrics are not mistaken for local edits.
+        normalizeAllSongTextData(parsed);
         window.__cloudBaseSnapshot = parsed;
         return parsed;
       }
@@ -2182,6 +2187,7 @@ function applyCloudDataSnapshot(d, options = {}) {
     window.__cloudBaseUpdatedAt = d.lastUpdated;
   }
   window.__hasLoadedCloudData = true;
+  normalizeAllSongTextData(APP_STATE);
   if (markClean) {
     window.__hasPendingLocalEdits = false;
     saveSyncBaseSnapshot(APP_STATE);
@@ -2197,6 +2203,7 @@ function applyCloudDataSnapshot(d, options = {}) {
 
 function mergeCloudWithPendingLocal(cloudData) {
   if (!cloudData || typeof cloudData !== 'object') return;
+  normalizeAllSongTextData(cloudData);
   const baseSnap = loadSyncBaseSnapshot();
   const mergedSlice = mergeStatesThreeWay(baseSnap, APP_STATE, cloudData);
 
@@ -2851,6 +2858,7 @@ async function loadArchivedServiceMonth(monthKey) {
       return showToast(json.message || 'Data arsip bulan tidak ditemukan.');
     }
     const svc = json.serviceData;
+    normalizeAllSongTextData(svc);
     const schIds = new Set((APP_STATE.schedules || []).map(s => s.id));
     (svc.schedules || []).forEach(s => {
       if (!schIds.has(s.id)) APP_STATE.schedules.push(s);
@@ -6966,7 +6974,7 @@ function buildSongMediaInputsSectionHtml(prefix, src = {}) {
 function collectMediaVersionRows(containerId) {
   const list = [];
   document.querySelectorAll(`#${containerId} .version-row`).forEach(row => {
-    const lbl = row.querySelector('.ver-label')?.value.trim() || 'Versi';
+    const lbl = decodeSongTextValue(row.querySelector('.ver-label')?.value.trim() || 'Versi');
     const url = row.querySelector('.ver-url')?.value.trim() || '';
     if (url) list.push({ label: lbl, url });
   });
@@ -7267,6 +7275,46 @@ function decodeHtmlTextEntities(str) {
   return decodeOnce(decodeOnce(str));
 }
 
+// Normalize song text coming from PsalmNote/legacy storage so HTML entities such as
+// &#039; (or double-encoded &amp;#039;) never reach the UI or the saved song bank.
+function decodeSongTextValue(value) {
+  return typeof value === 'string' ? decodeHtmlTextEntities(value) : value;
+}
+
+function normalizeSongRecordText(song) {
+  if (!song || typeof song !== 'object') return song;
+  const fields = [
+    'title', 'artist', 'album', 'songType', 'language', 'songOrder',
+    'chords', 'lyrics', 'purpose', 'nuance', 'leadBy', 'segment'
+  ];
+  fields.forEach(field => {
+    if (typeof song[field] === 'string') song[field] = decodeSongTextValue(song[field]);
+  });
+  if (Array.isArray(song.keywords)) {
+    song.keywords = song.keywords.map(k => decodeSongTextValue(k));
+  }
+  ['versions', 'youtubeVersions', 'spotifyVersions'].forEach(key => {
+    if (Array.isArray(song[key])) {
+      song[key].forEach(v => {
+        if (v && typeof v === 'object' && typeof v.label === 'string') v.label = decodeSongTextValue(v.label);
+      });
+    }
+  });
+  return song;
+}
+
+function normalizeAllSongTextData(state) {
+  if (!state || typeof state !== 'object') return state;
+  if (Array.isArray(state.songBank)) state.songBank.forEach(normalizeSongRecordText);
+  const setlists = state.setlists;
+  if (setlists && typeof setlists === 'object') {
+    Object.values(setlists).forEach(sl => {
+      if (sl && Array.isArray(sl.songs)) sl.songs.forEach(normalizeSongRecordText);
+    });
+  }
+  return state;
+}
+
 function formatSongLyricsAndChordsHtml(lyricsText, baseKey, prefs) {
   const { semitones = 0, showChords = true, showLyrics = true, numberNotation = false } = prefs || {};
   const raw = decodeHtmlTextEntities(lyricsText || '');
@@ -7395,27 +7443,30 @@ async function importFromPsalmNoteUrl(prefix) {
       return showToast(json.message || 'Gagal mengimpor data dari PsalmNote.');
     }
     const s = json.song;
+    // Decode at the input boundary too, so imports stay clean even if the API/CDN
+    // still returns legacy HTML entities such as &#039;.
+    const decoded = (v) => decodeSongTextValue(v);
     const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
-    setVal(prefix + 'Title', s.title);
-    setVal(prefix + 'Artist', s.artist);
-    setVal(prefix + 'Album', s.album);
-    setVal(prefix + 'CoverImage', s.coverImage);
-    setVal(prefix + 'SongType', s.songType);
-    setVal(prefix + 'Tempo', s.tempoCategory);
-    setVal(prefix + 'Language', s.language);
-    setVal(prefix + 'Keywords', Array.isArray(s.keywords) ? s.keywords.join(', ') : (s.keywords || ''));
-    setVal(prefix + 'Key', s.key);
-    setVal(prefix + 'SongOrder', s.songOrder);
-    setVal(prefix + 'Lyrics', s.lyrics);
+    setVal(prefix + 'Title', decoded(s.title));
+    setVal(prefix + 'Artist', decoded(s.artist));
+    setVal(prefix + 'Album', decoded(s.album));
+    setVal(prefix + 'CoverImage', decoded(s.coverImage));
+    setVal(prefix + 'SongType', decoded(s.songType));
+    setVal(prefix + 'Tempo', decoded(s.tempoCategory));
+    setVal(prefix + 'Language', decoded(s.language));
+    setVal(prefix + 'Keywords', Array.isArray(s.keywords) ? s.keywords.map(decoded).join(', ') : decoded(s.keywords || ''));
+    setVal(prefix + 'Key', decoded(s.key));
+    setVal(prefix + 'SongOrder', decoded(s.songOrder));
+    setVal(prefix + 'Lyrics', decoded(s.lyrics));
     if (Array.isArray(s.youtubeVersions) && s.youtubeVersions.length) {
-      populateMediaVersionsList(prefix + 'YtVersionsList', s.youtubeVersions, 'youtube', s.artist || 'Versi Utama');
+      populateMediaVersionsList(prefix + 'YtVersionsList', s.youtubeVersions.map(v => ({ ...v, label: decoded(v.label) })), 'youtube', decoded(s.artist) || 'Versi Utama');
     }
     if (Array.isArray(s.spotifyVersions) && s.spotifyVersions.length) {
-      populateMediaVersionsList(prefix + 'SpVersionsList', s.spotifyVersions, 'spotify', s.artist || 'Spotify');
+      populateMediaVersionsList(prefix + 'SpVersionsList', s.spotifyVersions.map(v => ({ ...v, label: decoded(v.label) })), 'spotify', decoded(s.artist) || 'Spotify');
     }
     if (urlEl && s.psalmNoteUrl) urlEl.value = s.psalmNoteUrl;
     updatePsalmNoteSearchHref(prefix);
-    showToast(`✓ Data "${s.title || 'Lagu'}" & chord berhasil diimpor dari PsalmNote!`);
+    showToast(`✓ Data "${decoded(s.title) || 'Lagu'}" & chord berhasil diimpor dari PsalmNote!`);
   } catch (err) {
     showToast('Error saat mengambil PsalmNote: ' + err.message);
   } finally {
@@ -7489,14 +7540,15 @@ function buildExtendedSongMetadataInputsHtml(prefix, src = {}, opts = {}) {
 
 function collectExtendedSongMetadataValues(prefix) {
   const kwRaw = document.getElementById(prefix + 'Keywords')?.value || '';
+  const d = decodeSongTextValue;
   return {
-    album: document.getElementById(prefix + 'Album')?.value.trim() || '',
-    coverImage: document.getElementById(prefix + 'CoverImage')?.value.trim() || '',
-    songType: document.getElementById(prefix + 'SongType')?.value.trim() || '',
-    language: document.getElementById(prefix + 'Language')?.value.trim() || 'Indonesia',
-    keywords: kwRaw.split(',').map(k => k.trim()).filter(Boolean),
-    songOrder: document.getElementById(prefix + 'SongOrder')?.value.trim() || '',
-    psalmNoteUrl: document.getElementById(prefix + 'PnUrl')?.value.trim() || ''
+    album: d(document.getElementById(prefix + 'Album')?.value.trim() || ''),
+    coverImage: d(document.getElementById(prefix + 'CoverImage')?.value.trim() || ''),
+    songType: d(document.getElementById(prefix + 'SongType')?.value.trim() || ''),
+    language: d(document.getElementById(prefix + 'Language')?.value.trim() || 'Indonesia'),
+    keywords: kwRaw.split(',').map(k => k.trim()).filter(Boolean).map(d),
+    songOrder: d(document.getElementById(prefix + 'SongOrder')?.value.trim() || ''),
+    psalmNoteUrl: d(document.getElementById(prefix + 'PnUrl')?.value.trim() || '')
   };
 }
 
@@ -8405,17 +8457,18 @@ function openAddCustomSongModal(schId) {
 }
 
 function saveCustomSongToSetlist(schId) {
-  const title = document.getElementById('newSongTitle').value.trim();
+  const d = decodeSongTextValue;
+  const title = d(document.getElementById('newSongTitle').value.trim());
   if (!title) return showToast('Judul lagu wajib diisi.');
-  const artist = document.getElementById('newSongArtist')?.value.trim() || 'MDC Worship';
+  const artist = d(document.getElementById('newSongArtist')?.value.trim() || 'MDC Worship');
   const tempoCategory = document.getElementById('newSongTempo')?.value || 'Lagu Lambat';
-  const segment = document.getElementById('newSongSeg').value;
-  const leadBy = document.getElementById('newSongLead').value.trim() || 'WL';
-  const key = document.getElementById('newSongKey').value.trim() || 'C';
-  const nuance = document.getElementById('newSongNuance').value.trim() || '-';
-  const chords = document.getElementById('newSongChords')?.value.trim() || '';
-  const purpose = document.getElementById('newSongPurpose').value.trim() || '-';
-  const lyrics = document.getElementById('newSongLyrics').value;
+  const segment = d(document.getElementById('newSongSeg').value);
+  const leadBy = d(document.getElementById('newSongLead').value.trim() || 'WL');
+  const key = d(document.getElementById('newSongKey').value.trim() || 'C');
+  const nuance = d(document.getElementById('newSongNuance').value.trim() || '-');
+  const chords = d(document.getElementById('newSongChords')?.value.trim() || '');
+  const purpose = d(document.getElementById('newSongPurpose').value.trim() || '-');
+  const lyrics = d(document.getElementById('newSongLyrics').value);
   const extMeta = collectExtendedSongMetadataValues('newSong');
   const mediaMeta = collectSongMediaValues('newSong');
   const { actor, nowStr } = formatSongAuditStamp();
@@ -8529,16 +8582,17 @@ function saveEditedSetlistSong(schId, itemId) {
   const sl = ensureSetlistRecord(schId);
   const item = (sl.songs || []).find(s => s.id === itemId);
   if (!item) return;
-  const nextTitle = document.getElementById('edSongTitle')?.value.trim();
+  const d = decodeSongTextValue;
+  const nextTitle = d(document.getElementById('edSongTitle')?.value.trim());
   if (nextTitle) item.title = nextTitle;
-  item.artist = document.getElementById('edSongArtist')?.value.trim() || item.artist || '';
-  item.segment = document.getElementById('edSongSeg').value.trim() || item.segment;
-  item.leadBy = document.getElementById('edSongLead').value.trim() || item.leadBy;
-  item.key = document.getElementById('edSongKey').value.trim() || item.key;
-  item.nuance = document.getElementById('edSongNuance').value.trim();
-  item.chords = document.getElementById('edSongChords')?.value.trim() || '';
-  item.purpose = document.getElementById('edSongPurpose').value.trim();
-  item.lyrics = document.getElementById('edSongLyrics').value;
+  item.artist = d(document.getElementById('edSongArtist')?.value.trim() || item.artist || '');
+  item.segment = d(document.getElementById('edSongSeg').value.trim() || item.segment);
+  item.leadBy = d(document.getElementById('edSongLead').value.trim() || item.leadBy);
+  item.key = d(document.getElementById('edSongKey').value.trim() || item.key);
+  item.nuance = d(document.getElementById('edSongNuance').value.trim());
+  item.chords = d(document.getElementById('edSongChords')?.value.trim() || '');
+  item.purpose = d(document.getElementById('edSongPurpose').value.trim());
+  item.lyrics = d(document.getElementById('edSongLyrics').value);
   Object.assign(item, collectExtendedSongMetadataValues('edSong'), collectSongMediaValues('edSong'));
   const { actor, nowStr } = formatSongAuditStamp();
   if (!item.addedBy) { item.addedBy = actor; item.addedAt = nowStr; }
@@ -10013,7 +10067,8 @@ function openNewSongBankModal() {
 }
 
 function saveNewSongBank() {
-  const title = document.getElementById('sbNewTitle').value.trim();
+  const d = decodeSongTextValue;
+  const title = d(document.getElementById('sbNewTitle').value.trim());
   if (!title) return showToast('Judul lagu wajib diisi.');
 
   const mediaMeta = collectSongMediaValues('sbNew');
@@ -10023,13 +10078,13 @@ function saveNewSongBank() {
   APP_STATE.songBank.unshift({
     id: 'song-' + Date.now(),
     title,
-    artist: document.getElementById('sbNewArtist').value.trim() || 'MDC Worship',
+    artist: d(document.getElementById('sbNewArtist').value.trim() || 'MDC Worship'),
     ...extMeta,
     tempoCategory: document.getElementById('sbNewTempo').value,
-    key: document.getElementById('sbNewKey')?.value.trim() || 'C',
-    chords: document.getElementById('sbNewChords')?.value.trim() || '',
+    key: d(document.getElementById('sbNewKey')?.value.trim() || 'C'),
+    chords: d(document.getElementById('sbNewChords')?.value.trim() || ''),
     ...mediaMeta,
-    lyrics: document.getElementById('sbNewLyrics').value,
+    lyrics: d(document.getElementById('sbNewLyrics').value),
     addedBy: actor,
     addedAt: nowStr,
     modifiedBy: actor,
@@ -10079,12 +10134,13 @@ function openEditSongBankModal(id) {
 function saveEditedSongBank(id) {
   const sb = APP_STATE.songBank.find(x => x.id === id);
   if (!sb) return;
-  sb.title = document.getElementById('sbEdTitle').value.trim() || sb.title;
+  const d = decodeSongTextValue;
+  sb.title = d(document.getElementById('sbEdTitle').value.trim()) || sb.title;
   sb.tempoCategory = document.getElementById('sbEdTempo').value;
-  sb.artist = document.getElementById('sbEdArtist').value.trim();
-  sb.key = document.getElementById('sbEdKey')?.value.trim() || sb.key || 'C';
-  sb.chords = document.getElementById('sbEdChords')?.value.trim() || '';
-  sb.lyrics = document.getElementById('sbEdLyrics').value;
+  sb.artist = d(document.getElementById('sbEdArtist').value.trim());
+  sb.key = d(document.getElementById('sbEdKey')?.value.trim() || sb.key || 'C');
+  sb.chords = d(document.getElementById('sbEdChords')?.value.trim() || '');
+  sb.lyrics = d(document.getElementById('sbEdLyrics').value);
   Object.assign(sb, collectExtendedSongMetadataValues('sbEd'));
   const { actor, nowStr } = formatSongAuditStamp();
   if (!sb.addedBy) { sb.addedBy = actor; sb.addedAt = nowStr; }
