@@ -2209,6 +2209,7 @@ function applyCloudDataSnapshot(d, options = {}) {
 
   syncAuthUserFromLoadedState();
   saveState(true);
+  if (typeof ensureMandatoryWaProfile === 'function') setTimeout(ensureMandatoryWaProfile, 600);
   if (ensureBrandBannerSet()) {
     if (typeof renderWidescreenBanner === 'function') renderWidescreenBanner();
     // Dorong hasil migrasi ke Cloud bila ada user login (cukup sekali, penanda ikut tersimpan)
@@ -3656,7 +3657,7 @@ function initGoogleOAuth() {
           if (typeof sendPresenceHeartbeat === 'function') sendPresenceHeartbeat(true);
           showToast(`Berhasil login Google OAuth sebagai ${APP_STATE.currentUser.nickname}`);
 
-          if (!member.phone || member.phone === '-' || !member.profileCompleted) {
+          if (!normalizeWaNumber(member.phone) || !member.profileCompleted) {
             setTimeout(() => {
               openMandatoryProfileModal(member);
             }, 350);
@@ -3780,7 +3781,7 @@ function confirmLoginGateSignIn() {
   if (typeof sendPresenceHeartbeat === 'function') sendPresenceHeartbeat(true);
   showToast(`Selamat datang, ${APP_STATE.currentUser.nickname}`);
 
-  if (member && (!member.phone || member.phone === '-' || !member.profileCompleted)) {
+  if (member && (!normalizeWaNumber(member.phone) || !member.profileCompleted)) {
     setTimeout(() => {
       openMandatoryProfileModal(member);
     }, 350);
@@ -4651,7 +4652,7 @@ function openMandatoryProfileModal(member) {
           <div>
             <label class="block text-xs font-bold mb-1 text-rpGold">Nomor WhatsApp Aktif *</label>
             <input id="mandPhone" type="tel" value="${m.phone && m.phone !== '-' ? m.phone : ''}" placeholder="Contoh: 08123456789" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none" />
-            <span class="text-[10px] opacity-65">Untuk kirim briefing WA & info jadwal</span>
+            <span class="text-[10px] opacity-65">Wajib • dipakai untuk reminder deadline SOP & briefing WA otomatis</span>
           </div>
           <div>
             <label class="block text-xs font-bold mb-1 text-rpGold">Tanggal Lahir *</label>
@@ -4722,6 +4723,7 @@ function saveMandatoryProfile(memberId) {
   if (!fullName) return showToast('Nama lengkap wajib diisi.');
   if (!nickname) return showToast('Nama panggilan wajib diisi.');
   if (!phone) return showToast('Nomor WhatsApp wajib diisi.');
+  if (!normalizeWaNumber(phone)) return showToast('Nomor WhatsApp tidak valid. Gunakan format 08xxxxxxxxxx atau +62xxxxxxxxxx.');
 
   const email = (APP_STATE.currentUser?.email || '').toLowerCase();
   let m = (APP_STATE.teamMembers || []).find(x => x.id === memberId || (x.email && x.email.toLowerCase() === email));
@@ -12143,7 +12145,7 @@ function sopIsoDate(d) {
 function getSopSettings() {
   APP_STATE.monthlyTheme = APP_STATE.monthlyTheme || {};
   const s = APP_STATE.monthlyTheme.sopSettings || {};
-  return { mediaContacts: Array.isArray(s.mediaContacts) ? s.mediaContacts : [], eoContacts: Array.isArray(s.eoContacts) ? s.eoContacts : [] };
+  return { mediaContacts: Array.isArray(s.mediaContacts) ? s.mediaContacts : [], eoContacts: Array.isArray(s.eoContacts) ? s.eoContacts : [], autoSendEnabled: !!s.autoSendEnabled };
 }
 
 function normalizeWaNumber(raw) {
@@ -12151,7 +12153,7 @@ function normalizeWaNumber(raw) {
   if (!d) return '';
   if (d.startsWith('0')) d = '62' + d.slice(1);
   else if (d.startsWith('8')) d = '62' + d;
-  return d.length >= 9 ? d : '';
+  return /^62\d{8,13}$/.test(d) ? d : '';
 }
 
 function findMemberByAssignedName(name) {
@@ -12463,8 +12465,103 @@ function renderSopTab() {
           </div>
         </div>
         <div class="flex justify-end"><button onclick="saveSopContacts()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">💾 Simpan Kontak</button></div>
-      </div>` : ''}
+      </div>
+      ${renderSopAutoSendPanelHtml(s)}` : ''}
     </div>`;
+}
+
+
+// ---- Kirim otomatis via Fonnte (server: /api/reminders + Vercel Cron tiap pagi ±07.00 WIB) ----
+window.__sopAutoStatus = window.__sopAutoStatus || null;
+
+function renderSopAutoSendPanelHtml(s) {
+  const st = window.__sopAutoStatus;
+  if (!st && !window.__sopAutoStatusLoading) {
+    window.__sopAutoStatusLoading = true;
+    fetch('/api/reminders?action=status').then(r => r.json()).then(j => { window.__sopAutoStatus = j; })
+      .catch(() => { window.__sopAutoStatus = { success: false }; })
+      .finally(() => { window.__sopAutoStatusLoading = false; if (APP_STATE.activeTab === 'sop') renderCurrentView(); });
+  }
+  const pill = (ok, yes, no) => `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${ok ? yes : no}</span>`;
+  const last = st?.lastRun;
+  return `
+    <div class="apple-card p-5 sm:p-6 space-y-4 border border-emerald-500/25">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold">🤖 Kirim WA Otomatis (Fonnte) <span class="text-xs font-normal opacity-60">(khusus RPM)</span></h3>
+          <p class="text-[11px] opacity-70 max-w-2xl">Setiap pagi ±07.00 WIB server mengirim <strong>1 pesan ringkasan per orang</strong> berisi semua tahap SOP yang jatuh tempo (H-2 & hari deadline). Pesan yang sama tidak dikirim dua kali dalam sehari. Tahap yang sudah ditandai selesai tidak diingatkan lagi.</p>
+        </div>
+        <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/[0.06] border border-white/15 cursor-pointer text-xs font-bold">
+          <input type="checkbox" ${s.autoSendEnabled ? 'checked' : ''} onchange="toggleSopAutoSend(this.checked)" class="w-4 h-4 accent-emerald-400" />
+          <span>${s.autoSendEnabled ? 'Aktif' : 'Nonaktif'}</span>
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        ${st ? `${pill(st.fonnteConfigured, '✅ Token Fonnte terpasang', '❌ FONNTE_TOKEN belum diset di Vercel')} ${pill(st.cronSecretSet, '🔒 CRON_SECRET aktif', '⚠️ CRON_SECRET belum diset')} <span class="opacity-70">Terkirim bulan ini: <strong>${st.sentThisMonth ?? 0}</strong> pesan (kuota Free: 1.000/bulan)</span>` : '<span class="opacity-60">Memuat status server...</span>'}
+      </div>
+      ${last ? `<div class="text-[11px] opacity-75">Kiriman terakhir: <strong>${escapeHtml(new Date(last.at).toLocaleString('id-ID'))}</strong> • ${last.sent} terkirim, ${last.skipped} dilewati, ${last.failed} gagal${(last.missing || []).length ? ` • <span class="text-amber-300">${last.missing.length} penerima tanpa no WA: ${escapeHtml(last.missing.map(m => m.name + ' (' + m.role + ')').join(', '))}</span>` : ''}</div>` : ''}
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="runSopServerAction('preview')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">👀 Pratinjau Pesan Hari Ini</button>
+        <button onclick="runSopServerAction('test')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">🧪 Kirim Tes ke WA Saya</button>
+        <button onclick="runSopServerAction('send')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold">🚀 Kirim Reminder Hari Ini Sekarang</button>
+      </div>
+    </div>`;
+}
+
+function toggleSopAutoSend(on) {
+  if (!isRPM()) return showToast('Hanya RPM yang dapat mengubah pengaturan ini.');
+  APP_STATE.monthlyTheme = APP_STATE.monthlyTheme || {};
+  APP_STATE.monthlyTheme.sopSettings = { ...(APP_STATE.monthlyTheme.sopSettings || {}), autoSendEnabled: !!on };
+  saveState();
+  renderCurrentView();
+  showToast(on ? '🤖 Kirim WA otomatis diaktifkan (mulai besok pagi ±07.00 WIB).' : 'Kirim WA otomatis dinonaktifkan.');
+}
+
+async function runSopServerAction(action) {
+  if (!isRPM()) return showToast('Hanya RPM yang dapat menjalankan aksi ini.');
+  if (action === 'send' && !confirm('Kirim reminder WA hari ini sekarang ke semua penerima? (Penerima yang sudah dikirimi hari ini akan dilewati)')) return;
+  showToast(action === 'preview' ? 'Menyusun pratinjau dari data Cloud...' : 'Mengirim via Fonnte...');
+  try {
+    const resp = await fetch('/api/reminders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, requesterEmail: APP_STATE.currentUser?.email || '' })
+    });
+    const j = await resp.json();
+    if (!j.success && j.message) return showToast(j.message);
+    if (action === 'test') return showToast(j.message || 'Pesan tes dikirim.');
+    if (action === 'preview') {
+      const msgs = j.messages || [];
+      openModal(`Pratinjau Reminder ${j.today} (${msgs.length} pesan)`, `
+        <div class="space-y-3 text-xs">
+          <p class="opacity-70">Berdasarkan data yang sudah tersinkron ke Cloud. Pastikan perubahan terbaru sudah <em>Cloud Synced</em>.</p>
+          ${(j.missing || []).length ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-200">Tanpa no WA valid (tidak akan dikirimi): ${escapeHtml(j.missing.map(m => m.name + ' (' + m.role + ')').join(', '))}</div>` : ''}
+          ${msgs.length ? msgs.map(m => `
+            <div class="apple-card-soft p-3 space-y-1.5 border border-white/10">
+              <div class="font-bold">${escapeHtml(m.name)} <span class="opacity-60 font-normal">• ${escapeHtml(m.wa)} • ${escapeHtml(m.roles.join(', '))}</span></div>
+              <pre class="whitespace-pre-wrap font-sans text-[11px] opacity-85 bg-black/25 rounded-xl p-2.5">${escapeHtml(m.message)}</pre>
+            </div>`).join('') : '<div class="opacity-70">Tidak ada reminder yang perlu dikirim hari ini.</div>'}
+        </div>`);
+      return;
+    }
+    window.__sopAutoStatus = null; // refresh status
+    renderCurrentView();
+    showToast(`Selesai: ${j.sent} terkirim, ${j.skipped} dilewati, ${j.failed} gagal.`);
+  } catch (e) {
+    showToast('Gagal menghubungi server reminder: ' + e.message);
+  }
+}
+
+// No WA wajib: user yang sudah login (termasuk sesi tersimpan) tapi belum punya no WA valid diminta melengkapi profil
+function ensureMandatoryWaProfile() {
+  const u = APP_STATE.currentUser;
+  if (!u?.isLoggedIn || !u.email || window.__waProfilePrompted) return;
+  const m = (APP_STATE.teamMembers || []).find(x => (x.email || '').toLowerCase() === u.email.toLowerCase());
+  if (!m || normalizeWaNumber(m.phone)) return;
+  if (!document.getElementById('appModal')?.classList.contains('hidden')) return; // jangan timpa modal lain
+  window.__waProfilePrompted = true;
+  openMandatoryProfileModal(m);
+  showToast('📱 Mohon lengkapi Nomor WhatsApp aktif Anda untuk menerima reminder pelayanan.');
 }
 
 function saveSopContacts() {
@@ -12474,7 +12571,7 @@ function saveSopContacts() {
     return name ? { name, phone: phone || '' } : null;
   }).filter(Boolean);
   APP_STATE.monthlyTheme = APP_STATE.monthlyTheme || {};
-  APP_STATE.monthlyTheme.sopSettings = { mediaContacts: parse('sopMediaContacts'), eoContacts: parse('sopEoContacts') };
+  APP_STATE.monthlyTheme.sopSettings = { ...(APP_STATE.monthlyTheme.sopSettings || {}), mediaContacts: parse('sopMediaContacts'), eoContacts: parse('sopEoContacts') };
   saveState();
   renderCurrentView();
   showToast('Kontak reminder Media & EO disimpan.');
@@ -12843,6 +12940,7 @@ const RP_GUIDE_SECTIONS = [
       '<strong>KAMIS (H-3) – Latihan Persiapan:</strong> Hari khusus latihan persiapan bersama seluruh tim yang bertugas.',
       '<strong>Reminder Otomatis Terjadwal:</strong> Setiap tahap muncul di <strong>🔔 Reminder Aktif</strong> (tab <strong>SOP &amp; DEADLINE</strong>) mulai <strong>H-2 sebelum deadline</strong> hingga <strong>hari deadline</strong> (dan tetap tampil merah bila terlewat). Penerima: Submit → WL; Finalisasi → WL &amp; MD; Publish &amp; Media → RPM, Media, EO, WL &amp; MD; Latihan → seluruh tim bertugas.',
       '<strong>Kirim WA Sekali Klik:</strong> Klik tombol hijau nama penerima — WhatsApp terbuka dengan pesan reminder yang sudah terisi (tanggal, sesi, WL/MD, tugas), tinggal tekan Kirim. Ada juga <strong>👥 Kirim ke Grup WA</strong> dan <strong>📋 Salin Pesan</strong>. Nomor diambil dari kolom <em>No HP / WA</em> di profil RP TEAM; kontak Media &amp; EO diatur RPM di halaman SOP.',
+      '<strong>🤖 Kirim Otomatis (Fonnte):</strong> RPM dapat mengaktifkan kirim WA otomatis — tiap pagi ±07.00 WIB server mengirim 1 pesan ringkasan per penerima. Tersedia tombol <strong>👀 Pratinjau</strong>, <strong>🧪 Kirim Tes</strong>, dan <strong>🚀 Kirim Sekarang</strong>. Nomor WhatsApp wajib diisi setiap anggota saat melengkapi profil pertama kali.',
       '<strong>Tandai Selesai:</strong> Klik <strong>✓ Tandai Selesai</strong> pada tiap tahap (Submit/Finalisasi/Latihan oleh WL/MD bertugas atau RPM; Publish &amp; Media oleh RPM) agar reminder tahap itu berhenti. Status juga terlihat di kartu <strong>🔔 Status SOP Setlist</strong> pada tab SETLIST dan sebagai pengingat di Beranda bagi yang bertugas.'
     ]
   },
@@ -12865,7 +12963,7 @@ const RP_APPS_FAQ_ITEMS = [
   {
     id: 'faq-sop-reminder',
     q: 'Apakah reminder deadline SOP setlist terkirim otomatis ke WhatsApp?',
-    a: 'Saat ini reminder bersifat <strong>sekali klik</strong> (gratis, tanpa risiko nomor diblokir): aplikasi otomatis menghitung tahap yang jatuh tempo (H-2 &amp; hari deadline), menyusun pesan, dan menyiapkan tombol WhatsApp untuk tiap WL, MD, RPM, Media, dan EO. Cukup buka tab <strong>SOP &amp; DEADLINE</strong> lalu klik tombol hijau dan tekan Kirim. Pastikan nomor WA di profil RP TEAM sudah benar.'
+    a: 'Ya. Bila RPM mengaktifkan <strong>🤖 Kirim WA Otomatis (Fonnte)</strong> di tab <strong>SOP &amp; DEADLINE</strong>, setiap pagi ±07.00 WIB server mengirim 1 pesan ringkasan per orang (WL, MD, RPM, Media, EO, tim bertugas) untuk tahap yang jatuh tempo H-2 dan di hari deadline. Tahap yang sudah ditandai selesai tidak diingatkan lagi. Tombol WA sekali klik tetap tersedia sebagai cadangan. Pastikan <strong>Nomor WhatsApp</strong> di profil Anda benar (wajib diisi saat pertama login).'
   },
   {
     id: 'faq-whitelist',
