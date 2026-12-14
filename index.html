@@ -2039,12 +2039,30 @@ function mergePrayerItem(bItem, lItem, cItem) {
   return out;
 }
 
+// mergeIdArrayThreeWay mengikuti urutan Cloud. Bila urutan lokal (mis. lagu dinaikkan/diturunkan) berbeda
+// dari base, urutan lokal yang dipakai; item yang tidak ada di lokal tetap pada posisi relatifnya di akhir.
+function applyLocalReorderThreeWay(bArr, lArr, cArr, merged) {
+  if (!Array.isArray(bArr) || !Array.isArray(lArr) || !Array.isArray(merged)) return merged;
+  const ids = arr => arr.filter(x => x && x.id !== undefined).map(x => String(x.id));
+  const lIds = ids(lArr);
+  const bSet = new Set(ids(bArr));
+  const lShared = lIds.filter(id => bSet.has(id));
+  const lSet = new Set(lShared);
+  const bShared = ids(bArr).filter(id => lSet.has(id));
+  if (lShared.join('|') === bShared.join('|')) return merged; // urutan lokal tidak berubah
+  const pos = new Map(lIds.map((id, i) => [id, i]));
+  return merged
+    .map((x, i) => ({ x, i, p: (x && pos.has(String(x.id))) ? pos.get(String(x.id)) : Infinity }))
+    .sort((a, b) => (a.p - b.p) || (a.i - b.i))
+    .map(o => o.x);
+}
+
 function mergeSetlistRecordThreeWay(bSl, lSl, cSl) {
   if (!lSl && bSl && cSl) return undefined;
   if (!cSl) return lSl ? structuredClone(lSl) : undefined;
   if (!lSl) return structuredClone(cSl);
   return mergeByFieldDiff(bSl, lSl, cSl, {
-    songs: (bSongs, lSongs, cSongs) => mergeIdArrayThreeWay(bSongs, lSongs, cSongs),
+    songs: (bSongs, lSongs, cSongs) => applyLocalReorderThreeWay(bSongs, lSongs, cSongs, mergeIdArrayThreeWay(bSongs, lSongs, cSongs)),
     sop: (bS, lS, cS) => mergeByFieldDiff(bS, lS, cS),
     edifikasi: (bEd, lEd, cEd) => mergeByFieldDiff(bEd, lEd, cEd, {
       dresscode: (bDc, lDc, cDc) => mergeByFieldDiff(bDc, lDc, cDc),
@@ -7937,6 +7955,10 @@ function renderSetlistTab() {
               return ytPills + spPills;
             })()}
             ${editable ? `
+              <span class="inline-flex items-center rounded-full bg-white/10 border border-white/10 overflow-hidden" title="Ubah urutan lagu">
+                <button onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Naikkan lagu">▲</button>
+                <button onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', 1)" ${idx === (sl.songs || []).length - 1 ? 'disabled' : ''} class="px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/20 border-l border-white/10 disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Turunkan lagu">▼</button>
+              </span>
               <button onclick="openEditSetlistSongModal('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">Edit</button>
               <button onclick="deleteSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-bold">Hapus</button>
             ` : ""}
@@ -8419,7 +8441,7 @@ function selectSongFromBank(schId, songBankId) {
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Lead / WL Lagu Ini</label>
-          <input id="setLead" type="text" value="${wlDefault}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          ${buildLeadWlPickerHtml('setLead', wlDefault === 'WL' ? '' : wlDefault, sch)}
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Key Sesi Ini (Misal: C atau F - G)</label>
@@ -8453,7 +8475,7 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
   const sl = ensureSetlistRecord(schId);
 
   const segment = document.getElementById('setSeg').value;
-  const leadBy = document.getElementById('setLead').value.trim() || 'WL';
+  const leadBy = getLeadWlPickerValue('setLead') || 'WL';
   const key = document.getElementById('setKey').value.trim() || 'C';
   const nuance = document.getElementById('setNuance').value.trim() || (sb.tempoCategory === 'Lagu Cepat' ? 'Sukacita & penuh semangat' : 'Teduh & reflektif');
   const chords = document.getElementById('setChords')?.value.trim() || sb.chords || '';
@@ -8527,7 +8549,7 @@ function openAddCustomSongModal(schId) {
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Lead / WL</label>
-          <input id="newSongLead" type="text" value="${escapeHtml(APP_STATE.currentUser?.nickname || 'WL')}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          ${(() => { const _sch = APP_STATE.schedules.find(x => x.id === schId); return buildLeadWlPickerHtml('newSongLead', (_sch?.assignments?.['Worship Leader'] || [])[0] || APP_STATE.currentUser?.nickname || '', _sch); })()}
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Key Sesi Ini</label>
@@ -8568,7 +8590,7 @@ function saveCustomSongToSetlist(schId) {
   const artist = document.getElementById('newSongArtist')?.value.trim() || 'MDC Worship';
   const tempoCategory = document.getElementById('newSongTempo')?.value || 'Lagu Lambat';
   const segment = document.getElementById('newSongSeg').value;
-  const leadBy = document.getElementById('newSongLead').value.trim() || 'WL';
+  const leadBy = getLeadWlPickerValue('newSongLead') || 'WL';
   const key = document.getElementById('newSongKey').value.trim() || 'C';
   const nuance = document.getElementById('newSongNuance').value.trim() || '-';
   const chords = document.getElementById('newSongChords')?.value.trim() || '';
@@ -8651,7 +8673,7 @@ function openEditSetlistSongModal(schId, itemId) {
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Lead / WL</label>
-          <input id="edSongLead" type="text" value="${escapeHtml(item.leadBy)}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          ${buildLeadWlPickerHtml('edSongLead', item.leadBy, APP_STATE.schedules.find(s => s.id === schId))}
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Key Sesi Ini</label>
@@ -8691,7 +8713,7 @@ function saveEditedSetlistSong(schId, itemId) {
   if (nextTitle) item.title = nextTitle;
   item.artist = document.getElementById('edSongArtist')?.value.trim() || item.artist || '';
   item.segment = document.getElementById('edSongSeg').value.trim() || item.segment;
-  item.leadBy = document.getElementById('edSongLead').value.trim() || item.leadBy;
+  item.leadBy = getLeadWlPickerValue('edSongLead') || item.leadBy;
   item.key = document.getElementById('edSongKey').value.trim() || item.key;
   item.nuance = document.getElementById('edSongNuance').value.trim();
   item.chords = document.getElementById('edSongChords')?.value.trim() || '';
@@ -8712,6 +8734,61 @@ function saveEditedSetlistSong(schId, itemId) {
   closeModal();
   renderCurrentView();
   showToast('Lagu di setlist diperbarui.');
+}
+
+function moveSetlistSong(schId, itemId, dir) {
+  if (!canEditSetlist(schId)) return showToast('Hanya WL / MD bertugas atau RPM yang dapat mengubah urutan lagu.');
+  const sl = ensureSetlistRecord(schId);
+  const songs = sl.songs || [];
+  const i = songs.findIndex(s => s.id === itemId);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= songs.length) return;
+  [songs[i], songs[j]] = [songs[j], songs[i]];
+  sl.songs = songs;
+  saveState();
+  renderCurrentView();
+  showToast(`Urutan diubah: "${songs[j].title}" kini lagu ke-${j + 1}.`);
+}
+
+// ===== Pilihan Lead / WL dari data Team Member berposisi Worship Leader =====
+function getWorshipLeaderMemberNames(sch) {
+  const isWl = p => /worship\s*leader|^wl$/i.test(String(p || '').trim());
+  const assigned = (sch?.assignments?.['Worship Leader'] || []).filter(Boolean);
+  const members = (APP_STATE.teamMembers || [])
+    .filter(m => (m.positions || []).some(isWl))
+    .map(m => m.nickname || m.fullName)
+    .filter(Boolean);
+  const seen = new Set();
+  const out = [];
+  [...assigned, ...members.sort((a, b) => a.localeCompare(b))].forEach(n => {
+    const k = String(n).trim().toLowerCase();
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    out.push({ name: String(n).trim(), assigned: assigned.some(a => String(a).trim().toLowerCase() === k) });
+  });
+  return out;
+}
+
+function buildLeadWlPickerHtml(id, currentValue, sch) {
+  const list = getWorshipLeaderMemberNames(sch);
+  const cur = String(currentValue || '').trim();
+  const inList = !cur || list.some(o => o.name.toLowerCase() === cur.toLowerCase());
+  const sel = inList ? (cur || list[0]?.name || '') : '__custom__';
+  const opts = list.map(o => `<option value="${escapeHtml(o.name)}" ${o.name.toLowerCase() === String(sel).toLowerCase() ? 'selected' : ''}>${escapeHtml(o.name)}${o.assigned ? ' • WL bertugas' : ''}</option>`).join('');
+  return `
+    <select id="${id}" onchange="document.getElementById('${id}Custom').classList.toggle('hidden', this.value !== '__custom__')" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15">
+      ${list.length ? '' : '<option value="" disabled>(Belum ada member berposisi Worship Leader)</option>'}
+      ${opts}
+      <option value="__custom__" ${sel === '__custom__' ? 'selected' : ''}>✏️ Lainnya (ketik manual)…</option>
+    </select>
+    <input id="${id}Custom" type="text" value="${inList ? '' : escapeHtml(cur)}" placeholder="Nama Lead / WL" class="${sel === '__custom__' ? '' : 'hidden '}mt-1.5 w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />`;
+}
+
+function getLeadWlPickerValue(id) {
+  const el = document.getElementById(id);
+  if (!el) return '';
+  if (el.value === '__custom__') return (document.getElementById(id + 'Custom')?.value || '').trim();
+  return (el.value || '').trim();
 }
 
 function deleteSetlistSong(schId, itemId) {
