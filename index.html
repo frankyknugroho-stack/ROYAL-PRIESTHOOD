@@ -33,6 +33,10 @@
       }
     }
   </script>
+  <link rel="stylesheet" href="assets/edifikasi.css?v=1" />
+  <script src="assets/edifikasi-parser.js?v=1"></script>
+  <script src="assets/edifikasi-seed.js?v=1"></script>
+  <script src="assets/edifikasi.js?v=1"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -2788,6 +2792,10 @@ async function syncStateToCloud(options = {}) {
 }
 
 function isAppModalOpen() {
+  return isModalShellOpen() || !!document.getElementById('ezEditor');
+}
+
+function isModalShellOpen() {
   const m = document.getElementById('appModal');
   return !!(m && !m.classList.contains('hidden'));
 }
@@ -5324,7 +5332,7 @@ function renderWeeklyDashboard() {
 // TEMA PER BULAN
 // Tema bulan berjalan ada di field utama monthlyTheme; bulan lain disimpan di monthlyTheme.themesByMonth['YYYY-MM'].
 // ==========================================
-const THEME_FIELDS = ['monthLabel', 'title', 'mainVerse', 'summary', 'weeklySlides'];
+const THEME_FIELDS = ['monthLabel', 'title', 'mainVerse', 'summary', 'weeklySlides', 'outlineText', 'coverUrl'];
 const RP_MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const RP_DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
@@ -5420,20 +5428,21 @@ function saveThemeForMonth(mk, theme) {
   if (mk === getActiveThemeMonthKey() || !t.title) {
     Object.assign(t, theme);
   } else {
-    t.themesByMonth = { ...(t.themesByMonth || {}), [mk]: theme };
+    t.themesByMonth = { ...(t.themesByMonth || {}), [mk]: { ...(t.themesByMonth?.[mk] || {}), ...theme } };
     rolloverActiveTheme();
   }
   refreshAutoEdifikasiForMonth(mk);
 }
 
-// Materi edifikasi awal sebuah setlist. Isi lengkap bawaan hanya cocok untuk Desember 2026;
-// bulan lain mengikuti tema bulannya dan bagian yang belum diisi dibiarkan kosong.
+// Materi edifikasi awal sebuah setlist. Isi bawaan hanya untuk minggu 6 Desember 2026; tanggal lain memakai
+// materi per tanggal (assets/edifikasi-seed.js) atau tema bulannya, dan bagian yang belum diisi dibiarkan kosong.
 function buildEdifikasiForSchedule(sch) {
   const ed = JSON.parse(JSON.stringify(APP_STATE.DEFAULT_EDIFIKASI_WEEK1 || DEFAULT_STATE.DEFAULT_EDIFIKASI_WEEK1));
   if (!sch) return ed;
   const mk = getScheduleMonthKey(sch);
   const slide = getThemeSlideForSchedule(sch);
-  if (mk !== '2026-12') {
+  const seed = window.RP_EDIFIKASI_SEEDS?.[sch.date];
+  if (!isWeek1Date(sch.date || '')) {
     const theme = getThemeForMonth(mk);
     Object.assign(ed, {
       autoTheme: true,
@@ -5450,10 +5459,19 @@ function buildEdifikasiForSchedule(sch) {
       technicalNotes: [],
       teamDiscussion: {},
       wlNarratives: {},
-      weeklyPrayerGuide: []
+      weeklyPrayerGuide: [],
+      weeklyReflection: {},
+      closingPrayer: ''
     });
+    if (seed) {
+      const { dresscode, ...content } = structuredClone(seed);
+      Object.assign(ed, content, { dresscode: { ...ed.dresscode, ...dresscode } });
+    }
   }
-  if (slide) {
+  if (slide && seed) {
+    ed.subtheme = slide.subtheme || ed.subtheme;
+    ed.mainVerse = slide.mainVerse || ed.mainVerse;
+  } else if (slide) {
     ed.subtheme = slide.subtheme || ed.subtheme;
     ed.subthemeDesc = slide.highlightQuote || ed.subthemeDesc;
     ed.mainVerse = slide.mainVerse || ed.mainVerse;
@@ -5465,13 +5483,12 @@ function buildEdifikasiForSchedule(sch) {
 
 // Setlist yang materinya belum pernah diedit ikut memakai tema terbaru. Dresscode & lagu tidak disentuh.
 function refreshAutoEdifikasiForMonth(mk) {
-  if (mk === '2026-12') return;
   const def = APP_STATE.DEFAULT_EDIFIKASI_WEEK1 || DEFAULT_STATE.DEFAULT_EDIFIKASI_WEEK1;
-  (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk).forEach(sch => {
+  (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk && !isWeek1Date(s.date)).forEach(sch => {
     const sl = APP_STATE.setlists?.[getEffectiveSetlistId(sch.id)];
     const ed = sl?.edifikasi;
     if (!ed) return;
-    const untouched = ed.autoTheme || (ed.themeMonth === def.themeMonth && ed.subtheme === def.subtheme && ed.wlNarratives?.opening === def.wlNarratives?.opening);
+    const untouched = !ed.edited && (ed.autoTheme || (ed.themeMonth === def.themeMonth && ed.subtheme === def.subtheme && ed.wlNarratives?.opening === def.wlNarratives?.opening));
     if (untouched) sl.edifikasi = { ...buildEdifikasiForSchedule(sch), dresscode: ed.dresscode };
   });
 }
@@ -5498,7 +5515,7 @@ function renderThemeSectionHtml(mk) {
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
           ${rpm ? `<button onclick="openCreateMonthlyThemeModal('${mk}')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Edit tema</button>` : ''}
-          ${mk === getActiveThemeMonthKey() ? `<button onclick="openMonthlyEdifikasiModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Materi lengkap</button>` : ''}
+          <button onclick="openMonthlyEdifikasiModal('${mk}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Baca materi</button>
         </div>
       </div>
       ${active ? `
@@ -8058,7 +8075,7 @@ function ensureSetlistRecord(schId) {
       edifikasi: ed
     };
   } else if (!APP_STATE.setlists[effectiveId].edifikasi) {
-    APP_STATE.setlists[effectiveId].edifikasi = JSON.parse(JSON.stringify(APP_STATE.DEFAULT_EDIFIKASI_WEEK1 || DEFAULT_STATE.DEFAULT_EDIFIKASI_WEEK1));
+    APP_STATE.setlists[effectiveId].edifikasi = buildEdifikasiForSchedule((APP_STATE.schedules || []).find(s => s.id === schId));
   }
   return APP_STATE.setlists[effectiveId];
 }
@@ -8132,7 +8149,7 @@ function renderSetlistTab() {
   window.__selectedSetlistSchId = sch.id;
   const sl = ensureSetlistRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const ed = getEdifikasiForView(sch.id);
   const editable = canEditSetlist();
   const rpmUser = isRPM();
 
@@ -8242,8 +8259,6 @@ function renderSetlistTab() {
   }).join("");
 
   const kFormasi = `formasi:${sch.id}`;
-  const kBanner = `edbanner:${sch.id}`;
-  const kPanduan = `edpanduan:${sch.id}`;
   const kPlaylist = `playlist:${sch.id}`;
   const kSop = `sop:${sch.id}`;
   const sopUnit = (typeof getSopUnits === 'function')
@@ -8251,10 +8266,6 @@ function renderSetlistTab() {
     : null;
   const sopDoneCount = sopUnit ? RP_SOP_STAGES.filter(st => getSopStageStatus(sopUnit, st).state === 'done').length : 0;
   const firstNames = (arr) => (arr || []).join(', ') || '-';
-
-  const supportingPills = (ed.supportingVerses || []).map(v =>
-    renderYouVersionVersePill(v, "px-3 py-1 rounded-full bg-white/10 hover:bg-rpGold hover:text-black border border-white/10 hover:border-rpGold text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer")
-  ).join(" ");
 
   return `
     <div class="space-y-6">
@@ -8299,9 +8310,9 @@ function renderSetlistTab() {
               <div class="absolute right-0 top-full mt-2 z-30 w-56 p-1.5 apple-card-soft shadow-2xl text-sm font-semibold">
                 <button onclick="openCreateNewSetlistModal()" class="block w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10">Buat setlist baru</button>
                 <button onclick="openEditScheduleModal('${sch.id}')" class="block w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10">Edit formasi</button>
-                <button onclick="openMonthlyEdifikasiModal()" class="block w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10">Edifikasi bulanan</button>
+                <button onclick="openMonthlyEdifikasiModal('${getScheduleMonthKey(sch)}')" class="block w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10">Edifikasi bulanan</button>
               </div>
-            </details>` : `<button onclick="openMonthlyEdifikasiModal()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold whitespace-nowrap">EDIFIKASI</button>`}
+            </details>` : `<button onclick="openMonthlyEdifikasiModal('${getScheduleMonthKey(sch)}')" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold whitespace-nowrap">EDIFIKASI</button>`}
           </div>
         </div>
 
@@ -8355,97 +8366,8 @@ function renderSetlistTab() {
         <div ${slBodyAttrs(kSop, false)}>${renderSopStageTrackerHtml(sopUnit)}</div>
       </div>` : ''}
 
-      <!-- BANNER EDIFIKASI UTAMA (CERMINAN IMAGE #3) -->
-      <div class="apple-card p-6 sm:p-7 space-y-4 border border-rpGold/30 bg-gradient-to-br from-amber-500/10 via-black/40 to-black/60 shadow-xl">
-        <div class="space-y-4 cursor-pointer select-none" onclick="toggleSlSection('${escapeJsArg(kBanner)}', false, event)" title="Klik untuk buka/tutup ayat & detail edifikasi">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs uppercase tracking-widest font-extrabold text-rpGold">📖 Materi Edifikasi • ${ed.themeMonth || "GOD WITH US (ALLAH BESERTA KITA)"}</span>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="px-3 py-1 rounded-full bg-rpGold/20 text-rpGold text-xs font-bold">${sch.weekLabel || "WEEK 1"}</span>
-            ${slChevronHtml(kBanner)}
-          </div>
-        </div>
-
-        <h3 class="text-xl sm:text-2xl font-black tracking-tight text-white">${ed.subtheme}</h3>
-        </div>
-
-        <div ${slBodyAttrs(kBanner, false, 'space-y-4')}>
-        <div class="text-xs opacity-75 flex flex-wrap items-center gap-1.5">
-          <span>Ayat Utama:</span>
-          ${renderYouVersionVersePill(ed.mainVerse, "font-bold text-rpGold hover:underline inline-flex items-center gap-1")}
-          <span>• ${sch.dateLabel}</span>
-        </div>
-
-        <blockquote class="p-4 rounded-2xl bg-black/40 border-l-4 border-rpGold text-xs sm:text-sm italic leading-relaxed text-amber-100/90 font-serif">
-          "${ed.mainVerseQuote || ed.subthemeDesc}"
-        </blockquote>
-
-        <div>
-          <div class="text-[11px] font-bold uppercase tracking-wider text-rpGold mb-2">Ayat Pendukung Tema Minggu Ini</div>
-          <div class="flex flex-wrap gap-2">
-            ${supportingPills}
-          </div>
-        </div>
-        </div>
-      </div>
-
-      <!-- ACCORDION / TABS EDIFIKASI LENGKAP -->
-      <div class="no-print apple-card p-5 sm:p-6 space-y-4">
-        <div class="flex items-center justify-between gap-2 cursor-pointer select-none" onclick="toggleSlSection('${escapeJsArg(kPanduan)}', false, event)">
-          <div class="min-w-0">
-            <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
-              <span>📚 Panduan Edifikasi Pelayanan</span>
-            </h3>
-            <p class="text-[11px] opacity-65">Konsep lagu • Handout & sikap hati • Refleksi • Narasi WL</p>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            ${editable ? `<button onclick="openEditEdifikasiSetlistModal('${sch.id}')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold">Edit Isi Edifikasi</button>` : ""}
-            ${slChevronHtml(kPanduan)}
-          </div>
-        </div>
-
-        <div ${slBodyAttrs(kPanduan, false, 'space-y-4 border-t border-white/10 pt-4')}>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-          <!-- Konsep & Kerangka Lagu -->
-          <div class="apple-card-soft p-4 space-y-2.5">
-            <div class="font-bold text-rpGold uppercase text-[11px] tracking-wider">1. Konsep & Kerangka Lagu</div>
-            <div class="space-y-2 opacity-85 leading-relaxed">
-              <div><strong>Penyembahan Awal:</strong> ${ed.songFramework?.openingWorship?.theological || "-"}</div>
-              <div><strong>Pujian:</strong> ${ed.songFramework?.praise?.theological || "-"}</div>
-              <div><strong>Penyembahan Intim:</strong> ${ed.songFramework?.closingWorship?.theological || "-"}</div>
-            </div>
-          </div>
-
-          <!-- Handout Tim & Arah Sikap Hati -->
-          <div class="apple-card-soft p-4 space-y-2.5">
-            <div class="font-bold text-rpGold uppercase text-[11px] tracking-wider">2. Handout & Sikap Hati Tim</div>
-            <div class="p-2 rounded-xl bg-rpGold/10 border border-rpGold/20 font-semibold text-center text-rpGold">
-              ${ed.teamHandout?.heartAttitude || "Percaya • Berserah • Bersyukur • Mengalami Anugerah • Taat"}
-            </div>
-            <p class="opacity-80 leading-relaxed text-[11px]">${ed.teamHandout?.servantReminder || "-"}</p>
-          </div>
-
-          <!-- Panduan Doa & Narasi WL -->
-          <div class="apple-card-soft p-4 space-y-2.5">
-            <div class="font-bold text-rpGold uppercase text-[11px] tracking-wider">3. Refleksi & Komitmen</div>
-            <p class="opacity-85 leading-relaxed">${ed.teamDiscussion?.devotion || "-"}</p>
-            <div class="text-[11px] pt-1">
-              <strong>Komitmen:</strong> Saya mau tetap percaya kepada Tuhan di tengah ketidakpastian, hidup dalam anugerah keselamatan, dan taat kepada firman-Nya.
-            </div>
-          </div>
-        </div>
-
-        <!-- Narasi WL Box -->
-        <div class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-2">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-bold text-rpGold">Contoh Narasi WL (Opening & Transisi)</span>
-            <span class="text-[10px] opacity-60">Panduan Pembawaan Ibadah</span>
-          </div>
-          <p class="text-xs opacity-85 leading-relaxed italic">"${ed.wlNarratives?.opening || "-"}"</p>
-          <p class="text-xs opacity-85 leading-relaxed italic pt-1 border-t border-white/5">"${ed.wlNarratives?.praiseTransition || "-"}"</p>
-        </div>
-        </div>
-      </div>
+      <!-- MATERI EDIFIKASI (kartu majalah; isi lengkap dibuka di pembaca) -->
+      ${renderEdifikasiTeaserHtml(sch, ed, editable)}
 
       <!-- DAFTAR LAGU IBADAH -->
       <div class="apple-card p-5 sm:p-6 space-y-4">
@@ -9264,7 +9186,7 @@ function saveCreateNewSetlist() {
 
   APP_STATE.schedules.unshift(newSch);
 
-  const newEdifikasi = JSON.parse(JSON.stringify(APP_STATE.DEFAULT_EDIFIKASI_WEEK1));
+  const newEdifikasi = buildEdifikasiForSchedule(newSch);
   newEdifikasi.themeMonth = themeVal;
   newEdifikasi.subtheme = subthemeVal;
   newEdifikasi.mainVerse = verseVal;
@@ -9288,113 +9210,6 @@ function saveCreateNewSetlist() {
 }
 
 // 2. EDIT EDIFIKASI SETLIST MODAL (Filling Form Edifikasi Mingguan)
-function openEditEdifikasiSetlistModal(schId) {
-  const sl = ensureSetlistRecord(schId);
-  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
-
-  openModal("Edit Materi Edifikasi Setlist", `
-    <div class="space-y-4 text-xs sm:text-sm max-h-[75vh] overflow-y-auto pr-1">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold mb-1">Tema Bulanan</label>
-          <input id="edThemeMonth" type="text" value="${ed.themeMonth || ""}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Subtema Minggu</label>
-          <input id="edSubtheme" type="text" value="${ed.subtheme || ""}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold mb-1">Deskripsi / Penjelasan Subtema</label>
-        <textarea id="edSubthemeDesc" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">${ed.subthemeDesc || ""}</textarea>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold mb-1">Ayat Utama</label>
-          <input id="edMainVerse" type="text" value="${ed.mainVerse || ""}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Ayat Pendukung (Pisahkan tanda koma)</label>
-          <input id="edSupporting" type="text" value="${(ed.supportingVerses || []).join(", ")}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold mb-1">Kutipan / Intisari Ayat Utama</label>
-        <textarea id="edVerseQuote" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">${ed.mainVerseQuote || ""}</textarea>
-      </div>
-
-      <div class="p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-3">
-        <div class="text-xs font-bold text-rpGold">Kerangka & Penekanan Teologis Lagu</div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Penyembahan Awal</label>
-          <input id="edSongAwal" type="text" value="${ed.songFramework?.openingWorship?.theological || ""}" class="w-full px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Pujian</label>
-          <input id="edSongPraise" type="text" value="${ed.songFramework?.praise?.theological || ""}" class="w-full px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Penyembahan Intim / Penutup</label>
-          <input id="edSongIntim" type="text" value="${ed.songFramework?.closingWorship?.theological || ""}" class="w-full px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs" />
-        </div>
-      </div>
-
-      <div class="p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-3">
-        <div class="text-xs font-bold text-rpGold">Contoh Narasi WL</div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Opening</label>
-          <textarea id="edWlOpening" rows="2" class="w-full px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs">${ed.wlNarratives?.opening || ""}</textarea>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Transisi Praise & Penyembahan</label>
-          <textarea id="edWlPraise" rows="2" class="w-full px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs">${ed.wlNarratives?.praiseTransition || ""}</textarea>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold mb-1">Arah Sikap Hati Tim</label>
-          <input id="edHeart" type="text" value="${ed.teamHandout?.heartAttitude || "Percaya • Berserah • Bersyukur • Mengalami Anugerah • Taat"}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Dresscode Rekomendasi (Warna & Nuansa)</label>
-          <input id="edDresscode" type="text" value="${ed.dresscode?.palette || "Earth tone (cream, beige, cokelat, atau warna natural)"}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-      </div>
-
-      <div id="dresscodeDropZone"
-           ondragover="handleDresscodeDragOver(event)"
-           ondragleave="handleDresscodeDragLeave(event)"
-           ondrop="handleDresscodeDrop(event)"
-           class="p-3.5 rounded-2xl bg-black/25 border-2 border-dashed border-white/20 space-y-2 transition">
-        <div class="text-xs font-bold text-rpGold flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-1.5"><span>👗</span> <span>Upload Foto Contoh Dresscode</span></div>
-          <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-300 font-semibold">Support Drag & Drop</span>
-        </div>
-        <p class="text-[11px] opacity-75">Tarik & lepas beberapa foto sekaligus ke kotak ini, atau pilih lewat tombol di bawah (maksimal ${RP_DRESSCODE_MAX} foto). Di setlist, foto tampil utuh sesuai ukuran aslinya. Klik foto untuk memindahkannya ke urutan pertama.</p>
-        <div id="edDresscodeGallery" class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1 empty:hidden"></div>
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <label class="px-3.5 py-1.5 rounded-full bg-rpGold text-black font-bold text-xs cursor-pointer hover:brightness-105 inline-flex items-center gap-1 shadow">
-            <span>📷</span> <span>Pilih Foto (bisa beberapa)</span>
-            <input type="file" accept="image/*" multiple onchange="handleDresscodeImageUpload(this)" class="hidden" />
-          </label>
-          <span id="edDresscodeCount" class="text-[11px] opacity-75"></span>
-        </div>
-      </div>
-
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
-        <button onclick="saveEditEdifikasiSetlist('${schId}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Materi Edifikasi</button>
-      </div>
-    </div>
-  `);
-  window.__dresscodeEdit = { images: getDresscodeImages(ed.dresscode).slice(0, RP_DRESSCODE_MAX), busy: 0 };
-  renderDresscodeEditGallery();
-}
-
 const RP_DRESSCODE_MAX = 6;
 
 // `images` = daftar foto; `imageUrl` = foto utama (dipertahankan untuk data & versi aplikasi lama)
@@ -9471,7 +9286,7 @@ function layoutDresscodeCollage(box) {
 function openSetlistDresscodeZoomModal(schId, startIdx = 0) {
   const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
   const sl = ensureSetlistRecord(sch.id);
-  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const ed = getEdifikasiForView(sch.id);
   const images = getDresscodeImages(ed.dresscode);
   if (!images.length) return;
   const idx = Math.max(0, Math.min(startIdx, images.length - 1));
@@ -9587,139 +9402,7 @@ async function addDresscodeImageFiles(files) {
     edit.busy--;
     if (window.__dresscodeEdit === edit) renderDresscodeEditGallery();
   }
-  if (added && window.__dresscodeEdit === edit) showToast(`✓ ${added} foto siap. Klik Simpan Materi Edifikasi untuk menyimpan.`);
-}
-
-function saveEditEdifikasiSetlist(schId) {
-  if (window.__dresscodeEdit?.busy) return showToast('Tunggu sebentar, foto dresscode masih diunggah.');
-  const sl = ensureSetlistRecord(schId);
-  const ed = sl.edifikasi || JSON.parse(JSON.stringify(APP_STATE.DEFAULT_EDIFIKASI_WEEK1));
-
-  ed.themeMonth = document.getElementById("edThemeMonth").value.trim();
-  ed.subtheme = document.getElementById("edSubtheme").value.trim();
-  ed.subthemeDesc = document.getElementById("edSubthemeDesc").value.trim();
-  ed.mainVerse = document.getElementById("edMainVerse").value.trim();
-  ed.mainVerseQuote = document.getElementById("edVerseQuote").value.trim();
-  const suppStr = document.getElementById("edSupporting").value.trim();
-  ed.supportingVerses = suppStr ? suppStr.split(",").map(x => x.trim()).filter(Boolean) : [];
-
-  if (!ed.songFramework) ed.songFramework = { openingWorship: {}, praise: {}, closingWorship: {} };
-  ed.songFramework.openingWorship.theological = document.getElementById("edSongAwal").value.trim();
-  ed.songFramework.praise.theological = document.getElementById("edSongPraise").value.trim();
-  ed.songFramework.closingWorship.theological = document.getElementById("edSongIntim").value.trim();
-
-  if (!ed.wlNarratives) ed.wlNarratives = {};
-  ed.wlNarratives.opening = document.getElementById("edWlOpening").value.trim();
-  ed.wlNarratives.praiseTransition = document.getElementById("edWlPraise").value.trim();
-
-  if (!ed.teamHandout) ed.teamHandout = {};
-  ed.teamHandout.heartAttitude = document.getElementById("edHeart").value.trim();
-
-  if (!ed.dresscode) ed.dresscode = {};
-  ed.dresscode.palette = document.getElementById("edDresscode").value.trim();
-  if (window.__dresscodeEdit) {
-    ed.dresscode.images = window.__dresscodeEdit.images.slice();
-    ed.dresscode.imageUrl = ed.dresscode.images[0] || '';
-  }
-
-  delete ed.autoTheme;
-  sl.edifikasi = ed;
-  saveState();
-  closeModal();
-  renderCurrentView();
-  showToast("Materi edifikasi setlist berhasil diperbarui!");
-}
-
-// 3. MODUL EDIFIKASI BULANAN & UPLOAD FILE PRESENTASI PDF
-function openMonthlyEdifikasiModal() {
-  const outline = APP_STATE.MONTHLY_OUTLINE_TEXT || "";
-  openModal("Materi Edifikasi Bulanan — Desember 2026", `
-    <div class="space-y-4 text-xs sm:text-sm max-h-[78vh] overflow-y-auto pr-1">
-      <div class="p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 to-transparent border border-rpGold/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <span class="text-[10px] uppercase font-bold text-rpGold tracking-widest">Tema Bulanan</span>
-          <h3 class="text-base sm:text-lg font-extrabold text-white">${APP_STATE.monthlyTheme?.title || "GOD WITH US"}</h3>
-          <p class="text-xs opacity-75">${APP_STATE.monthlyTheme?.monthLabel || "Desember 2026"}</p>
-          <p class="text-xs opacity-75">General Outline 4 Minggu: 6 Des, 13 Des, 20 Des, 27 Des 2026</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          ${isRPM() ? `
-            <button onclick="closeModal(); openCreateMonthlyThemeModal();" class="gold-pill-btn px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5">
-              <span>✨</span> <span>+ Buat Tema Bulan Baru</span>
-            </button>
-            <label class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer border border-white/15 transition">
-              📤 Upload File PDF/PPT
-              <input type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,text/*" onchange="handleMonthlyDocUpload(this)" class="hidden" />
-            </label>
-          ` : ""}
-          <button onclick="downloadEdifikasiOutlineFile()" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">
-            📥 Download Materi (.txt)
-          </button>
-        </div>
-      </div>
-
-      ${APP_STATE.uploadedEdifikasiFile ? `
-        <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between text-xs">
-          <div class="flex items-center gap-2">
-            <span class="text-base">📄</span>
-            <div>
-              <div class="font-bold text-emerald-300">${APP_STATE.uploadedEdifikasiFile.name}</div>
-              <div class="opacity-70 text-[10px]">Tersedia untuk diunduh oleh seluruh tim</div>
-            </div>
-          </div>
-          <a href="${APP_STATE.uploadedEdifikasiFile.dataUrl}" download="${APP_STATE.uploadedEdifikasiFile.name}" class="px-3 py-1 rounded-full bg-emerald-500 text-black font-bold text-[11px]">Download File</a>
-        </div>
-      ` : ""}
-
-      <div class="space-y-1">
-        <div class="flex items-center justify-between">
-          <label class="block text-xs font-bold text-rpGold">Isi General Outline Edifikasi:</label>
-          ${isRPM() ? `<button onclick="enableEditMonthlyOutline()" id="btnEditMonthly" class="text-[11px] text-rpGold underline">Edit Teks Outline</button>` : ""}
-        </div>
-        <textarea id="monthlyOutlineArea" rows="14" ${isRPM() ? "" : "readonly"} class="w-full px-3.5 py-2.5 rounded-2xl bg-black/35 border border-white/15 font-mono text-xs leading-relaxed">${outline}</textarea>
-      </div>
-
-      ${isRPM() ? `
-        <div class="flex justify-end gap-2 pt-1">
-          <button onclick="saveMonthlyOutline()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Perubahan Teks</button>
-        </div>
-      ` : ""}
-    </div>
-  `);
-}
-
-function handleMonthlyDocUpload(input) {
-  if (input.files && input.files[0]) {
-    const file = input.files[0];
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      APP_STATE.uploadedEdifikasiFile = {
-        name: file.name,
-        dataUrl: e.target.result,
-        uploadedAt: new Date().toISOString()
-      };
-      saveState();
-      showToast("File presentasi edifikasi berhasil diunggah!");
-      openMonthlyEdifikasiModal();
-    };
-    reader.readAsDataURL(file);
-  }
-}
-
-function saveMonthlyOutline() {
-  const txt = document.getElementById("monthlyOutlineArea").value;
-  APP_STATE.MONTHLY_OUTLINE_TEXT = txt;
-  saveState();
-  showToast("Outline edifikasi bulanan berhasil disimpan!");
-}
-
-function downloadEdifikasiOutlineFile() {
-  const text = APP_STATE.MONTHLY_OUTLINE_TEXT || "Materi Edifikasi Royal Priesthood";
-  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "Materi_Edifikasi_Desember_2026_Royal_Priesthood.txt";
-  a.click();
+  if (added && window.__dresscodeEdit === edit) showToast(`✓ ${added} foto siap. Klik Simpan materi untuk menyimpan.`);
 }
 
 function getSongChords(song) {
@@ -9738,7 +9421,7 @@ function buildSetlistShareText(schId, mode = 'full') {
   const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
   const sl = ensureSetlistRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const ed = getEdifikasiForView(sch.id);
   const wls = (sch.assignments?.['Worship Leader'] || []).join(', ') || '-';
   const mds = (sch.assignments?.['Music Director'] || []).join(', ') || '-';
   const kbs = (sch.assignments?.['Keyboardist'] || []).join(', ') || '-';
@@ -9853,7 +9536,7 @@ async function buildSetlistPdf(schId, mode = 'full') {
   const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
   const sl = ensureSetlistRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const ed = getEdifikasiForView(sch.id);
   const names = role => (sch.assignments?.[role] || []).join(', ') || '-';
   const songs = sl.songs || [];
   const BAND = '#090C11';
@@ -10213,7 +9896,7 @@ function buildSoundBriefingText(schId) {
   const sl = ensureSetlistRecord(sch.id);
   const rd = ensureRundownRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const ed = getEdifikasiForView(sch.id);
 
   const wls = (sch.assignments?.['Worship Leader'] || []).join(', ') || '-';
   const mds = (sch.assignments?.['Music Director'] || []).join(', ') || '-';
@@ -10266,7 +9949,7 @@ function buildMultimediaBriefingText(schId) {
   const sl = ensureSetlistRecord(sch.id);
   const rd = ensureRundownRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const ed = getEdifikasiForView(sch.id);
   const mmCrew = (sch.assignments?.['Multimedia'] || [rd.crewSummary?.media || 'Tim MM']).join(', ');
 
   let txt = `*BRIEFING MULTIMEDIA, SLIDE & VIDEO — ROYAL PRIESTHOOD Digital HUB*\n`;
@@ -10314,7 +9997,7 @@ function buildTeamBriefingText(schId) {
   const sl = ensureSetlistRecord(sch.id);
   const rd = ensureRundownRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const ed = getEdifikasiForView(sch.id);
 
   const wls = (sch.assignments?.['Worship Leader'] || []).join(', ') || '-';
   const mds = (sch.assignments?.['Music Director'] || []).join(', ') || '-';
