@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="assets/edifikasi.css?v=1" />
   <script src="assets/edifikasi-parser.js?v=1"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=1"></script>
+  <script src="assets/edifikasi.js?v=2"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -9210,7 +9210,7 @@ function saveCreateNewSetlist() {
 }
 
 // 2. EDIT EDIFIKASI SETLIST MODAL (Filling Form Edifikasi Mingguan)
-const RP_DRESSCODE_MAX = 6;
+const RP_DRESSCODE_MAX = 10;
 
 // `images` = daftar foto; `imageUrl` = foto utama (dipertahankan untuk data & versi aplikasi lama)
 function getDresscodeImages(dc) {
@@ -9251,7 +9251,7 @@ function layoutDresscodeCollage(box) {
   const maxH = 440;
   const n = tiles.length;
   let best = null;
-  // Coba semua cara membagi foto menjadi baris (maks. 32 kombinasi), pilih yang paling seimbang
+  // Coba semua cara membagi foto menjadi baris (maks. 512 kombinasi), pilih yang paling seimbang
   for (let mask = 0; mask < (1 << (n - 1)); mask++) {
     const rows = [[tiles[0]]];
     for (let i = 1; i < n; i++) {
@@ -9271,6 +9271,7 @@ function layoutDresscodeCollage(box) {
     if (!best || cost < best.cost) best = { cost, sized };
   }
   box.querySelectorAll('[data-dc-break]').forEach(el => el.remove());
+  box.style.columnGap = `${gap}px`; // tetap dalam px; gap-2 (rem) membesar bersama ukuran teks dan membuat foto terakhir turun baris
   box.style.rowGap = '0'; // jarak antarbaris diatur oleh elemen pemisah di bawah
   best.sized.forEach(({ row, height }, r) => {
     row.forEach(t => { t.btn.style.width = `${Math.floor(height * t.img.naturalWidth / t.img.naturalHeight * 100) / 100}px`; });
