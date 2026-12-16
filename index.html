@@ -5560,7 +5560,7 @@ function renderRpmWorkflowDashboardContent() {
               <div class="text-xs font-bold mt-1.5 text-rpGoldSoft">WA 3-Pintu Otomatis</div>
               <div class="text-[10px] opacity-70 mt-1">Soundman • MM • All Team</div>
             </div>
-            <button onclick="openWhatsAppBriefingModal('${sch.id}')" class="w-full py-1.5 rounded-xl wa-green-btn font-extrabold text-[11px] shadow transition text-center">
+            <button onclick="openShareSetlistModal('${sch.id}', 'sound')" class="w-full py-1.5 rounded-xl wa-green-btn font-extrabold text-[11px] shadow transition text-center">
               📢 Kirim Briefing WA
             </button>
           </div>
@@ -8141,25 +8141,36 @@ function renderSetlistTab() {
       ` : ''}
       <div class="no-print apple-card p-5 sm:p-6 space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
+          <div class="min-w-0">
             <div class="text-xs uppercase tracking-widest text-rpGold font-bold">SETLIST IBADAH</div>
-            <h2 class="text-xl sm:text-2xl font-bold mt-0.5">${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})</h2>
-            <p class="text-xs opacity-75 mt-1">
-              Tema Bulanan: <strong>${ed.themeMonth || "GOD WITH US"}</strong>
-            </p>
+            <h2 class="text-xl sm:text-2xl font-bold mt-0.5">${sch.dateLabel} • ${br ? br.shortName : sch.branchId} <span class="text-base sm:text-lg font-semibold opacity-75">(${sch.time})</span></h2>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-xs">
+              <label class="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 font-semibold cursor-pointer focus-within:border-rpGold">
+                <span>Ganti jadwal</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                <select onchange="openSetlistForSchedule(this.value)" aria-label="Ganti jadwal setlist" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                  ${schOptions}
+                </select>
+              </label>
+              <span class="opacity-75">Tema Bulanan: <strong>${ed.themeMonth || "GOD WITH US"}</strong></span>
+            </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <select onchange="openSetlistForSchedule(this.value)" class="px-3.5 py-2 rounded-full bg-white/[0.07] border border-white/15 text-xs font-semibold">
-              ${schOptions}
-            </select>
-            ${rpmUser ? `<button onclick="openCreateNewSetlistModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ BUAT SETLIST BARU</button>` : ''}
-            ${rpmUser ? `<button onclick="openEditScheduleModal('${sch.id}')" class="px-4 py-2 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold border border-rpGold/30">✏️ EDIT FORMASI</button>` : ""}
-            <button onclick="openMonthlyEdifikasiModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">📖 EDIFIKASI BULANAN</button>
-            <button onclick="openWhatsAppBriefingModal('${sch.id}')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow"><span>📢</span> <span>Briefing WA (3-Pintu)</span></button>
-            <button onclick="printLyricsCompact()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold">PRINT LYRICS</button>
-            <button onclick="shareSetlistWhatsApp('${sch.id}')" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold">SHARE SETLIST</button>
-            <button onclick="goToRundownForSchedule('${sch.id}')" class="px-4 py-2 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold border border-rpGold/30">📋 BUKA RUNDOWN</button>
+          <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
+            <button onclick="openShareSetlistModal('${sch.id}')" class="col-span-2 gold-pill-btn px-5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap">SHARE SETLIST</button>
+            <button onclick="goToRundownForSchedule('${sch.id}')" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold whitespace-nowrap">BUKA RUNDOWN</button>
+            ${rpmUser ? `
+            <details data-menu class="relative">
+              <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5">
+                <span>LAINNYA</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </summary>
+              <div class="absolute right-0 top-full mt-2 z-30 w-56 p-1.5 apple-card-soft shadow-2xl text-sm font-semibold">
+                <button onclick="openCreateNewSetlistModal()" class="block w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10">Buat setlist baru</button>
+                <button onclick="openEditScheduleModal('${sch.id}')" class="block w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10">Edit formasi</button>
+                <button onclick="openMonthlyEdifikasiModal()" class="block w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10">Edifikasi bulanan</button>
+              </div>
+            </details>` : `<button onclick="openMonthlyEdifikasiModal()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold whitespace-nowrap">EDIFIKASI</button>`}
           </div>
         </div>
 
@@ -9500,11 +9511,6 @@ function downloadEdifikasiOutlineFile() {
   a.click();
 }
 
-function printLyricsCompact() {
-  document.getElementById('printSubMeta').textContent = 'PRINT LYRICS • Royal Priesthood MDC (1–2 Halaman Ringkas)';
-  window.print();
-}
-
 function getSongChords(song) {
   if (!song) return '';
   if (song.chords && String(song.chords).trim()) return String(song.chords).trim();
@@ -9559,7 +9565,7 @@ function buildSetlistShareText(schId, mode = 'full') {
       txt += `\n`;
     });
   } else {
-    txt += `🎵 *DAFTAR LAGU & LIRIK LENGKAP:*\n\n`;
+    txt += `${mode === 'chords' ? '🎸 *DAFTAR LAGU, CHORD & LIRIK:*' : '🎵 *DAFTAR LAGU & LIRIK LENGKAP:*'}\n\n`;
     songs.forEach((s, i) => {
       const vers = getSongVersions(s);
       txt += `━━━━━━━━━━━━━━━━━━\n`;
@@ -9573,7 +9579,10 @@ function buildSetlistShareText(schId, mode = 'full') {
       } else if (s.youtubeUrl) {
         txt += `• *Referensi:* ${s.youtubeUrl}\n`;
       }
-      txt += `\n*Lirik Lagu:*\n${buildLyricsOnlyText(s.lyrics) || '_(Lirik belum diisi)_'}\n\n`;
+      const body = mode === 'chords' ? decodeHtmlTextEntities(s.lyrics || '').replace(/^\s*\n|\s+$/g, '') : buildLyricsOnlyText(s.lyrics);
+      // Blok monospace WhatsApp menjaga posisi chord tetap sejajar dengan lirik
+      const bodyTxt = !body ? '_(Lirik belum diisi)_' : (mode === 'chords' ? '```' + body + '```' : body);
+      txt += `\n*${mode === 'chords' ? 'Chord & Lirik' : 'Lirik Lagu'}:*\n${bodyTxt}\n\n`;
     });
   }
 
@@ -9619,14 +9628,13 @@ function loadLogoForPdf(src, bg) {
 }
 
 // Font bawaan PDF hanya mendukung karakter Latin; emoji & simbol lain dibuang.
-function pdfSafeText(str) {
-  return decodeHtmlTextEntities(String(str ?? ''))
+function pdfSafeText(str, keepSpacing = false) {
+  const out = decodeHtmlTextEntities(String(str ?? ''))
     .replace(/♯/g, '#').replace(/♭/g, 'b')
     .replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...')
     .normalize('NFC')
-    .replace(/[^\n\x20-\x7E -ÿ•]/g, ch => ch.normalize('NFD').replace(/[^\x20-\x7E]/g, ''))
-    .replace(/[^\S\n]{2,}/g, ' ')
-    .trim();
+    .replace(/[^\n\x20-\x7E -ÿ•]/g, ch => ch.normalize('NFD').replace(/[^\x20-\x7E]/g, ''));
+  return keepSpacing ? out.trimEnd() : out.replace(/[^\S\n]{2,}/g, ' ').trim();
 }
 
 async function buildSetlistPdf(schId, mode = 'full') {
@@ -9647,6 +9655,7 @@ async function buildSetlistPdf(schId, mode = 'full') {
   const W = 210, H = 297, M = 14, HEAD = 27, FOOT = 19, GAP = 9;
   const TOP = HEAD + 9, BOTTOM = H - FOOT - 7;
   const full = mode !== 'compact';
+  const withChords = mode === 'chords';
   const cols = full ? 2 : 1;
   const colW = (W - M * 2 - GAP * (cols - 1)) / cols;
   const GOLD = [177, 123, 42], INK = [17, 20, 26], MUTED = [102, 108, 118];
@@ -9767,6 +9776,43 @@ async function buildSetlistPdf(schId, mode = 'full') {
     const LH = 10.5 * PT * 1.28;
     const lyricText = buildLyricsOnlyText(s.lyrics);
     const stanzas = lyricText ? lyricText.split(/\n{2,}/) : ['(Lirik belum diisi)'];
+    if (withChords) {
+      const stripInline = raw => pdfSafeText(String(raw).replace(/\t/g, '    '), true);
+      const chordStanzas = decodeHtmlTextEntities(s.lyrics || '').split(/\r?\n\s*\r?\n/).map(st => st.split(/\r?\n/).filter(l => l.trim()).map(raw => {
+        const lab = /^\[([^\]]+)\]$/.exec(raw.trim());
+        if (lab && !RP_CHORD_TOKEN_RE.test(lab[1].trim())) return { label: true, t: pdfSafeText(lab[1]).toUpperCase() };
+        return { t: stripInline(raw), chord: isMusicNotationLine(raw) };
+      })).filter(st => st.length);
+      if (!chordStanzas.length) chordStanzas.push([{ t: '(Lirik belum diisi)' }]);
+      // Courier: semua huruf selebar 0,6 em, jadi chord tetap tepat di atas liriknya
+      const longest = Math.max(...chordStanzas.flat().filter(r => !r.label).map(r => r.t.length), 1);
+      const size = Math.max(6, Math.min(9.5, colW / (longest * 0.6 * PT)));
+      const maxChars = Math.floor(colW / (size * 0.6 * PT) + 0.01);
+      const lh = size * PT * 1.3;
+      const mono = row => {
+        doc.setFont('courier', row.chord ? 'bold' : 'normal');
+        doc.setFontSize(size);
+        doc.setTextColor(...(row.chord ? GOLD : INK));
+      };
+      chordStanzas.forEach(st => {
+        const rows = st.flatMap(row => {
+          if (row.label || row.t.length <= maxChars) return [row];
+          const parts = [];
+          for (let k = 0; k < row.t.length; k += maxChars) parts.push({ ...row, t: row.t.slice(k, k + maxChars) });
+          return parts;
+        });
+        const blockH = rows.length * lh;
+        if (blockH <= BOTTOM - TOP) need(blockH);
+        rows.forEach(row => {
+          need(row.chord || row.label ? lh * 2 : lh);
+          if (row.label) font(8.5, 'bold', INK); else mono(row);
+          doc.text(row.t, x(), y);
+          y += lh;
+        });
+        y += 2.6;
+      });
+      return;
+    }
     stanzas.forEach(st => {
       const rows = [];
       st.split('\n').forEach(raw => {
@@ -9829,7 +9875,7 @@ async function buildSetlistPdf(schId, mode = 'full') {
   }
 
   const slug = t => pdfSafeText(t).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const filename = ['Setlist', slug(sch.date || sch.dateLabel), slug(br ? br.shortName : sch.branchId), full ? 'Lirik' : 'Ringkas'].filter(Boolean).join('-') + '.pdf';
+  const filename = ['Setlist', slug(sch.date || sch.dateLabel), slug(br ? br.shortName : sch.branchId), withChords ? 'Lirik-Chord' : (full ? 'Lirik' : 'Ringkas')].filter(Boolean).join('-') + '.pdf';
   return { doc, filename };
 }
 
@@ -9855,43 +9901,46 @@ async function downloadShareSetlistPdf() {
 window.__shareSetlistSchId = null;
 window.__shareSetlistMode = 'full';
 
+// Satu pintu untuk semua format berbagi: setlist (WA/PDF) & briefing per tim (WA)
+const RP_SHARE_FORMATS = {
+  full: { group: 'Setlist', icon: '🎵', label: 'Lirik Saja', desc: 'Lirik bersih tanpa chord', pdf: true, build: id => buildSetlistShareText(id, 'full') },
+  chords: { group: 'Setlist', icon: '🎸', label: 'Lirik + Chord', desc: 'Untuk pemusik, siap cetak', pdf: true, build: id => buildSetlistShareText(id, 'chords') },
+  compact: { group: 'Setlist', icon: '📋', label: 'Ringkas', desc: 'Urutan lagu, key & link', pdf: true, build: id => buildSetlistShareText(id, 'compact') },
+  sound: { group: 'Briefing Tim', icon: '🎛️', label: 'Tim Sound', desc: 'Key, mic lead & soundcheck', build: id => buildSoundBriefingText(id) },
+  multimedia: { group: 'Briefing Tim', icon: '🖥️', label: 'Tim Multimedia', desc: 'Lirik slide & cue video', build: id => buildMultimediaBriefingText(id) },
+  team: { group: 'Briefing Tim', icon: '👥', label: 'Tim Pelayan', desc: 'Formasi, dresscode & rundown', build: id => buildTeamBriefingText(id) }
+};
+
 function switchShareSetlistMode(mode) {
-  window.__shareSetlistMode = mode === 'compact' ? 'compact' : 'full';
-  const schId = window.__shareSetlistSchId;
+  const fmt = RP_SHARE_FORMATS[mode] ? mode : 'full';
+  window.__shareSetlistMode = fmt;
   const txtArea = document.getElementById('shareSetlistTextOutput');
-  const modeHint = document.getElementById('shareSetlistModeHint');
-  const lenHint = document.getElementById('shareSetlistLenHint');
-  if (!txtArea || !schId) return;
-
-  const text = buildSetlistShareText(schId, window.__shareSetlistMode);
+  if (!txtArea || !window.__shareSetlistSchId) return;
+  const text = RP_SHARE_FORMATS[fmt].build(window.__shareSetlistSchId);
   txtArea.value = text;
+  txtArea.scrollTop = 0;
 
-  if (modeHint) {
-    modeHint.textContent = window.__shareSetlistMode === 'compact'
-      ? '📋 Versi Ringkas: Urutan lagu, Key, Kunci/Chord, Lead, Nuansa, Tujuan & Link YouTube (tanpa lirik).'
-      : '🎵 Versi Lengkap: Nada Dasar (Key), Referensi YouTube & lirik lengkap seluruh lagu (tanpa chord & number notation).';
-  }
+  const lenHint = document.getElementById('shareSetlistLenHint');
   if (lenHint) {
-    lenHint.innerHTML = text.length > 3500
-      ? `<span class="text-amber-300 font-semibold">⚠️ Teks ${text.length} karakter — jika terpotong saat klik Kirim WA, gunakan tombol 📋 Salin Teks lalu tempel langsung di WhatsApp.</span>`
-      : `<span class="opacity-70">Panjang pesan: ${text.length} karakter • Siap dikirim ke WA Group atau disalin.</span>`;
+    lenHint.textContent = text.length > 3500
+      ? `Pesan cukup panjang (${text.length} karakter). Jika terpotong di WhatsApp, pakai Salin Teks${RP_SHARE_FORMATS[fmt].pdf ? ' atau Download PDF' : ''}.`
+      : '';
   }
-
-  ['full', 'compact'].forEach(m => {
-    const btn = document.getElementById(`shareSetlistBtn_${m}`);
-    if (!btn) return;
-    if (m === window.__shareSetlistMode) {
-      btn.className = 'px-3.5 py-2 rounded-xl bg-rpGold text-black font-extrabold text-xs transition shadow flex items-center gap-1.5 shrink-0';
-    } else {
-      btn.className = 'px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 text-xs font-semibold transition flex items-center gap-1.5 shrink-0';
-    }
+  document.querySelectorAll('[data-setlist-pdf-btn]').forEach(b => b.classList.toggle('hidden', !RP_SHARE_FORMATS[fmt].pdf));
+  document.querySelectorAll('[data-share-format]').forEach(btn => {
+    const on = btn.getAttribute('data-share-format') === fmt;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.classList.toggle('border-rpGold', on);
+    btn.classList.toggle('bg-rpGold/15', on);
+    btn.classList.toggle('border-white/10', !on);
+    btn.classList.toggle('bg-white/[0.04]', !on);
   });
 }
 
 function copyShareSetlistText() {
   const txtArea = document.getElementById('shareSetlistTextOutput');
   if (!txtArea) return;
-  copyTextToClipboard(txtArea.value, 'Teks setlist berhasil disalin! Silakan tempel ke WhatsApp.');
+  copyTextToClipboard(txtArea.value, 'Teks berhasil disalin! Silakan tempel ke WhatsApp.');
 }
 
 function sendShareSetlistWhatsApp() {
@@ -9900,72 +9949,50 @@ function sendShareSetlistWhatsApp() {
   window.open(`https://wa.me/?text=${encodeURIComponent(txtArea.value)}`, '_blank', 'noopener,noreferrer');
 }
 
-function shareSetlistWhatsApp(schId, defaultMode = 'full') {
+function openShareSetlistModal(schId, format = 'full') {
   const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
   window.__shareSetlistSchId = sch.id;
-  window.__shareSetlistMode = defaultMode === 'compact' ? 'compact' : 'full';
-  const initialText = buildSetlistShareText(sch.id, window.__shareSetlistMode);
 
-  openModal('📲 Bagikan Setlist Ibadah (WA / PDF)', `
+  const groupHtml = group => `
+    <div>
+      <div class="text-[11px] font-bold opacity-70 mb-1.5">${group}</div>
+      <div class="grid grid-cols-3 gap-2">
+        ${Object.entries(RP_SHARE_FORMATS).filter(([, f]) => f.group === group).map(([id, f]) => `
+          <button type="button" data-share-format="${id}" onclick="switchShareSetlistMode('${id}')" class="text-left p-2.5 sm:p-3 rounded-xl border border-white/10 bg-white/[0.04] hover:border-rpGold/60 transition min-w-0">
+            <div class="text-base leading-none">${f.icon}</div>
+            <div class="text-xs font-bold mt-1.5 leading-tight">${f.label}</div>
+            <div class="hidden sm:block text-[11px] opacity-65 mt-0.5 leading-snug">${f.desc}</div>
+          </button>`).join('')}
+      </div>
+    </div>`;
+
+  openModal('Share Setlist', `
     <div class="space-y-4 text-xs sm:text-sm">
-      <div class="apple-card-soft p-3.5 border border-rpGold/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div class="text-[10px] font-bold text-rpGold uppercase tracking-widest">Setlist yang Dibagikan</div>
-          <div class="font-extrabold text-sm text-white mt-0.5">${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})</div>
-          <div class="text-xs opacity-75">Tema: <strong>${APP_STATE.monthlyTheme.title}</strong></div>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5 sm:shrink-0">
-          <button type="button" onclick="copyShareSetlistText()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition flex items-center gap-1">
-            <span>📋</span><span>Salin Teks</span>
-          </button>
-          <button type="button" data-setlist-pdf-btn onclick="downloadShareSetlistPdf()" class="px-3.5 py-2 rounded-xl bg-rpGold text-black text-xs font-extrabold transition shadow flex items-center gap-1.5">
-            <span>📄</span><span>Download PDF</span>
-          </button>
-          <button type="button" onclick="sendShareSetlistWhatsApp()" class="px-4 py-2 rounded-xl wa-green-btn text-xs font-bold transition shadow flex items-center gap-1.5">
-            <span>📲</span><span>Kirim WA</span>
-          </button>
-        </div>
+      <div class="font-bold text-sm">${escapeHtml(sch.dateLabel)} • ${escapeHtml(br ? br.shortName : sch.branchId)} <span class="font-normal opacity-70">(${escapeHtml(sch.time)})</span></div>
+      ${groupHtml('Setlist')}
+      ${groupHtml('Briefing Tim')}
+      <div>
+        <textarea id="shareSetlistTextOutput" rows="9" aria-label="Pratinjau pesan" class="w-full p-3.5 rounded-2xl bg-black/40 border border-white/15 font-mono text-xs leading-relaxed text-gray-200 focus:outline-none focus:border-rpGold resize-y"></textarea>
+        <div id="shareSetlistLenHint" class="text-[11px] text-amber-300 empty:hidden"></div>
       </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="shareSetlistBtn_full" type="button" onclick="switchShareSetlistMode('full')" class="px-3.5 py-2 rounded-xl ${window.__shareSetlistMode === 'full' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80 font-semibold'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
-          <span>🎵</span><span>Versi Lengkap (Lirik)</span>
-        </button>
-        <button id="shareSetlistBtn_compact" type="button" onclick="switchShareSetlistMode('compact')" class="px-3.5 py-2 rounded-xl ${window.__shareSetlistMode === 'compact' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80 font-semibold'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
-          <span>📋</span><span>Versi Ringkas</span>
-        </button>
-      </div>
-
-      <div class="space-y-1.5">
-        <div id="shareSetlistModeHint" class="text-xs font-bold text-rpGoldSoft">
-          ${window.__shareSetlistMode === 'compact'
-            ? '📋 Versi Ringkas: Urutan lagu, Key, Kunci/Chord, Lead, Nuansa, Tujuan & Link YouTube (tanpa lirik).'
-            : '🎵 Versi Lengkap: Nada Dasar (Key), Referensi YouTube & lirik lengkap seluruh lagu (tanpa chord & number notation).'}
-        </div>
-        <textarea id="shareSetlistTextOutput" rows="12" class="w-full p-3.5 rounded-2xl bg-black/40 border border-white/15 font-mono text-xs leading-relaxed text-gray-200 focus:outline-none focus:border-rpGold resize-y">${initialText}</textarea>
-        <div id="shareSetlistLenHint" class="text-[11px]">
-          ${initialText.length > 3500
-            ? `<span class="text-amber-300 font-semibold">⚠️ Teks ${initialText.length} karakter — jika terpotong saat klik Kirim WA, gunakan tombol 📋 Salin Teks lalu tempel langsung di WhatsApp.</span>`
-            : `<span class="opacity-70">Panjang pesan: ${initialText.length} karakter • Siap dikirim ke WA Group atau disalin.</span>`}
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/10">
-        <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold">Tutup</button>
-        <button type="button" onclick="copyShareSetlistText()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5">
-          <span>📋</span><span>Salin Teks</span>
-        </button>
-        <button type="button" data-setlist-pdf-btn onclick="downloadShareSetlistPdf()" class="px-4 py-2 rounded-xl bg-rpGold text-black text-xs font-extrabold transition shadow flex items-center gap-1.5">
-          <span>📄</span><span>Download PDF</span>
-        </button>
-        <button type="button" onclick="sendShareSetlistWhatsApp()" class="px-5 py-2 rounded-xl wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow">
-          <span>📲</span><span>Buka WhatsApp</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-white/10">
+        <button type="button" onclick="copyShareSetlistText()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold whitespace-nowrap">Salin Teks</button>
+        <button type="button" data-setlist-pdf-btn onclick="downloadShareSetlistPdf()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-rpGold text-black text-xs font-extrabold whitespace-nowrap">Download PDF</button>
+        <button type="button" onclick="sendShareSetlistWhatsApp()" class="basis-full sm:basis-auto px-5 py-2.5 rounded-xl wa-green-btn text-xs font-bold whitespace-nowrap">Kirim via WhatsApp</button>
       </div>
     </div>
   `);
+  switchShareSetlistMode(format);
 }
+
+// Tutup menu dropdown saat klik di luar atau setelah memilih item
+document.addEventListener('click', ev => {
+  document.querySelectorAll('details[data-menu][open]').forEach(d => {
+    const summary = d.querySelector('summary');
+    if (!(summary && summary.contains(ev.target))) d.removeAttribute('open');
+  });
+});
 
 // ----------------------------------------------------
 // PUSAT BRIEFING WHATSAPP 3-PINTU (SOUND • MULTIMEDIA • TIM)
@@ -10137,130 +10164,6 @@ function buildTeamBriefingText(schId) {
   txt += `_Mari melayani Tuhan dan jemaat dengan sukacita dan urapan Roh Kudus! Sampai bertemu di ibadah._`;
   return txt;
 }
-
-window.__activeBriefingChannel = 'sound';
-window.__activeBriefingSchId = null;
-
-function switchBriefingChannel(channel) {
-  window.__activeBriefingChannel = channel;
-  const schId = window.__activeBriefingSchId;
-  const txtArea = document.getElementById('briefingTextOutput');
-  const previewTitle = document.getElementById('briefingPreviewTitle');
-  if (!txtArea) return;
-
-  let text = '';
-  let title = '';
-  if (channel === 'sound') {
-    text = buildSoundBriefingText(schId);
-    title = '🎛️ Paket Briefing Khusus Soundman & Audio (Key, Lead Vocal Mic, Nuansa, Line Check)';
-  } else if (channel === 'multimedia') {
-    text = buildMultimediaBriefingText(schId);
-    title = '🖥️ Paket Briefing Multimedia & Slide (Urutan Lagu, Lirik Bersih, Countdown & Video Cues)';
-  } else {
-    text = buildTeamBriefingText(schId);
-    title = '👥 Paket Briefing Seluruh Tim Pelayan (Formasi Roster, Dresscode, Jam Doa & Rundown)';
-  }
-
-  txtArea.value = text;
-  if (previewTitle) previewTitle.textContent = title;
-
-  ['sound', 'multimedia', 'team'].forEach(c => {
-    const btn = document.getElementById(`briefingTabBtn_${c}`);
-    if (btn) {
-      if (c === channel) {
-        btn.className = 'px-3.5 py-2 rounded-xl bg-rpGold text-black font-extrabold text-xs transition shadow flex items-center gap-1.5 shrink-0';
-      } else {
-        btn.className = 'px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/80 text-xs font-semibold transition flex items-center gap-1.5 shrink-0';
-      }
-    }
-  });
-}
-
-function copyCurrentBriefingText() {
-  const txtArea = document.getElementById('briefingTextOutput');
-  if (!txtArea) return;
-  navigator.clipboard.writeText(txtArea.value).then(() => {
-    showToast('Teks briefing berhasil disalin ke clipboard!');
-  }).catch(() => {
-    txtArea.select();
-    document.execCommand('copy');
-    showToast('Teks briefing berhasil disalin!');
-  });
-}
-
-function sendCurrentBriefingWhatsApp() {
-  const txtArea = document.getElementById('briefingTextOutput');
-  if (!txtArea || !txtArea.value) return;
-  const url = `https://wa.me/?text=${encodeURIComponent(txtArea.value)}`;
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
-
-function openWhatsAppBriefingModal(schId, activeTab = 'sound') {
-  const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
-  window.__activeBriefingSchId = sch.id;
-  window.__activeBriefingChannel = activeTab || 'sound';
-  const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-
-  const initialText = activeTab === 'multimedia'
-    ? buildMultimediaBriefingText(sch.id)
-    : (activeTab === 'team' ? buildTeamBriefingText(sch.id) : buildSoundBriefingText(sch.id));
-
-  const initialTitle = activeTab === 'multimedia'
-    ? '🖥️ Paket Briefing Multimedia & Slide (Urutan Lagu, Lirik Bersih, Countdown & Video Cues)'
-    : (activeTab === 'team'
-      ? '👥 Paket Briefing Seluruh Tim Pelayan (Formasi Roster, Dresscode, Jam Doa & Rundown)'
-      : '🎛️ Paket Briefing Khusus Soundman & Audio (Key, Lead Vocal Mic, Nuansa, Line Check)');
-
-  openModal('📢 Pusat Briefing WhatsApp (Sound • Multimedia • Tim)', `
-    <div class="space-y-4 text-xs sm:text-sm">
-      <div class="apple-card-soft p-4 border border-rpGold/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div>
-          <div class="text-[10px] font-bold text-rpGold uppercase tracking-widest">Target Jadwal Pelayanan</div>
-          <div class="font-extrabold text-sm sm:text-base text-white mt-0.5">${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})</div>
-          <div class="text-xs opacity-75 mt-0.5">Tema: <strong>${APP_STATE.monthlyTheme.title}</strong></div>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button onclick="copyCurrentBriefingText()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition flex items-center gap-1">
-            <span>📋</span> <span>Salin Teks</span>
-          </button>
-          <button onclick="sendCurrentBriefingWhatsApp()" class="px-4 py-2 rounded-xl wa-green-btn text-xs font-bold transition shadow flex items-center gap-1.5">
-            <span>📲</span> <span>Kirim via WA</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- 3 Channels Tabs -->
-      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        <button id="briefingTabBtn_sound" onclick="switchBriefingChannel('sound')" class="px-3.5 py-2 rounded-xl ${activeTab === 'sound' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
-          <span>🎛️</span> <span>1. Tim Soundman</span>
-        </button>
-        <button id="briefingTabBtn_multimedia" onclick="switchBriefingChannel('multimedia')" class="px-3.5 py-2 rounded-xl ${activeTab === 'multimedia' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
-          <span>🖥️</span> <span>2. Tim Multimedia</span>
-        </button>
-        <button id="briefingTabBtn_team" onclick="switchBriefingChannel('team')" class="px-3.5 py-2 rounded-xl ${activeTab === 'team' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
-          <span>👥</span> <span>3. Grup Tim Pelayan</span>
-        </button>
-      </div>
-
-      <div>
-        <div id="briefingPreviewTitle" class="text-xs font-bold text-rpGoldSoft mb-1.5">${initialTitle}</div>
-        <textarea id="briefingTextOutput" rows="12" class="w-full p-3.5 rounded-2xl bg-black/40 border border-white/15 font-mono text-xs leading-relaxed text-gray-200 focus:outline-none focus:border-rpGold resize-y" readonly>${initialText}</textarea>
-        <div class="text-[11px] opacity-60 mt-1">Format pesan di atas sudah disesuaikan dengan standar markdown WhatsApp (*tebal*, _miring_). Anda dapat langsung mengklik tombol Kirim via WA atau Salin Teks.</div>
-      </div>
-
-      <div class="flex items-center justify-between pt-3 border-t border-white/10">
-        <span class="text-xs opacity-60">Royal Priesthood MDC Service Orchestration</span>
-        <div class="flex items-center gap-2">
-          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold">Tutup</button>
-          <button onclick="sendCurrentBriefingWhatsApp()" class="px-5 py-2 rounded-xl wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow">
-            <span>📲</span> <span>Buka WhatsApp Sekarang</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  `);
-}
-
 
 // 4. SONG BANK (LAGU CEPAT / LAGU LAMBAT, LYRIC-SENSITIVE SEARCH, HISTORY OF WL + KEY USED)
 const RP_WORSHIP_CONTRACTIONS = {
@@ -11437,7 +11340,7 @@ function renderRundownTab() {
               <button onclick="openAddRundownRowModal('${sch.id}')" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">+ Segmen</button>
               <button onclick="openEditRundownMetaModal('${sch.id}')" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">Info Liturgi & Crew</button>
             ` : ''}
-            <button onclick="openWhatsAppBriefingModal('${sch.id}')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold transition flex items-center gap-1.5 shadow">
+            <button onclick="openShareSetlistModal('${sch.id}', 'sound')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold transition flex items-center gap-1.5 shadow">
               <span>📢</span> <span>Kirim Briefing WA (Sound/MM/Tim)</span>
             </button>
             <button onclick="printServiceRundown()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold">Print Rundown</button>
