@@ -8032,37 +8032,30 @@ function renderSetlistTab() {
     const songKey = `song:${sch.id}:${song.id}`;
     return `
       <div class="apple-card-soft p-4 sm:p-5 space-y-3.5 border border-white/[0.09] lyrics-print-item">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none" onclick="toggleSlSection('${escapeJsArg(songKey)}', false, event)" title="Klik untuk buka/tutup detail lagu">
-          <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+        <div class="flex flex-wrap sm:flex-nowrap items-stretch gap-x-3 gap-y-3 sm:gap-x-5 cursor-pointer select-none" onclick="toggleSlSection('${escapeJsArg(songKey)}', false, event)">
             <!-- KIRI: peringkat + kontrol urutan (gaya tangga lagu) -->
-            <div class="flex flex-col items-center shrink-0 w-11">
-              ${editable ? `<button type="button" onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', -1)" ${idx === 0 ? 'disabled' : ''} class="no-print w-11 h-8 rounded-lg flex items-center justify-center text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-20 disabled:cursor-not-allowed transition" title="Naikkan urutan lagu" aria-label="Naikkan urutan ${escapeHtml(song.title)}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>` : ''}
+            <div class="flex flex-col items-center justify-center shrink-0 w-10">
+              ${editable ? `<button type="button" onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', -1)" ${idx === 0 ? 'disabled' : ''} class="no-print w-10 h-9 rounded-lg flex items-center justify-center text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-20 disabled:cursor-not-allowed transition" title="Naikkan urutan lagu" aria-label="Naikkan urutan ${escapeHtml(song.title)}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>` : ''}
               <span class="text-2xl sm:text-3xl font-extrabold leading-none tabular-nums py-0.5" title="Lagu ke-${idx + 1}">${idx + 1}</span>
-              ${editable ? `<button type="button" onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', 1)" ${idx === (sl.songs || []).length - 1 ? 'disabled' : ''} class="no-print w-11 h-8 rounded-lg flex items-center justify-center text-rose-400 hover:bg-rose-500/20 disabled:opacity-20 disabled:cursor-not-allowed transition" title="Turunkan urutan lagu" aria-label="Turunkan urutan ${escapeHtml(song.title)}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button>` : ''}
+              ${editable ? `<button type="button" onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', 1)" ${idx === (sl.songs || []).length - 1 ? 'disabled' : ''} class="no-print w-10 h-9 rounded-lg flex items-center justify-center text-rose-400 hover:bg-rose-500/20 disabled:opacity-20 disabled:cursor-not-allowed transition" title="Turunkan urutan lagu" aria-label="Turunkan urutan ${escapeHtml(song.title)}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button>` : ''}
             </div>
-            <!-- KEY besar supaya langsung terbaca -->
-            <div class="shrink-0 min-w-[4.5rem] sm:min-w-[5.5rem] px-2 py-1.5 rounded-2xl bg-rpGold text-black text-center shadow" title="Nada dasar: ${escapeHtml(effKey)}">
-              <div class="text-[10px] font-extrabold tracking-widest leading-none">KEY</div>
-              <div class="${String(effKey).length > 3 ? 'text-base' : 'text-2xl sm:text-3xl'} font-black leading-tight whitespace-nowrap">${escapeHtml(effKey)}</div>
-              ${prefs.semitones !== 0 ? `<div class="text-[10px] font-bold leading-none whitespace-nowrap">Asli: ${escapeHtml(baseKey)}</div>` : ''}
+            <!-- COVER: elemen utama; cover persegi tampil utuh di atas latar blur -->
+            <div class="no-print relative flex-1 sm:flex-none min-w-0 sm:w-56 lg:w-64 aspect-video self-center rounded-2xl overflow-hidden border border-white/10 bg-black/40 shadow-lg">
+              ${/ytimg\.com|img\.youtube\.com/i.test(thumb) ? '' : `<img src="${escapeHtml(thumb)}" alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-60" onerror="this.remove();" />`}
+              <img src="${escapeHtml(thumb)}" alt="Cover ${escapeHtml(song.title)}" class="absolute inset-0 w-full h-full ${/ytimg\.com|img\.youtube\.com/i.test(thumb) ? 'object-cover' : 'object-contain'}" onerror="this.onerror=null;this.src=APP_ASSETS.HERO_BANNER;" />
             </div>
-            <img src="${escapeHtml(thumb)}" alt="" class="no-print hidden sm:block w-16 h-16 rounded-xl object-cover border border-white/10 shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
-            <div class="min-w-0">
+            <div class="basis-full sm:basis-0 sm:flex-1 min-w-0 flex flex-col justify-center gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-bold uppercase">${escapeHtml(song.segment || "Pujian")}</span>
-                <span class="text-[11px] opacity-75">Lead: <strong>${escapeHtml(song.leadBy || "-")}</strong></span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rpGold text-black leading-none whitespace-nowrap" title="Nada dasar: ${escapeHtml(effKey)}"><span class="text-[10px] font-bold tracking-wider">KEY</span><span class="text-lg font-black leading-none">${escapeHtml(effKey)}</span></span>
+                ${prefs.semitones !== 0 ? `<span class="text-[11px] opacity-75 whitespace-nowrap">Asli: <strong>${escapeHtml(baseKey)}</strong></span>` : ''}
+                <span class="px-2.5 py-1 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-bold uppercase whitespace-nowrap">${escapeHtml(song.segment || "Pujian")}</span>
+                <span class="text-xs opacity-75 whitespace-nowrap">Lead: <strong>${escapeHtml(song.leadBy || "-")}</strong></span>
               </div>
-              <h4 class="text-base sm:text-lg font-bold mt-1">${escapeHtml(song.title)}${meta.artist ? ` <span class="text-xs font-normal opacity-70">— ${escapeHtml(meta.artist)}</span>` : ''}</h4>
-              <div class="text-xs opacity-75">Nuansa: <strong>${escapeHtml(song.nuance || "-")}</strong>${(song.comments || []).length ? ` <span class="no-print ml-1 opacity-80">• 💬 ${(song.comments || []).length}</span>` : ''}</div>
-              <button type="button" data-sl-toggle class="no-print mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold transition">
-                <span data-sl-label="${escapeHtml(songKey)}">${isSlSectionOpen(songKey, false) ? 'Tutup Lirik & Chord' : 'Lihat Lirik & Chord'}</span>
-                <svg data-sl-chevron="${escapeHtml(songKey)}" class="w-3.5 h-3.5 transition-transform duration-200 ${isSlSectionOpen(songKey, false) ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <div class="no-print flex flex-wrap items-center gap-1.5">
-            ${(function() {
+              <div>
+                <h4 class="text-lg sm:text-xl font-bold leading-snug break-words">${escapeHtml(song.title)}</h4>
+                <div class="text-xs opacity-75 mt-0.5 leading-relaxed">${meta.artist ? `${escapeHtml(meta.artist)} • ` : ''}Nuansa: <strong>${escapeHtml(song.nuance || "-")}</strong>${(song.comments || []).length ? ` <span class="no-print">• 💬 ${(song.comments || []).length}</span>` : ''}</div>
+              </div>
+              <div class="no-print flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar [&>a]:shrink-0 [&>a]:whitespace-nowrap empty:hidden">${(function() {
               const vers = getSongVersions(song);
               const spVers = getSongSpotifyVersions(song);
               const ytPills = vers.length > 0
@@ -8070,12 +8063,20 @@ function renderSetlistTab() {
                 : (song.youtubeUrl ? `<a href="${escapeHtml(song.youtubeUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">YouTube ↗</a>` : '');
               const spPills = spVers.map(v => `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-[11px] font-semibold text-emerald-300 flex items-center gap-1 border border-emerald-400/25">🎧 ${escapeHtml(v.label)} ↗</a>`).join('');
               return ytPills + spPills;
-            })()}
-            ${editable ? `
-              <button onclick="openEditSetlistSongModal('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">Edit</button>
-              <button onclick="deleteSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-bold">Hapus</button>
-            ` : ""}
-          </div>
+            })()}</div>
+              <div class="no-print flex flex-wrap items-center gap-1.5">
+                <button type="button" data-sl-toggle class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold whitespace-nowrap transition">
+                  <span data-sl-label="${escapeHtml(songKey)}">${isSlSectionOpen(songKey, false) ? 'Tutup Lirik & Chord' : 'Lihat Lirik & Chord'}</span>
+                  <svg data-sl-chevron="${escapeHtml(songKey)}" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isSlSectionOpen(songKey, false) ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                ${editable ? `
+                  <span class="ml-auto inline-flex items-center gap-1.5">
+                    <button onclick="openEditSetlistSongModal('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">Edit</button>
+                    <button onclick="deleteSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-bold">Hapus</button>
+                  </span>
+                ` : ''}
+              </div>
+            </div>
         </div>
 
         <div ${slBodyAttrs(songKey, false, 'space-y-3.5')}>
