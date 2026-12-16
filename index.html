@@ -9339,7 +9339,7 @@ function openEditEdifikasiSetlistModal(schId) {
           <div class="flex items-center gap-1.5"><span>👗</span> <span>Upload Foto Contoh Dresscode</span></div>
           <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-300 font-semibold">Support Drag & Drop</span>
         </div>
-        <p class="text-[11px] opacity-75">Tarik & lepas beberapa foto sekaligus ke kotak ini, atau pilih lewat tombol di bawah (maksimal ${RP_DRESSCODE_MAX} foto). Foto pertama tampil paling besar di kolase; klik foto lain untuk menjadikannya yang pertama.</p>
+        <p class="text-[11px] opacity-75">Tarik & lepas beberapa foto sekaligus ke kotak ini, atau pilih lewat tombol di bawah (maksimal ${RP_DRESSCODE_MAX} foto). Di setlist, foto tampil utuh sesuai ukuran aslinya. Klik foto untuk memindahkannya ke urutan pertama.</p>
         <div id="edDresscodeGallery" class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1 empty:hidden"></div>
         <div class="flex flex-wrap items-center gap-2 pt-1">
           <label class="px-3.5 py-1.5 rounded-full bg-rpGold text-black font-bold text-xs cursor-pointer hover:brightness-105 inline-flex items-center gap-1 shadow">
@@ -9370,23 +9370,67 @@ function getDresscodeImages(dc) {
   return dc.imageUrl ? [dc.imageUrl] : [];
 }
 
+// Kolase "justified": tiap foto tampil utuh sesuai rasio aslinya, dan tidak pernah
+// diperbesar melebihi resolusi filenya supaya tidak pecah.
 function renderDresscodeCollageHtml(schId, images) {
-  const n = Math.min(images.length, RP_DRESSCODE_MAX);
-  if (!n) return '';
-  const big = 'col-span-2 row-span-2';
-  const layout = {
-    1: ['grid-cols-1', []],
-    2: ['grid-cols-2', []],
-    3: ['grid-cols-3 grid-rows-2', [big]],
-    4: ['grid-cols-4 grid-rows-2', [big, 'col-span-2']],
-    5: ['grid-cols-4 grid-rows-2', [big]],
-    6: ['grid-cols-3 grid-rows-2', []]
-  }[n];
-  const tiles = images.slice(0, n).map((src, i) => `
-    <button type="button" onclick="openSetlistDresscodeZoomModal('${escapeJsArg(schId)}', ${i})" class="relative overflow-hidden min-w-0 min-h-0 bg-black/30 group ${layout[1][i] || ''}" aria-label="Perbesar foto dresscode ${i + 1}">
-      <img src="${escapeHtml(src)}" alt="Foto dresscode ${i + 1}" loading="lazy" class="absolute inset-0 w-full h-full ${n === 1 ? 'object-contain' : 'object-cover'} group-hover:scale-105 transition duration-300" />
+  const list = images.slice(0, RP_DRESSCODE_MAX);
+  if (!list.length) return '';
+  const tiles = list.map((src, i) => `
+    <button type="button" onclick="openSetlistDresscodeZoomModal('${escapeJsArg(schId)}', ${i})" class="block shrink-0 overflow-hidden rounded-xl border border-white/15 hover:border-rpGold/60 transition" style="width: calc(50% - 4px);" aria-label="Perbesar foto dresscode ${i + 1}">
+      <img src="${escapeHtml(src)}" alt="Foto dresscode ${i + 1}" onload="layoutDresscodeCollage(this.closest('[data-dc-collage]'))" onerror="this.closest('button').remove()" class="block w-full h-auto" />
     </button>`).join('');
-  return `<div class="my-2 grid ${layout[0]} gap-1 h-60 sm:h-72 rounded-2xl overflow-hidden border border-white/15">${tiles}</div>`;
+  return `<div data-dc-collage class="my-2 flex flex-wrap justify-center items-start gap-2">${tiles}</div>`;
+}
+
+function layoutDresscodeCollage(box) {
+  if (!box) return;
+  if (!box.__dcObserver && typeof ResizeObserver === 'function') {
+    // Panel formasi bisa terlipat saat foto dimuat; hitung ulang ketika lebarnya berubah
+    box.__dcObserver = new ResizeObserver(() => {
+      if (box.clientWidth && box.clientWidth !== box.__dcWidth) layoutDresscodeCollage(box);
+    });
+    box.__dcObserver.observe(box);
+  }
+  const W = box.clientWidth;
+  const tiles = Array.from(box.querySelectorAll('button')).map(btn => ({ btn, img: btn.querySelector('img') }));
+  if (!W || !tiles.length || tiles.some(t => !t.img.naturalWidth)) return;
+  box.__dcWidth = W;
+
+  const gap = 8;
+  const target = W < 420 ? 210 : 270;
+  const maxH = 440;
+  const n = tiles.length;
+  let best = null;
+  // Coba semua cara membagi foto menjadi baris (maks. 32 kombinasi), pilih yang paling seimbang
+  for (let mask = 0; mask < (1 << (n - 1)); mask++) {
+    const rows = [[tiles[0]]];
+    for (let i = 1; i < n; i++) {
+      if (mask & (1 << (i - 1))) rows.push([]);
+      rows[rows.length - 1].push(tiles[i]);
+    }
+    let cost = 0;
+    const sized = rows.map(row => {
+      const ratio = row.reduce((sum, t) => sum + t.img.naturalWidth / t.img.naturalHeight, 0);
+      const free = W - gap * (row.length - 1) - 1;
+      const height = Math.min(free / ratio, maxH, ...row.map(t => t.img.naturalHeight));
+      const unused = 1 - (height * ratio) / free;
+      cost += Math.log(height / target) ** 2 + 1.5 * unused ** 2;
+      return { row, height };
+    });
+    cost /= rows.length;
+    if (!best || cost < best.cost) best = { cost, sized };
+  }
+  box.querySelectorAll('[data-dc-break]').forEach(el => el.remove());
+  box.style.rowGap = '0'; // jarak antarbaris diatur oleh elemen pemisah di bawah
+  best.sized.forEach(({ row, height }, r) => {
+    row.forEach(t => { t.btn.style.width = `${Math.floor(height * t.img.naturalWidth / t.img.naturalHeight * 100) / 100}px`; });
+    if (r < best.sized.length - 1) {
+      const br = document.createElement('span');
+      br.setAttribute('data-dc-break', '');
+      br.style.cssText = `flex-basis:100%;height:${gap}px;`;
+      row[row.length - 1].btn.after(br);
+    }
+  });
 }
 
 function openSetlistDresscodeZoomModal(schId, startIdx = 0) {
@@ -9457,7 +9501,7 @@ function renderDresscodeEditGallery() {
   if (!box || !edit) return;
   box.innerHTML = edit.images.map((src, i) => `
     <div class="relative aspect-square rounded-xl overflow-hidden border-2 ${i === 0 ? 'border-rpGold' : 'border-white/15'} bg-black/40">
-      <button type="button" onclick="makeDresscodeImageFirst(${i})" class="absolute inset-0" aria-label="Jadikan foto ${i + 1} sebagai foto utama"><img src="${escapeHtml(src)}" alt="Foto dresscode ${i + 1}" class="w-full h-full object-cover" /></button>
+      <button type="button" onclick="makeDresscodeImageFirst(${i})" class="absolute inset-0" aria-label="Jadikan foto ${i + 1} sebagai foto utama"><img src="${escapeHtml(src)}" alt="Foto dresscode ${i + 1}" class="w-full h-full object-contain" /></button>
       ${i === 0 ? '<span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-rpGold text-black text-[10px] font-bold pointer-events-none">Utama</span>' : ''}
       <button type="button" onclick="removeDresscodeEditImage(${i})" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center" aria-label="Hapus foto ${i + 1}">✕</button>
     </div>`).join('') + (edit.busy ? `<div class="aspect-square rounded-xl border-2 border-dashed border-white/20 flex items-center justify-center text-center text-[11px] opacity-75 p-1">Mengunggah ${edit.busy} foto...</div>` : '');
