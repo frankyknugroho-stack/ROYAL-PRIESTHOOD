@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Royal Priesthood MDC — Church Service Management System</title>
+  <title>ROYAL PRIESTHOOD Digital HUB — Connect - Develop - Empower</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/brand/rp-icon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/brand/rp-icon-192.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/rp-icon-180.png?v=2" />
@@ -418,7 +418,7 @@ function ensureBrandBannerSet() {
     <div class="flex items-center gap-3">
       <img id="printCrownImg" alt="Royal Priesthood" class="h-10 w-auto bg-black p-1.5 rounded" />
       <div>
-        <div class="text-sm font-bold tracking-wide uppercase">ROYAL PRIESTHOOD MDC — CHURCH SERVICE MANAGEMENT SYSTEM</div>
+        <div class="text-sm font-bold tracking-wide">ROYAL PRIESTHOOD Digital HUB — Connect - Develop - Empower</div>
         <div id="printSubMeta" class="text-xs text-gray-600">GKPB Masa Depan Cerah • Desember 2026</div>
       </div>
     </div>
@@ -698,12 +698,12 @@ function ensureBrandBannerSet() {
   <div class="relative z-10 w-full max-w-[360px] sm:max-w-md max-h-[92vh] overflow-y-auto apple-card p-4 sm:p-7 shadow-2xl border border-rpGold/30 text-center animate-in fade-in zoom-in-95 duration-200">
     <button id="loginGateCloseBtn" onclick="closeLoginGateModal()" class="absolute top-3 right-3 sm:top-4 sm:right-4 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs sm:text-sm font-semibold transition" title="Tutup">✕</button>
 
-    <div class="mx-auto w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#090C11] border border-rpGold/40 flex items-center justify-center mb-3 shadow-lg p-2">
-      <img id="loginModalLogo" alt="Royal Priesthood" class="w-full h-full object-contain" />
+    <div class="mx-auto w-16 h-16 sm:w-20 sm:h-20 rounded-[22%] overflow-hidden mb-3 shadow-lg">
+      <img id="loginModalLogo" alt="Royal Priesthood" class="w-full h-full object-cover scale-[1.06]" />
     </div>
 
-    <h3 class="text-base sm:text-xl font-extrabold tracking-tight mb-0.5">Royal Priesthood MDC</h3>
-    <p class="text-[11px] sm:text-xs text-rpGold font-semibold mb-1.5 sm:mb-2">Church Service Management System</p>
+    <h3 class="text-base sm:text-xl font-extrabold tracking-tight mb-0.5">ROYAL PRIESTHOOD Digital HUB</h3>
+    <p class="text-[11px] sm:text-xs text-rpGold font-semibold mb-1.5 sm:mb-2">Connect - Develop - Empower</p>
     <p class="text-[11px] sm:text-xs opacity-75 leading-relaxed mb-4 sm:mb-5">
       Sistem ini diproteksi oleh <strong>Cloud Whitelist Gatekeeper</strong>. Silakan masuk menggunakan akun Google resmi Anda yang telah terdaftar.
     </p>
@@ -2415,8 +2415,19 @@ async function offloadInlineMediaInState(stateObj) {
       if (typeof imgUrl === 'string' && imgUrl.startsWith('data:') && imgUrl.length > 4096) {
         const nextUrl = await uploadMediaDataUrlToR2(imgUrl, 'dresscode');
         if (nextUrl && nextUrl !== imgUrl) {
+          const inList = (sl.edifikasi.dresscode.images || []).indexOf(imgUrl);
+          if (inList >= 0) sl.edifikasi.dresscode.images[inList] = nextUrl;
           sl.edifikasi.dresscode.imageUrl = nextUrl;
           offloaded++;
+        }
+      }
+      const imgs = sl?.edifikasi?.dresscode?.images;
+      if (Array.isArray(imgs)) {
+        for (let i = 0; i < imgs.length; i++) {
+          if (typeof imgs[i] === 'string' && imgs[i].startsWith('data:') && imgs[i].length > 4096) {
+            const nextUrl = await uploadMediaDataUrlToR2(imgs[i], 'dresscode');
+            if (nextUrl && nextUrl !== imgs[i]) { imgs[i] = nextUrl; offloaded++; }
+          }
         }
       }
     }
@@ -3292,7 +3303,7 @@ function applyAssetsAndTheme() {
   document.getElementById('footerMdcLogo').src = APP_ASSETS.MDC_LOGO;
   document.getElementById('footerElevateLogo').src = APP_ASSETS.ELEVATE_LOGO;
   const loginModalLogo = document.getElementById('loginModalLogo');
-  if (loginModalLogo) loginModalLogo.src = APP_ASSETS.FAVICON_LOGO;
+  if (loginModalLogo) loginModalLogo.src = 'assets/brand/rp-icon-512.png';
 
   const htmlEl = document.documentElement;
   if (APP_STATE.theme === 'light') {
@@ -3747,9 +3758,7 @@ function openLoginGateModal(allowClose = false) {
   }
 
   const logo = document.getElementById('loginModalLogo');
-  if (logo && APP_ASSETS?.FAVICON_LOGO) {
-    logo.src = APP_ASSETS.FAVICON_LOGO;
-  }
+  if (logo && !logo.getAttribute('src')) logo.src = 'assets/brand/rp-icon-512.png';
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -4513,7 +4522,7 @@ function confirmRemoveWhitelistEmail(email) {
         <div class="text-xs leading-relaxed opacity-90">
           Apakah Anda yakin ingin menghapus akun <strong>${email}</strong> ${name ? `(${name})` : ''} dari Cloud Whitelist?
           <br/><br/>
-          Pengguna ini <strong>tidak akan dapat login lagi</strong> ke sistem Royal Priesthood.
+          Pengguna ini <strong>tidak akan dapat login lagi</strong> ke ROYAL PRIESTHOOD Digital HUB.
         </div>
       </div>
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
@@ -4660,7 +4669,7 @@ function openMandatoryProfileModal(member) {
       <div class="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-transparent border border-amber-500/30 flex items-start gap-3">
         <span class="text-2xl shrink-0 mt-0.5">👑</span>
         <div>
-          <h4 class="font-bold text-amber-300 text-sm">Selamat Datang di Royal Priesthood!</h4>
+          <h4 class="font-bold text-amber-300 text-sm">Selamat Datang di ROYAL PRIESTHOOD Digital HUB!</h4>
           <p class="text-xs opacity-85 mt-1 leading-relaxed">
             Akun Google Anda (<strong>${m.email || APP_STATE.currentUser?.email}</strong>) terhubung ke RP TEAM. Mohon lengkapi profil pelayanan Anda di bawah ini agar koordinasi jadwal dan briefing ibadah dapat tersampaikan dengan lancar.
           </p>
@@ -5106,7 +5115,7 @@ function buildGoogleCalendarUrl(sch, position) {
   const branch = APP_STATE.branches.find(b => b.id === sch.branchId)?.name || sch.branchId;
   const title = encodeURIComponent(`Royal Priesthood (${position}) — ${sch.sessionName}`);
   const details = encodeURIComponent(
-    `Pelayanan Royal Priesthood MDC (${APP_STATE.monthlyTheme.title})\nSesi: ${sch.sessionName}\nPosisi: ${position}\nLatihan: ${sch.rehearsalNote || '-'}`
+    `Pelayanan ROYAL PRIESTHOOD Digital HUB (${APP_STATE.monthlyTheme.title})\nSesi: ${sch.sessionName}\nPosisi: ${position}\nLatihan: ${sch.rehearsalNote || '-'}`
   );
   const loc = encodeURIComponent(`${branch} — GKPB Masa Depan Cerah`);
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}&location=${loc}`;
@@ -6520,7 +6529,7 @@ function buildSwapAnnouncementText({
     : status;
 
   let txt = `📢 *PENGUMUMAN UPDATE / TUKAR JADWAL PELAYANAN*\n`;
-  txt += `_Royal Priesthood MDC Service Management_\n\n`;
+  txt += `_ROYAL PRIESTHOOD Digital HUB_\n\n`;
   txt += `Shalom tim pelayanan & *CS RP* 🙏\nBerikut informasi perubahan / tukar jadwal pelayanan:\n\n`;
   txt += `📍 *Jadwal Tugas Asal:*\n`;
   txt += `• Tanggal: *${fromDate || '-'}*\n`;
@@ -6535,7 +6544,7 @@ function buildSwapAnnouncementText({
   txt += `• Alasan: ${reason || '-'}\n`;
   txt += `• Status: *${statusLabel}*\n\n`;
   txt += `Mohon perhatian rekan-rekan tim di WA Group serta bantuan update data dari *CS RP*. Terima kasih, Tuhan Yesus memberkati! 🙌\n\n`;
-  txt += `🔗 *Buka Aplikasi Royal Priesthood:*\n${window.location.href}`;
+  txt += `🔗 *Buka ROYAL PRIESTHOOD Digital HUB:*\n${window.location.href}`;
   return txt;
 }
 
@@ -6839,7 +6848,7 @@ function shareScheduleWhatsApp(dateIso) {
   const list = APP_STATE.schedules.filter(s => s.date === dateIso);
   if (!list.length) return;
   const dateLabel = list[0].dateLabel;
-  let txt = `*ROYAL PRIESTHOOD MDC — JADWAL PELAYANAN (${dateLabel})*\nTema: *${APP_STATE.monthlyTheme.title}*\n\n`;
+  let txt = `*ROYAL PRIESTHOOD Digital HUB — JADWAL PELAYANAN (${dateLabel})*\nTema: *${APP_STATE.monthlyTheme.title}*\n\n`;
   list.forEach(s => {
     const br = APP_STATE.branches.find(b => b.id === s.branchId);
     txt += `📍 *${br ? br.shortName : s.branchId}* — ${s.sessionName}\n`;
@@ -6854,7 +6863,7 @@ function shareScheduleWhatsApp(dateIso) {
 }
 
 function shareFullMonthWhatsApp() {
-  let txt = `*ROYAL PRIESTHOOD MDC — JADWAL ${APP_STATE.monthlyTheme.monthLabel.toUpperCase()}*\nTema: *${APP_STATE.monthlyTheme.title}*\n\n`;
+  let txt = `*ROYAL PRIESTHOOD Digital HUB — JADWAL ${APP_STATE.monthlyTheme.monthLabel.toUpperCase()}*\nTema: *${APP_STATE.monthlyTheme.title}*\n\n`;
   const dates = [...new Set(APP_STATE.schedules.map(s => s.date))];
   dates.forEach(d => {
     const grp = APP_STATE.schedules.filter(s => s.date === d);
@@ -8201,16 +8210,9 @@ function renderSetlistTab() {
             <div>
               <div class="flex items-center justify-between mb-1">
                 <div class="font-bold text-rpGold">Rekomendasi Dresscode Ibadah</div>
-                ${ed.dresscode?.imageUrl ? '<span class="px-2 py-0.5 rounded-full bg-rpGold/20 text-rpGold font-bold text-[10px]">Foto Tersedia</span>' : ''}
+                ${getDresscodeImages(ed.dresscode).length ? `<span class="px-2 py-0.5 rounded-full bg-rpGold/20 text-rpGold font-bold text-[10px]">${getDresscodeImages(ed.dresscode).length} Foto</span>` : ''}
               </div>
-              ${ed.dresscode?.imageUrl ? `
-                <div onclick="openSetlistDresscodeZoomModal('${sch.id}')" class="my-2 relative rounded-xl overflow-hidden border border-white/15 hover:border-rpGold/60 bg-black/30 group max-h-48 flex items-center justify-center cursor-pointer transition" title="Klik untuk memperbesar gambar dresscode">
-                  <img src="${ed.dresscode.imageUrl}" alt="Dresscode Guide" class="w-full h-auto max-h-44 object-contain rounded-xl group-hover:scale-105 transition duration-300" />
-                  <span class="absolute bottom-2 right-2 px-2.5 py-1 rounded-full bg-black/75 text-white text-[10px] font-bold border border-white/20 opacity-85 group-hover:opacity-100 group-hover:border-rpGold/60 transition flex items-center gap-1 shadow">
-                    <span>🔍</span><span>Klik untuk Perbesar</span>
-                  </span>
-                </div>
-              ` : ''}
+              ${renderDresscodeCollageHtml(sch.id, getDresscodeImages(ed.dresscode))}
               <div class="text-xs font-bold mt-1">${ed.dresscode?.palette || "Earth tone (cream, beige, cokelat, atau warna natural)"}</div>
               <div class="text-[11px] opacity-75">${ed.dresscode?.style || "Semi-formal, rapi, dan sederhana"}</div>
             </div>
@@ -9253,22 +9255,14 @@ function openEditEdifikasiSetlistModal(schId) {
           <div class="flex items-center gap-1.5"><span>👗</span> <span>Upload Foto Contoh Dresscode</span></div>
           <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-300 font-semibold">Support Drag & Drop</span>
         </div>
-        <p class="text-[11px] opacity-75">Tarik & lepas (*Drag & Drop*) file gambar ke kotak ini, atau klik tombol di bawah untuk memilih foto panduan dresscode.</p>
-        <div class="flex items-center gap-4 pt-1">
-          <div class="w-20 h-20 rounded-xl bg-black/40 border border-white/20 flex items-center justify-center overflow-hidden shrink-0">
-            <img id="edDresscodeImagePreview" src="${ed.dresscode?.imageUrl || ''}" alt="Dresscode" class="w-full h-full object-cover ${ed.dresscode?.imageUrl ? '' : 'hidden'}" />
-            <span id="edDresscodeNoImage" class="text-2xl ${ed.dresscode?.imageUrl ? 'hidden' : ''}">👕</span>
-          </div>
-          <div class="space-y-1.5 flex-1">
-            <input type="hidden" id="edDresscodeImageUrl" value="${ed.dresscode?.imageUrl || ''}" />
-            <div class="flex flex-wrap items-center gap-2">
-              <label class="px-3.5 py-1.5 rounded-full bg-rpGold text-black font-bold text-xs cursor-pointer hover:brightness-105 inline-flex items-center gap-1 shadow">
-                <span>📷</span> <span>Pilih Gambar Dresscode</span>
-                <input type="file" accept="image/*" onchange="handleDresscodeImageUpload(this)" class="hidden" />
-              </label>
-              <button id="edDresscodeDeleteBtn" type="button" onclick="clearDresscodeImagePreview()" class="px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-300 text-xs font-semibold hover:bg-rose-500/30 ${ed.dresscode?.imageUrl ? '' : 'hidden'}">Hapus Foto</button>
-            </div>
-          </div>
+        <p class="text-[11px] opacity-75">Tarik & lepas beberapa foto sekaligus ke kotak ini, atau pilih lewat tombol di bawah (maksimal ${RP_DRESSCODE_MAX} foto). Foto pertama tampil paling besar di kolase; klik foto lain untuk menjadikannya yang pertama.</p>
+        <div id="edDresscodeGallery" class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1 empty:hidden"></div>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <label class="px-3.5 py-1.5 rounded-full bg-rpGold text-black font-bold text-xs cursor-pointer hover:brightness-105 inline-flex items-center gap-1 shadow">
+            <span>📷</span> <span>Pilih Foto (bisa beberapa)</span>
+            <input type="file" accept="image/*" multiple onchange="handleDresscodeImageUpload(this)" class="hidden" />
+          </label>
+          <span id="edDresscodeCount" class="text-[11px] opacity-75"></span>
         </div>
       </div>
 
@@ -9278,14 +9272,46 @@ function openEditEdifikasiSetlistModal(schId) {
       </div>
     </div>
   `);
+  window.__dresscodeEdit = { images: getDresscodeImages(ed.dresscode).slice(0, RP_DRESSCODE_MAX), busy: 0 };
+  renderDresscodeEditGallery();
 }
 
-function openSetlistDresscodeZoomModal(schId) {
+const RP_DRESSCODE_MAX = 6;
+
+// `images` = daftar foto; `imageUrl` = foto utama (dipertahankan untuk data & versi aplikasi lama)
+function getDresscodeImages(dc) {
+  if (!dc || typeof dc !== 'object') return [];
+  const list = Array.isArray(dc.images) ? dc.images.filter(u => typeof u === 'string' && u) : [];
+  if (list.length && list.includes(dc.imageUrl)) return list;
+  return dc.imageUrl ? [dc.imageUrl] : [];
+}
+
+function renderDresscodeCollageHtml(schId, images) {
+  const n = Math.min(images.length, RP_DRESSCODE_MAX);
+  if (!n) return '';
+  const big = 'col-span-2 row-span-2';
+  const layout = {
+    1: ['grid-cols-1', []],
+    2: ['grid-cols-2', []],
+    3: ['grid-cols-3 grid-rows-2', [big]],
+    4: ['grid-cols-4 grid-rows-2', [big, 'col-span-2']],
+    5: ['grid-cols-4 grid-rows-2', [big]],
+    6: ['grid-cols-3 grid-rows-2', []]
+  }[n];
+  const tiles = images.slice(0, n).map((src, i) => `
+    <button type="button" onclick="openSetlistDresscodeZoomModal('${escapeJsArg(schId)}', ${i})" class="relative overflow-hidden min-w-0 min-h-0 bg-black/30 group ${layout[1][i] || ''}" aria-label="Perbesar foto dresscode ${i + 1}">
+      <img src="${escapeHtml(src)}" alt="Foto dresscode ${i + 1}" loading="lazy" class="absolute inset-0 w-full h-full ${n === 1 ? 'object-contain' : 'object-cover'} group-hover:scale-105 transition duration-300" />
+    </button>`).join('');
+  return `<div class="my-2 grid ${layout[0]} gap-1 h-60 sm:h-72 rounded-2xl overflow-hidden border border-white/15">${tiles}</div>`;
+}
+
+function openSetlistDresscodeZoomModal(schId, startIdx = 0) {
   const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
   const sl = ensureSetlistRecord(sch.id);
   const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
-  const imgUrl = ed.dresscode?.imageUrl;
-  if (!imgUrl) return;
+  const images = getDresscodeImages(ed.dresscode);
+  if (!images.length) return;
+  const idx = Math.max(0, Math.min(startIdx, images.length - 1));
 
   const modalBox = document.getElementById('modalBox');
   if (modalBox) {
@@ -9296,8 +9322,12 @@ function openSetlistDresscodeZoomModal(schId) {
   openModal(`👗 Panduan Dresscode — ${sch.dateLabel || ''}`, `
     <div class="space-y-4 text-xs sm:text-sm">
       <div class="rounded-2xl bg-black/40 border border-white/15 p-2 sm:p-4 flex items-center justify-center">
-        <img src="${imgUrl}" alt="Panduan Dresscode" class="max-h-[74vh] w-auto max-w-full object-contain rounded-xl shadow-2xl mx-auto" />
+        <img src="${escapeHtml(images[idx])}" alt="Foto dresscode ${idx + 1} dari ${images.length}" class="max-h-[62vh] w-auto max-w-full object-contain rounded-xl shadow-2xl mx-auto" />
       </div>
+      ${images.length > 1 ? `
+      <div class="flex items-center justify-center gap-2 flex-wrap">
+        ${images.map((src, i) => `<button type="button" onclick="openSetlistDresscodeZoomModal('${escapeJsArg(sch.id)}', ${i})" aria-label="Lihat foto ${i + 1}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border-2 ${i === idx ? 'border-rpGold' : 'border-white/15 opacity-60 hover:opacity-100'} transition"><img src="${escapeHtml(src)}" alt="" class="w-full h-full object-cover" /></button>`).join('')}
+      </div>` : ''}
       <div class="apple-card-soft p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <div class="font-bold text-rpGold text-xs sm:text-sm">${ed.dresscode?.palette || 'Rekomendasi Dresscode Ibadah'}</div>
@@ -9334,56 +9364,71 @@ function handleDresscodeDrop(e) {
   e.stopPropagation();
   handleDresscodeDragLeave(e);
   const files = e.dataTransfer?.files;
-  if (files && files[0]) {
-    processDresscodeImageFile(files[0]);
-  }
+  if (files && files.length) addDresscodeImageFiles(Array.from(files));
 }
 
-function clearDresscodeImagePreview() {
-  const valEl = document.getElementById('edDresscodeImageUrl');
-  const previewEl = document.getElementById('edDresscodeImagePreview');
-  const noImgEl = document.getElementById('edDresscodeNoImage');
-  const delBtn = document.getElementById('edDresscodeDeleteBtn');
-  if (valEl) valEl.value = '';
-  if (previewEl) {
-    previewEl.src = '';
-    previewEl.classList.add('hidden');
-  }
-  if (noImgEl) noImgEl.classList.remove('hidden');
-  if (delBtn) delBtn.classList.add('hidden');
+function renderDresscodeEditGallery() {
+  const box = document.getElementById('edDresscodeGallery');
+  const edit = window.__dresscodeEdit;
+  if (!box || !edit) return;
+  box.innerHTML = edit.images.map((src, i) => `
+    <div class="relative aspect-square rounded-xl overflow-hidden border-2 ${i === 0 ? 'border-rpGold' : 'border-white/15'} bg-black/40">
+      <button type="button" onclick="makeDresscodeImageFirst(${i})" class="absolute inset-0" aria-label="Jadikan foto ${i + 1} sebagai foto utama"><img src="${escapeHtml(src)}" alt="Foto dresscode ${i + 1}" class="w-full h-full object-cover" /></button>
+      ${i === 0 ? '<span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-rpGold text-black text-[10px] font-bold pointer-events-none">Utama</span>' : ''}
+      <button type="button" onclick="removeDresscodeEditImage(${i})" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-black/75 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center" aria-label="Hapus foto ${i + 1}">✕</button>
+    </div>`).join('') + (edit.busy ? `<div class="aspect-square rounded-xl border-2 border-dashed border-white/20 flex items-center justify-center text-center text-[11px] opacity-75 p-1">Mengunggah ${edit.busy} foto...</div>` : '');
+  const count = document.getElementById('edDresscodeCount');
+  if (count) count.textContent = `${edit.images.length} dari ${RP_DRESSCODE_MAX} foto`;
+}
+
+function makeDresscodeImageFirst(i) {
+  const edit = window.__dresscodeEdit;
+  if (!edit || i <= 0 || !edit.images[i]) return;
+  edit.images.unshift(edit.images.splice(i, 1)[0]);
+  renderDresscodeEditGallery();
+}
+
+function removeDresscodeEditImage(i) {
+  const edit = window.__dresscodeEdit;
+  if (!edit) return;
+  edit.images.splice(i, 1);
+  renderDresscodeEditGallery();
 }
 
 function handleDresscodeImageUpload(input) {
-  if (!input || !input.files || !input.files[0]) return;
-  processDresscodeImageFile(input.files[0]);
+  const files = Array.from(input?.files || []);
+  if (input) input.value = '';
+  if (files.length) addDresscodeImageFiles(files);
 }
 
-async function processDresscodeImageFile(file) {
-  if (!file || !file.type || !file.type.startsWith("image/")) {
-    return showToast("Pilih atau tarik file gambar (JPG/PNG/WEBP).");
-  }
-
-  showToast("Mengompresi & mengunggah foto dresscode ke Cloud R2...");
-  try {
-    const { url, isCloudUrl } = await compressAndUploadMediaFile(file, 'dresscode', { maxW: 1200, maxH: 1200, quality: 0.85 });
-    const previewEl = document.getElementById("edDresscodeImagePreview");
-    const noImgEl = document.getElementById("edDresscodeNoImage");
-    const valEl = document.getElementById("edDresscodeImageUrl");
-    const delBtn = document.getElementById("edDresscodeDeleteBtn");
-    if (valEl) valEl.value = url;
-    if (previewEl) {
-      previewEl.src = url;
-      previewEl.classList.remove("hidden");
+async function addDresscodeImageFiles(files) {
+  const edit = window.__dresscodeEdit;
+  if (!edit) return;
+  const valid = files.filter(f => f && f.type && f.type.startsWith('image/'));
+  if (!valid.length) return showToast('Pilih atau tarik file gambar (JPG/PNG/WEBP).');
+  const room = RP_DRESSCODE_MAX - edit.images.length - edit.busy;
+  if (room <= 0) return showToast(`Maksimal ${RP_DRESSCODE_MAX} foto dresscode. Hapus salah satu dulu.`);
+  const picked = valid.slice(0, room);
+  if (valid.length > room) showToast(`Hanya ${room} foto yang ditambahkan (maksimal ${RP_DRESSCODE_MAX}).`);
+  edit.busy += picked.length;
+  renderDresscodeEditGallery();
+  let added = 0;
+  for (const file of picked) {
+    try {
+      const { url } = await compressAndUploadMediaFile(file, 'dresscode', { maxW: 1200, maxH: 1200, quality: 0.85 });
+      if (!edit.images.includes(url)) edit.images.push(url);
+      added++;
+    } catch (err) {
+      showToast(err.message || `Gagal memuat foto ${file.name || 'dresscode'}.`);
     }
-    if (noImgEl) noImgEl.classList.add("hidden");
-    if (delBtn) delBtn.classList.remove("hidden");
-    showToast(isCloudUrl ? "✓ Foto dresscode diunggah ringan ke Cloud R2 — siap disimpan." : "Foto dresscode siap disimpan.");
-  } catch (err) {
-    showToast(err.message || "Gagal memuat foto dresscode.");
+    edit.busy--;
+    if (window.__dresscodeEdit === edit) renderDresscodeEditGallery();
   }
+  if (added && window.__dresscodeEdit === edit) showToast(`✓ ${added} foto siap. Klik Simpan Materi Edifikasi untuk menyimpan.`);
 }
 
 function saveEditEdifikasiSetlist(schId) {
+  if (window.__dresscodeEdit?.busy) return showToast('Tunggu sebentar, foto dresscode masih diunggah.');
   const sl = ensureSetlistRecord(schId);
   const ed = sl.edifikasi || JSON.parse(JSON.stringify(APP_STATE.DEFAULT_EDIFIKASI_WEEK1));
 
@@ -9409,8 +9454,10 @@ function saveEditEdifikasiSetlist(schId) {
 
   if (!ed.dresscode) ed.dresscode = {};
   ed.dresscode.palette = document.getElementById("edDresscode").value.trim();
-  const dcImgEl = document.getElementById("edDresscodeImageUrl");
-  if (dcImgEl) ed.dresscode.imageUrl = dcImgEl.value.trim();
+  if (window.__dresscodeEdit) {
+    ed.dresscode.images = window.__dresscodeEdit.images.slice();
+    ed.dresscode.imageUrl = ed.dresscode.images[0] || '';
+  }
 
   sl.edifikasi = ed;
   saveState();
@@ -9847,9 +9894,9 @@ async function buildSetlistPdf(schId, mode = 'full') {
     if (rpLogo) doc.addImage(rpLogo.data, 'JPEG', M, 4.5, 18 * rpLogo.ratio, 18, 'rp', 'FAST');
     else { font(15, 'bold', [229, 181, 103]); doc.text('ROYAL PRIESTHOOD', M, 16); }
     font(9, 'bold', [255, 255, 255]);
-    doc.text('Royal Priesthood', W - M, 12.5, { align: 'right' });
+    doc.text('ROYAL PRIESTHOOD Digital HUB', W - M, 12.5, { align: 'right' });
     font(8, 'normal', [190, 195, 204]);
-    doc.text('GKPB Masa Depan Cerah', W - M, 17, { align: 'right' });
+    doc.text('Connect - Develop - Empower', W - M, 17, { align: 'right' });
 
     const fy = H - FOOT;
     let fx = M;
@@ -10011,7 +10058,7 @@ function buildSoundBriefingText(schId) {
   const sax = (sch.assignments?.['Saxophonist'] || []).join(', ') || '';
   const soundCrew = (sch.assignments?.['Sound System'] || [rd.crewSummary?.soundLight || 'Tim Sound']).join(', ');
 
-  let txt = `*BRIEFING KHUSUS SOUNDMAN & AUDIO — ROYAL PRIESTHOOD MDC*\n`;
+  let txt = `*BRIEFING KHUSUS SOUNDMAN & AUDIO — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
   txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
   txt += `📖 *Tema Bulanan:* ${APP_STATE.monthlyTheme.title}\n`;
@@ -10046,7 +10093,7 @@ function buildSoundBriefingText(schId) {
 
   txt += `*JADWAL SOUNDCHECK & BRIEFING:*\n`;
   txt += `⏰ ${sch.rehearsalNote || 'Hadir 45 menit sebelum ibadah untuk line check & sound balancing.'}\n\n`;
-  txt += `_Royal Priesthood MDC • Excellence in Sound & Worship_`;
+  txt += `_ROYAL PRIESTHOOD Digital HUB • Excellence in Sound & Worship_`;
   return txt;
 }
 
@@ -10058,7 +10105,7 @@ function buildMultimediaBriefingText(schId) {
   const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
   const mmCrew = (sch.assignments?.['Multimedia'] || [rd.crewSummary?.media || 'Tim MM']).join(', ');
 
-  let txt = `*BRIEFING MULTIMEDIA, SLIDE & VIDEO — ROYAL PRIESTHOOD MDC*\n`;
+  let txt = `*BRIEFING MULTIMEDIA, SLIDE & VIDEO — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
   txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
   txt += `📖 *Tema:* ${APP_STATE.monthlyTheme.title}\n`;
@@ -10094,7 +10141,7 @@ function buildMultimediaBriefingText(schId) {
   txt += `*PANDUAN OPERATOR MM:*\n`;
   txt += `• Cek seluruh slide lirik & video sebelum ibadah dimulai.\n`;
   txt += `• Pastikan transisi lirik mengalir sinkron dengan arahan WL.\n\n`;
-  txt += `_Royal Priesthood MDC • Visual & Media Team_`;
+  txt += `_ROYAL PRIESTHOOD Digital HUB • Visual & Media Team_`;
   return txt;
 }
 
@@ -10119,7 +10166,7 @@ function buildTeamBriefingText(schId) {
   const dresscode = [dcPalette || sch.dresscodePalette, dcStyle || sch.dresscodeNote].filter(Boolean).join(' • ') || 'Earth tone (cream, beige, cokelat, atau warna natural) • Semi-formal, rapi, dan sopan';
   const heartAttitude = ed.teamHandout?.heartAttitude || ed.heartDirection || '';
 
-  let txt = `*BRIEFING LENGKAP TIM PELAYAN — ROYAL PRIESTHOOD MDC*\n`;
+  let txt = `*BRIEFING LENGKAP TIM PELAYAN — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
   txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
   txt += `📖 *Tema Bulanan:* ${APP_STATE.monthlyTheme.title}\n`;
@@ -10160,7 +10207,7 @@ function buildTeamBriefingText(schId) {
   });
   txt += `\n`;
 
-  txt += `🔗 *Buka Aplikasi Royal Priesthood:*\n${window.location.href}\n\n`;
+  txt += `🔗 *Buka ROYAL PRIESTHOOD Digital HUB:*\n${window.location.href}\n\n`;
   txt += `_Mari melayani Tuhan dan jemaat dengan sukacita dan urapan Roh Kudus! Sampai bertemu di ibadah._`;
   return txt;
 }
@@ -13381,7 +13428,7 @@ const RP_APPS_FAQ_ITEMS = [
   {
     id: 'faq-whitelist',
     q: 'Saya sudah Sign in Google, kenapa muncul pesan email belum terdaftar di Whitelist?',
-    a: 'Aplikasi Royal Priesthood MDC menggunakan Gatekeeper Cloud Whitelist untuk menjaga privasi data tim dan jadwal pelayanan. Silakan hubungi koordinator RPM melalui tombol CS Pelayanan (ikon WhatsApp hijau compact yang bisa digeser) untuk mendaftarkan alamat Gmail Anda ke Whitelist.'
+    a: 'Aplikasi ROYAL PRIESTHOOD Digital HUB menggunakan Gatekeeper Cloud Whitelist untuk menjaga privasi data tim dan jadwal pelayanan. Silakan hubungi koordinator RPM melalui tombol CS Pelayanan (ikon WhatsApp hijau compact yang bisa digeser) untuk mendaftarkan alamat Gmail Anda ke Whitelist.'
   },
   {
     id: 'faq-rbac',
@@ -13526,7 +13573,7 @@ function renderAppsGuideResultsHtml() {
     <div class="apple-card p-5 sm:p-6 space-y-4">
       <div>
         <div class="text-xs uppercase tracking-widest text-rpGold font-bold">Hak Akses & Peran</div>
-        <h3 class="text-lg font-bold mt-0.5">Pembagian Peran di Royal Priesthood MDC</h3>
+        <h3 class="text-lg font-bold mt-0.5">Pembagian Peran di ROYAL PRIESTHOOD Digital HUB</h3>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         ${RP_GUIDE_ROLE_MATRIX.map(r => `
@@ -13617,7 +13664,7 @@ function renderAppsGuideTab() {
       <div class="apple-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div class="text-xs uppercase tracking-widest text-rpGold font-bold">Apps Guide & Help Center</div>
-          <h2 class="text-xl sm:text-2xl font-bold mt-0.5">Panduan Pemakaian & FAQ Royal Priesthood MDC</h2>
+          <h2 class="text-xl sm:text-2xl font-bold mt-0.5">Panduan Pemakaian & FAQ ROYAL PRIESTHOOD Digital HUB</h2>
           <p class="text-xs sm:text-sm opacity-75 mt-1">
             Petunjuk lengkap alur pelayanan, manajemen setlist/rundown, status sinkronisasi Cloud, dan jawaban cepat kendala harian.
           </p>
@@ -14095,12 +14142,12 @@ function buildInviteWhatsAppMessage(email) {
 
   const appLink = 'https://spoo.me/rp-apps';
 
-  return `👑 *ROYAL PRIESTHOOD MDC*
-*Church Service Management System*
+  return `👑 *ROYAL PRIESTHOOD Digital HUB*
+Connect - Develop - Empower
 
 Shalom *${name}*! 👋
 
-Email Google Anda telah resmi terdaftar dan diundang oleh Tim RPM ke dalam sistem pelayanan gereja *ROYAL PRIESTHOOD APPS*:
+Email Google Anda telah resmi terdaftar dan diundang oleh Tim RPM ke dalam sistem pelayanan gereja *ROYAL PRIESTHOOD Digital HUB*:
 
 📧 *Email Terdaftar:* ${email}
 🎖️ *Akses Pelayanan:* ${role}
@@ -14128,12 +14175,12 @@ function openInviteWhatsAppModal(email) {
     ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(txt)}`
     : `https://wa.me/?text=${encodeURIComponent(txt)}`;
 
-  openModal('📲 Format Undangan WhatsApp (Royal Priesthood)', `
+  openModal('📲 Format Undangan WhatsApp', `
     <div class="space-y-4 text-xs sm:text-sm max-h-[82vh] overflow-y-auto pr-1">
       <div class="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-start gap-3 text-emerald-200">
         <span class="text-2xl shrink-0 mt-0.5">💬</span>
         <div class="text-xs leading-relaxed">
-          Format pesan undangan resmi untuk <strong>${m.nickname || email}</strong> ke <strong>ROYAL PRIESTHOOD APPS</strong> (<a href="https://spoo.me/rp-apps" target="_blank" class="underline font-bold text-amber-300">https://spoo.me/rp-apps</a>). Anda dapat langsung membuka WhatsApp atau menyalin teks di bawah.
+          Format pesan undangan resmi untuk <strong>${m.nickname || email}</strong> ke <strong>ROYAL PRIESTHOOD Digital HUB</strong> (<a href="https://spoo.me/rp-apps" target="_blank" class="underline font-bold text-amber-300">https://spoo.me/rp-apps</a>). Anda dapat langsung membuka WhatsApp atau menyalin teks di bawah.
         </div>
       </div>
 
