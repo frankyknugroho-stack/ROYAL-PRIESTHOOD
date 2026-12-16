@@ -292,6 +292,14 @@
     .rp-ev-pray { --c: var(--pray); } .rp-ev-holy { --c: var(--holy); } .rp-ev-event { --c: var(--event); }
     .rp-ev.is-plan { background: transparent; border: 1px dashed rgba(var(--c), .85); }
     .rp-ev.is-mark { background: rgba(var(--c), .9); color: #fff; }
+    .rp-ev.is-mine { background: var(--accent-gold); color: #14100A !important; font-weight: 700; }
+    html.light .rp-ev.is-mine { color: #fff !important; }
+    .rp-me { box-shadow: 0 0 0 2px var(--accent-gold) !important; border: 0 !important; }
+    .rp-cal-top { display: flex; align-items: center; justify-content: space-between; align-self: stretch; }
+    .rp-cal-top .rp-cal-num { margin-left: auto; }
+    .rp-cal-me { width: 26px; height: 26px; margin: 1px 0 1px 2px; }
+    .rp-dot.is-me { background: var(--accent-gold); box-shadow: 0 0 0 2px var(--accent-gold); margin: 0 2px; }
+    .rp-cal-mini .is-mine { box-shadow: inset 0 0 0 2px var(--accent-gold); font-weight: 800; }
     .rp-ev-dots { display: none; justify-content: center; flex-wrap: wrap; gap: 3px; min-height: 6px; }
     .rp-dot { --c: var(--sun); width: 6px; height: 6px; border-radius: 99px; background: rgb(var(--c)); display: inline-block; flex: none; }
     .rp-dot.rp-ev-pray { --c: var(--pray); } .rp-dot.rp-ev-holy { --c: var(--holy); } .rp-dot.rp-ev-event { --c: var(--event); }
@@ -313,6 +321,9 @@
       .rp-cal-weekdays span { text-align: center; padding: 6px 0; }
       .rp-cal-cell { min-height: 54px; padding: 4px 1px; align-items: center; border-right: 0; }
       .rp-cal-num { align-self: center; }
+      .rp-cal-top { flex-direction: column-reverse; gap: 3px; }
+      .rp-cal-top .rp-cal-num { margin: 0; }
+      .rp-cal-me { width: 24px; height: 24px; margin: 0; }
       .rp-cal-cell .rp-ev { display: none; }
       .rp-ev-dots { display: flex; }
     }
@@ -6037,6 +6048,7 @@ function renderScheduleTab() {
           </div>
         </div>
         ${unloaded ? `<div class="px-1 pb-3 text-sm flex flex-wrap items-center gap-2"><span>Jadwal ${escapeHtml(label)} diambil dari arsip…</span><button onclick="window.__monthLoadTried.delete('${mk}'); renderCurrentView()" class="underline font-bold">Muat ulang</button></div>` : ''}
+        ${v.mode === 'month' ? renderMyMonthDutyHtml(mk, today) : ''}
         ${v.mode === 'year' ? renderCalendarYearHtml(Number(yearNum), today) : `
           <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4">
             <div class="min-w-0">
@@ -6064,6 +6076,49 @@ function renderScheduleTab() {
   `;
 }
 
+// ---- Tugas saya: sesi tempat akun yang login diplot ----
+function getMyAssignedNames() {
+  const u = APP_STATE.currentUser;
+  if (!u?.isLoggedIn) return [];
+  const email = (u.email || '').toLowerCase();
+  const m = email && (APP_STATE.teamMembers || []).find(x => (x.email || '').toLowerCase() === email);
+  return (m ? [m.nickname, m.fullName] : [u.nickname, u.name]).map(n => String(n || '').trim()).filter(Boolean);
+}
+
+function getMyPositions(sch) {
+  const mine = getMyAssignedNames().map(n => n.toLowerCase());
+  if (!mine.length) return [];
+  return Object.entries(sch?.assignments || {})
+    .filter(([, arr]) => Array.isArray(arr) && arr.some(n => mine.includes(String(n).trim().toLowerCase())))
+    .map(([pos]) => pos);
+}
+
+function myAvatarHtml(cls) {
+  return getMemberAvatarHtml(getMyAssignedNames()[0], `rp-me ${cls}`);
+}
+
+// Semua cabang dihitung, supaya filter cabang tidak menyembunyikan tugas
+function renderMyMonthDutyHtml(mk, today) {
+  if (!getMyAssignedNames().length || isServiceMonthUnloaded(mk)) return '';
+  const monthName = formatMonthKeyLabel(mk).split(' ')[0];
+  const mine = (APP_STATE.schedules || []).filter(s => String(s.date || '').startsWith(mk))
+    .map(s => ({ s, pos: getMyPositions(s) })).filter(x => x.pos.length)
+    .sort((a, b) => (a.s.date + a.s.time).localeCompare(b.s.date + b.s.time));
+  const next = mine.find(x => x.s.date >= today);
+  const dates = [...new Set(mine.map(x => x.s.date))];
+  return `
+    <div class="mb-3 px-3 py-2.5 rounded-xl bg-white/[0.06] flex flex-wrap items-center gap-x-4 gap-y-2.5 text-sm">
+      <div class="flex items-center gap-3 min-w-0 flex-1 basis-64">
+        ${myAvatarHtml('w-9 h-9 text-xs')}
+        <div class="min-w-0">
+          <div class="font-bold">${mine.length ? `Anda melayani ${mine.length} ibadah di ${monthName}` : `Belum ada tugas untuk Anda di ${monthName}`}</div>
+          ${next ? `<div class="opacity-80">Terdekat: ${RP_DAY_NAMES[parseIsoDate(next.s.date).getDay()]}, ${getIndonesianDateLabel(next.s.date).replace(/ \d{4}$/, '')}, ${escapeHtml(getBranchShortName(next.s.branchId))} ${escapeHtml(next.s.time || '')} (${escapeHtml(next.pos.join(', '))})</div>` : ''}
+        </div>
+      </div>
+      ${dates.length ? `<div class="flex flex-wrap gap-1.5" role="group" aria-label="Tanggal tugas Anda">${dates.map(d => `<button type="button" onclick="selectCalendarDate('${d}')" aria-label="Lihat tugas ${getIndonesianDateLabel(d)}" class="min-w-[36px] h-9 px-2.5 rounded-full text-sm font-bold ${d < today ? 'bg-white/10 opacity-70' : 'bg-rpGold text-[#090C11]'}">${Number(d.slice(8))}</button>`).join('')}</div>` : ''}
+    </div>`;
+}
+
 function renderScheduleFoldHtml(key, title, summary, body) {
   return `
     <section class="apple-card">
@@ -6077,7 +6132,7 @@ function renderScheduleFoldHtml(key, title, summary, body) {
 
 function renderCalendarLegendHtml() {
   const item = (cls, text) => `<span class="inline-flex items-center gap-1.5"><i class="rp-dot ${cls}"></i>${text}</span>`;
-  return `<div class="flex flex-wrap gap-x-4 gap-y-1.5 px-1 pt-3 text-xs opacity-80">${item('', 'Ibadah Minggu')}${item('rp-ev-pray', 'Doa')}${item('rp-ev-holy', 'Hari raya')}${item('rp-ev-event', 'Khusus / event')}${item('is-plan', 'Rutin, belum dibuat')}</div>`;
+  return `<div class="flex flex-wrap gap-x-4 gap-y-1.5 px-1 pt-3 text-xs opacity-80">${item('', 'Ibadah Minggu')}${item('rp-ev-pray', 'Doa')}${item('rp-ev-holy', 'Hari raya')}${item('rp-ev-event', 'Khusus / event')}${item('is-plan', 'Rutin, belum dibuat')}${getMyAssignedNames().length ? item('is-me', 'Tugas saya') : ''}</div>`;
 }
 
 function renderCalendarMonthHtml(mk, days, selected, today) {
@@ -6092,14 +6147,15 @@ function renderCalendarMonthHtml(mk, days, selected, today) {
     const d = iso.startsWith(mk) ? days[iso] : null;
     const evs = [];
     if (d?.holiday) evs.push({ kind: 'holy', cls: 'is-mark', text: d.holiday.short });
-    d?.sessions.forEach(s => evs.push({ kind: getScheduleKind(s), cls: '', id: s.id, text: `${String(s.time || '').split(/[ &]/)[0]} ${getBranchShortName(s.branchId)}` }));
+    d?.sessions.forEach(s => evs.push({ kind: getScheduleKind(s), cls: getMyPositions(s).length ? 'is-mine' : '', id: s.id, text: `${String(s.time || '').split(/[ &]/)[0]} ${getBranchShortName(s.branchId)}` }));
     d?.plans.forEach(p => evs.push({ kind: getScheduleKind(p), cls: 'is-plan', text: `${p.time.split(' ')[0]} ${getBranchShortName(p.branchId)}` }));
     const shown = evs.length > MAX + 1 ? evs.slice(0, MAX) : evs;
     const dt = parseIsoDate(iso);
+    const mine = evs.some(e => e.cls === 'is-mine');
     const count = (d?.sessions.length || 0) + (d?.plans.length || 0);
     cells += `
-      <button type="button" onclick="selectCalendarDate('${iso}', event)" aria-label="${RP_DAY_NAMES[dt.getDay()]}, ${getIndonesianDateLabel(iso)}${d?.holiday ? ', ' + d.holiday.short : ''}${count ? `, ${count} acara` : ''}" ${iso === selected ? 'aria-current="date"' : ''} class="rp-cal-cell ${d || iso.startsWith(mk) ? '' : 'is-out'} ${iso === selected ? 'is-selected' : ''}">
-        <span class="rp-cal-num ${iso === today ? 'is-today' : ''}">${dt.getDate()}</span>
+      <button type="button" onclick="selectCalendarDate('${iso}', event)" aria-label="${RP_DAY_NAMES[dt.getDay()]}, ${getIndonesianDateLabel(iso)}${d?.holiday ? ', ' + d.holiday.short : ''}${count ? `, ${count} acara` : ''}${mine ? ', Anda bertugas' : ''}" ${iso === selected ? 'aria-current="date"' : ''} class="rp-cal-cell ${d || iso.startsWith(mk) ? '' : 'is-out'} ${iso === selected ? 'is-selected' : ''}">
+        <span class="rp-cal-top">${mine ? myAvatarHtml('rp-cal-me') : ''}<span class="rp-cal-num ${iso === today ? 'is-today' : ''}">${dt.getDate()}</span></span>
         ${shown.map(e => `<span class="rp-ev rp-ev-${e.kind} ${e.cls}" ${e.id ? `data-sch="${escapeHtml(e.id)}"` : ''}>${escapeHtml(e.text)}</span>`).join('')}
         ${evs.length > shown.length ? `<span class="rp-ev is-more" style="background:none">+${evs.length - shown.length} lagi</span>` : ''}
         <span class="rp-ev-dots">${evs.slice(0, 4).map(e => `<i class="rp-dot rp-ev-${e.kind} ${e.cls === 'is-plan' ? 'is-plan' : ''}"></i>`).join('')}</span>
@@ -6122,7 +6178,8 @@ function renderCalendarYearHtml(year, today) {
       const day = days[iso];
       const ev = day && (day.sessions[0] || day.plans[0]);
       const kind = day?.holiday ? 'holy' : (ev ? getScheduleKind(ev) : '');
-      cells += `<button type="button" onclick="selectCalendarDate('${iso}')" aria-label="${getIndonesianDateLabel(iso)}" class="${kind ? `has-ev rp-ev-${kind}` : ''} ${kind && !day.sessions.length && !day.holiday ? 'is-plan' : ''} ${iso === today ? 'is-today' : ''}">${d}</button>`;
+      const mine = !!day?.sessions.some(s => getMyPositions(s).length);
+      cells += `<button type="button" onclick="selectCalendarDate('${iso}')" aria-label="${getIndonesianDateLabel(iso)}${mine ? ', Anda bertugas' : ''}" class="${mine ? 'is-mine' : ''} ${kind ? `has-ev rp-ev-${kind}` : ''} ${kind && !day.sessions.length && !day.holiday ? 'is-plan' : ''} ${iso === today ? 'is-today' : ''}">${d}</button>`;
     }
     const theme = getThemeForMonth(mk);
     return `
@@ -6192,6 +6249,7 @@ function renderMonthAgendaHtml(days) {
 function renderScheduleRowHtml(sch, scope, defOpen = false) {
   const key = `sch:${scope}:${sch.id}`;
   const wl = (sch.assignments?.['Worship Leader'] || []).join(', ');
+  const myPos = getMyPositions(sch);
   return `
     <div class="rounded-xl bg-white/[0.04] border border-white/10 overflow-hidden">
       <button type="button" data-sl-toggle onclick="toggleSlSection('${escapeJsArg(key)}', ${defOpen}, event)" class="w-full flex items-center gap-3 p-3 text-left hover:bg-white/[0.06]">
@@ -6200,6 +6258,7 @@ function renderScheduleRowHtml(sch, scope, defOpen = false) {
           <span class="block font-bold">${escapeHtml(getBranchShortName(sch.branchId))} <span class="font-semibold opacity-75">${escapeHtml(sch.time || '')}</span></span>
           <span class="block opacity-80 truncate">${escapeHtml(String(sch.sessionName || '').replace(/\s*\([\d.& ]+WIB\)$/, ''))}</span>
           <span class="block text-xs opacity-75 truncate">${wl ? `WL ${escapeHtml(wl)}` : 'Tim belum diplot'}</span>
+          ${myPos.length ? `<span class="flex items-center gap-1.5 mt-1.5 text-xs font-bold text-rpGold">${myAvatarHtml('w-6 h-6 text-xs')}<span>Anda: ${escapeHtml(myPos.join(', '))}</span></span>` : ''}
         </span>
         ${slChevronHtml(key, defOpen)}
       </button>
