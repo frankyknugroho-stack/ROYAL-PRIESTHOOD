@@ -1,7 +1,7 @@
 /* Pembaca gaya majalah & editor materi edifikasi */
 .ez { --ez-bg: #0A0D13; --ez-ink: #F3F1EC; --ez-soft: #B4BAC6; --ez-line: rgba(255,255,255,.13); --ez-panel: #141A24; --ez-accent: #E5B567; --ez-on-accent: #0A0D13;
   position: fixed; inset: 0; z-index: 48; overflow-y: auto; overscroll-behavior: contain; background: var(--ez-bg); color: var(--ez-ink); -webkit-overflow-scrolling: touch; }
-html.light .ez { --ez-bg: #FFFFFF; --ez-ink: #14171F; --ez-soft: #4C5566; --ez-line: rgba(20,23,31,.15); --ez-panel: #F2F4F8; --ez-accent: #8A3D0A; --ez-on-accent: #FFFFFF; }
+html.light .ez, html.light .ez-week, html.light .ez-month { --ez-bg: #FFFFFF; --ez-ink: #14171F; --ez-soft: #4C5566; --ez-line: rgba(20,23,31,.15); --ez-panel: #F2F4F8; --ez-accent: #8A3D0A; --ez-on-accent: #FFFFFF; }
 body.ez-lock { overflow: hidden; }
 .ez button, .ez a { -webkit-tap-highlight-color: transparent; }
 .ez :focus-visible { outline: 2px solid var(--ez-accent); outline-offset: 3px; }
@@ -17,6 +17,8 @@ body.ez-lock { overflow: hidden; }
 .ez-tabs::-webkit-scrollbar { display: none; }
 .ez-tabs button { flex: none; padding: 14px 0 12px; font-size: 14px; font-weight: 700; color: var(--ez-soft); border-bottom: 3px solid transparent; }
 .ez-tabs button[aria-current="true"] { color: var(--ez-ink); border-color: var(--ez-accent); }
+
+.ez-week, .ez-month { --ez-bg: #10151E; --ez-ink: #F3F1EC; --ez-soft: #B4BAC6; --ez-line: rgba(255,255,255,.13); --ez-panel: #1B2330; --ez-accent: #E5B567; --ez-on-accent: #0A0D13; color: var(--ez-ink); }
 
 /* Sampul */
 .ez-cover { position: relative; min-height: min(74vh, 720px); display: flex; flex-direction: column; justify-content: flex-end; padding: 72px 24px 40px; color: #fff; overflow: hidden; isolation: isolate;
@@ -84,6 +86,47 @@ body.ez-lock { overflow: hidden; }
 .ez-teaser > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
 .ez-teaser h3 { font-size: clamp(30px, 4.4vw, 48px); line-height: 1.02; font-weight: 700; text-wrap: balance; max-width: 20em; }
 
+.ez-teaser { border-radius: 0; min-height: 250px; }
+.ez-teaser-lead { max-width: 58ch; margin-top: 14px; font-size: 16px; line-height: 1.65; color: #E9E6E0; white-space: pre-line; }
+.ez-week { border-radius: 22px; overflow: hidden; background: var(--ez-bg); border: 1px solid var(--ez-line); }
+.ez-week :focus-visible, .ez-month :focus-visible { outline: 2px solid var(--ez-accent); outline-offset: -2px; }
+.ez-week-grid { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); }
+.ez-week-grid.is-single { grid-template-columns: minmax(0, 560px); }
+.ez-week-toc { padding: 12px 0; }
+.ez-week-toc button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 13px 20px 13px 24px; text-align: left; }
+.ez-week-toc button:hover { background: var(--ez-panel); }
+.ez-week-toc svg { flex: none; color: var(--ez-soft); }
+.ez-week-toc strong, .ez-month-main strong { display: block; font-size: 16px; line-height: 1.4; }
+.ez-week-toc strong + span, .ez-month-main strong + span { display: block; font-size: 14px; line-height: 1.5; color: var(--ez-soft); }
+.ez-week-prayer { border-left: 1px solid var(--ez-line); padding: 24px 28px 28px; min-width: 0; }
+.ez-week-h { font-size: 18px; font-weight: 700; }
+.ez-week-sub { font-size: 15px; color: var(--ez-soft); margin-top: 2px; }
+.ez-days-tabs { position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 16px 0 20px; }
+.ez-days-tabs::-webkit-scrollbar { display: none; }
+.ez-days-tabs button { flex: none; min-height: 40px; padding: 8px 16px; border-radius: 99px; font-size: 14px; font-weight: 700; background: var(--ez-panel); }
+.ez-days-tabs button[aria-selected="true"] { background: var(--ez-accent); color: var(--ez-on-accent); }
+.ez-days-tabs small { font-size: 12px; font-weight: 600; }
+.ez-day-body { max-width: 62ch; font-size: 16px; line-height: 1.7; }
+.ez-day-body h2 { font-size: 28px; line-height: 1.12; font-weight: 700; margin-bottom: 12px; text-wrap: balance; }
+.ez-day-body p { margin-bottom: 12px; }
+.ez-day-body li { position: relative; padding-left: 22px; margin-bottom: 6px; }
+.ez-day-body li::before { content: ""; position: absolute; left: 4px; top: .7em; width: 6px; height: 6px; border-radius: 99px; background: var(--ez-accent); }
+.ez-day-body .ez-amen { font-size: 22px; }
+.ez-week-edit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 24px; border-top: 1px solid var(--ez-line); font-size: 14px; line-height: 1.55; }
+.ez-week-edit p { flex: 1 1 260px; max-width: 80ch; }
+.ez-month-row { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--ez-line); }
+.ez-month-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px 0; text-align: left; }
+.ez-month-main:hover strong { color: var(--ez-accent); }
+.ez-month .ez-day { font-size: 40px; line-height: .9; font-weight: 700; color: var(--ez-accent); font-variant-numeric: lining-nums; }
+.ez-month-state { flex: none; min-height: 40px; padding: 8px 14px; border-radius: 99px; background: var(--ez-panel); font-size: 13px; font-weight: 700; }
+.ez-month-state.is-full { background: none; color: #4ADE80; }
+html.light .ez-month-state.is-full { color: #15803D; }
+@media (max-width: 820px) {
+  .ez-week-grid { grid-template-columns: minmax(0, 1fr); }
+  .ez-week-prayer { order: -1; border-left: 0; border-bottom: 1px solid var(--ez-line); padding: 22px 20px; }
+  .ez-week-toc button { padding-left: 20px; }
+}
+
 /* Editor */
 .ez-edit { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1120px; margin: 0 auto; }
 .ez-steps { position: sticky; top: 61px; align-self: start; max-height: calc(100vh - 61px); overflow-y: auto; padding: 24px 12px 24px 20px; }
@@ -98,7 +141,7 @@ body.ez-lock { overflow: hidden; }
 .ez-field { display: block; margin-bottom: 22px; }
 .ez-field > span { display: block; font-size: 15px; font-weight: 700; margin-bottom: 6px; }
 .ez-field > small { display: block; font-size: 13px; color: var(--ez-soft); margin-top: 5px; }
-html .ez input[type="text"], html .ez textarea, html.light .ez input[type="text"], html.light .ez textarea { width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--ez-panel) !important; border: 1px solid var(--ez-line) !important; color: var(--ez-ink) !important; font-size: 16px; line-height: 1.6; }
+html .ez input[type="text"], html .ez textarea, html.light .ez input[type="text"], html.light .ez textarea, html .ez select, html.light .ez select { width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--ez-panel) !important; border: 1px solid var(--ez-line) !important; color: var(--ez-ink) !important; font-size: 16px; line-height: 1.6; }
 .ez textarea { resize: vertical; min-height: 52px; field-sizing: content; max-height: 60vh; }
 .ez input[type="text"]:focus, .ez textarea:focus { outline: 2px solid var(--ez-accent); outline-offset: 0; }
 .ez-group { border: 1px solid var(--ez-line); border-radius: 18px; padding: 20px; margin-bottom: 18px; }
