@@ -159,55 +159,6 @@
       background-image: linear-gradient(120deg, #FDF1DA 0%, #FFFBF3 45%, #FFFFFF 100%) !important;
       border-color: rgba(180, 83, 9, 0.28) !important;
     }
-    /* Hero Visual Stage Styling */
-    #heroVisualStage {
-      background: linear-gradient(135deg, rgba(229, 181, 103, 0.14) 0%, rgba(16, 21, 30, 0.96) 45%, rgba(10, 14, 22, 0.98) 100%);
-      border: 1px solid rgba(229, 181, 103, 0.35);
-    }
-    html.light #heroVisualStage {
-      background: #FFFFFF !important;
-      background-image: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, #FFFFFF 55%, #F8FAFC 100%) !important;
-      border: 1px solid rgba(180, 83, 9, 0.28) !important;
-      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.08) !important;
-    }
-    html.light #heroVisualStage h3,
-    html.light #heroVisualStage .text-white,
-    html.light #heroVisualStage [class*="text-white"] {
-      color: #0F172A !important;
-    }
-    html.light #heroVisualStage p,
-    html.light #heroVisualStage [class*="text-gray"] {
-      color: #334155 !important;
-    }
-    html.light #heroVisualStage .bg-white\/\[0\.07\] {
-      background-color: #F8FAFC !important;
-      border: 1px solid rgba(15, 23, 42, 0.12) !important;
-      color: #0F172A !important;
-    }
-    html.light #heroVisualStage .border-white\/10 {
-      border-color: rgba(15, 23, 42, 0.14) !important;
-    }
-    html.light #heroVisualStage .bg-white\/10 {
-      background-color: rgba(15, 23, 42, 0.06) !important;
-      border-color: rgba(15, 23, 42, 0.15) !important;
-      color: #0F172A !important;
-    }
-    html.light #heroSlideSubBadge {
-      color: #92400E !important;
-    }
-    html.light #heroVisualStage .opacity-85 {
-      color: #334155 !important;
-      opacity: 1 !important;
-    }
-    html.light #heroDots button:not(.bg-rpGold) {
-      background-color: rgba(15, 23, 42, 0.25) !important;
-    }
-    html.light #heroSlideCaption {
-      color: #334155 !important;
-    }
-    html.light #heroSlideIndicator {
-      color: #92400E !important;
-    }
     /* Widescreen Banner keeps dark photo-overlay text readability */
     html.light #widescreenBannerWrapper .text-white,
     html.light #widescreenBannerWrapper [class*="text-white"] {
@@ -313,6 +264,53 @@
       background: var(--bg-elevated);
       border: 1px solid var(--border-hair);
       border-radius: 16px;
+    }
+    /* Kalender jadwal (tab SCHEDULE) */
+    .rp-cal { --sun: 217, 154, 43; --pray: 139, 92, 246; --holy: 225, 72, 84; --event: 14, 150, 190; }
+    .rp-cal-weekdays, .rp-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .rp-cal-weekdays span { text-align: right; padding: 6px 10px 6px 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .rp-cal-grid { border-top: 1px solid var(--border-hair); }
+    .rp-cal-cell {
+      min-height: 108px; padding: 5px 4px 6px; text-align: left; vertical-align: top; min-width: 0;
+      display: flex; flex-direction: column; gap: 3px;
+      border-bottom: 1px solid var(--border-hair); border-right: 1px solid var(--border-hair);
+      transition: background-color .15s ease;
+    }
+    .rp-cal-cell:nth-child(7n) { border-right: 0; }
+    .rp-cal-grid > .rp-cal-cell:nth-last-child(-n+7) { border-bottom: 0; }
+    .rp-cal-cell:hover { background: rgba(127, 140, 165, .09); }
+    .rp-cal-cell.is-selected { background: rgba(229, 181, 103, .13); box-shadow: inset 0 0 0 2px var(--accent-gold); border-radius: 8px; }
+    .rp-cal-cell.is-out .rp-cal-num { color: var(--text-muted); opacity: .55; }
+    .rp-cal-cell:focus-visible, .rp-cal-mini button:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 2px; }
+    .rp-cal-num { align-self: flex-end; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .rp-cal-num.is-today, .rp-cal-mini .is-today { background: #E5484D !important; color: #fff !important; }
+    .rp-ev { --c: var(--sun); display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 5px; padding: 2px 6px; font-size: 11px; line-height: 15px; font-weight: 600; background: rgba(var(--c), .24); border: 1px solid transparent; color: var(--text-main); }
+    .rp-ev-pray { --c: var(--pray); } .rp-ev-holy { --c: var(--holy); } .rp-ev-event { --c: var(--event); }
+    .rp-ev.is-plan { background: transparent; border: 1px dashed rgba(var(--c), .85); }
+    .rp-ev.is-mark { background: rgba(var(--c), .9); color: #fff; }
+    .rp-ev-dots { display: none; justify-content: center; flex-wrap: wrap; gap: 3px; min-height: 6px; }
+    .rp-dot { --c: var(--sun); width: 6px; height: 6px; border-radius: 99px; background: rgb(var(--c)); display: inline-block; flex: none; }
+    .rp-dot.rp-ev-pray { --c: var(--pray); } .rp-dot.rp-ev-holy { --c: var(--holy); } .rp-dot.rp-ev-event { --c: var(--event); }
+    .rp-dot.is-plan { background: transparent; box-shadow: inset 0 0 0 1.5px rgb(var(--c)); }
+    .rp-bar { --c: var(--sun); width: 4px; align-self: stretch; border-radius: 4px; background: rgb(var(--c)); flex: none; }
+    .rp-bar.rp-ev-pray { --c: var(--pray); } .rp-bar.rp-ev-holy { --c: var(--holy); } .rp-bar.rp-ev-event { --c: var(--event); }
+    .rp-seg { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(127, 140, 165, .18); }
+    .rp-seg button { padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+    .rp-seg button[aria-pressed="true"] { background: var(--accent-gold); color: #090C11; }
+    html.light .rp-seg button[aria-pressed="true"] { color: #fff; }
+    .rp-cal-mini { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .rp-cal-mini span { text-align: center; font-size: 10px; font-weight: 700; color: var(--text-muted); padding: 3px 0; }
+    .rp-cal-mini button { aspect-ratio: 1; max-height: 34px; width: 100%; border-radius: 6px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .rp-cal-mini button:hover { box-shadow: inset 0 0 0 1.5px var(--accent-gold); }
+    .rp-cal-mini .has-ev { --c: var(--sun); background: rgba(var(--c), .34); }
+    .rp-cal-mini .rp-ev-pray { --c: var(--pray); } .rp-cal-mini .rp-ev-holy { --c: var(--holy); } .rp-cal-mini .rp-ev-event { --c: var(--event); }
+    .rp-cal-mini .is-plan { background: rgba(var(--c), .13); }
+    @media (max-width: 767px) {
+      .rp-cal-weekdays span { text-align: center; padding: 6px 0; }
+      .rp-cal-cell { min-height: 54px; padding: 4px 1px; align-items: center; border-right: 0; }
+      .rp-cal-num { align-self: center; }
+      .rp-cal-cell .rp-ev { display: none; }
+      .rp-ev-dots { display: flex; }
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -660,51 +658,6 @@ function ensureBrandBannerSet() {
       </div>
     </div>
 
-    <!-- EDIFIKASI TEMA BULANAN: hanya ditampilkan di tab SCHEDULE (lihat syncEdificationHeroVisibility) -->
-    <div id="heroEdificationBlock" class="hidden">
-    <!-- 1. DEDICATED PROMINENT VISUAL SLIDESHOW / EVENT CAROUSEL STAGE -->
-    <div class="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-2 pb-3">
-      <div id="heroVisualStage" class="relative rounded-3xl overflow-hidden shadow-2xl p-4 sm:p-7 min-h-[200px] sm:min-h-[250px] flex flex-col justify-between transition-colors">
-        <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rpGold text-black font-extrabold text-[10px] tracking-wider uppercase shadow">
-              <span>🌟</span> <span id="heroSlideBadge">EVENT & AGENDA PELAYANAN</span>
-            </span>
-            <span id="heroSlideSubBadge" class="text-xs font-semibold text-amber-200 hidden sm:inline">GKPB Masa Depan Cerah</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="prevHeroSlide()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-xs font-bold transition" title="Slide Sebelumnya">‹</button>
-            <button onclick="nextHeroSlide()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-xs font-bold transition" title="Slide Berikutnya">›</button>
-          </div>
-        </div>
-
-        <div id="heroVisualContent" class="py-3 sm:py-5">
-          <!-- Dynamic visual slide content rendered by renderHeroSlide() -->
-        </div>
-
-        <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10 text-xs">
-          <div id="heroDots" class="flex items-center gap-1.5"></div>
-          <div id="heroSlideTimerText" class="hidden"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2. LOWERED DESCRIPTIVE TEXT & METADATA SECTION -->
-    <div class="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 pb-6 pt-2">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-        <div class="lg:col-span-5 space-y-2">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wider uppercase text-rpGoldSoft">
-            <span>●</span> <span id="heroSlideIndicator">Slide 1 / 4 • Tema Bulanan</span>
-          </div>
-          <p id="heroSlideCaption" class="text-xs sm:text-sm text-gray-200/90 leading-relaxed"></p>
-        </div>
-
-        <div class="lg:col-span-7">
-          <div id="heroThemeSlideCard" class="apple-glass bg-white/[0.07] border border-white/15 rounded-3xl p-4 sm:p-5 shadow-xl space-y-2.5"></div>
-        </div>
-      </div>
-    </div>
-    </div>
   </div>
 </section>
 
@@ -945,7 +898,6 @@ const DEFAULT_STATE = {
   activeTab: 'weekly',
   activeBranch: 'ALL',
   activeWeekId: '2026-12-06',
-  heroSlideIdx: 0,
   songBankFilter: 'ALL',
   songBankSearch: '',
   teamFilterPos: 'ALL',
@@ -2190,7 +2142,9 @@ function mergeStatesThreeWay(base, local, cloud) {
   const b = base || null;
 
   out.monthlyTheme = mergeByFieldDiff(b?.monthlyTheme, l.monthlyTheme, c.monthlyTheme, {
-    weeklySlides: (bw, lw, cw) => mergeIdArrayThreeWay(bw, lw, cw)
+    weeklySlides: (bw, lw, cw) => mergeIdArrayThreeWay(bw, lw, cw),
+    themesByMonth: (bm, lm, cm) => mergeRecordMapThreeWay(bm || (b ? {} : null), lm, cm, (_b, lv, cv) => structuredClone(lv ?? cv)),
+    calendarSkips: (bm, lm, cm) => mergeRecordMapThreeWay(bm || (b ? {} : null), lm, cm, (_b, lv, cv) => lv ?? cv)
   });
 
   ['schedules', 'songBank', 'teamMembers', 'swapRequests', 'widescreenBanners', 'branches'].forEach(key => {
@@ -2295,6 +2249,7 @@ function applyCloudDataSnapshot(d, options = {}) {
     saveSyncBaseSnapshot(APP_STATE);
     saveSyncMeta({ lastSyncedAt: d.lastUpdated || new Date().toISOString() });
   }
+  rolloverActiveTheme();
 
   syncAuthUserFromLoadedState();
   saveState(true);
@@ -2318,6 +2273,7 @@ function mergeCloudWithPendingLocal(cloudData) {
   SYNCED_DATA_KEYS.forEach(k => {
     if (mergedSlice[k] !== undefined) APP_STATE[k] = mergedSlice[k];
   });
+  rolloverActiveTheme();
   if (cloudData.lastUpdated) {
     window.__cloudBaseUpdatedAt = cloudData.lastUpdated;
   }
@@ -2968,13 +2924,14 @@ function openMonthArchiveManagerModal() {
   `);
 }
 
-async function loadArchivedServiceMonth(monthKey) {
+async function loadArchivedServiceMonth(monthKey, { silent = false } = {}) {
   try {
-    showToast(`Memuat arsip ${formatMonthKeyLabel(monthKey)} dari R2...`);
+    if (!silent) showToast(`Memuat arsip ${formatMonthKeyLabel(monthKey)} dari R2...`);
     const res = await fetch(`/api/sync?month=${encodeURIComponent(monthKey)}&t=${Date.now()}`, { cache: 'no-store' });
     const json = await res.json();
     if (!res.ok || !json.hasData || !json.serviceData) {
-      return showToast(json.message || 'Data arsip bulan tidak ditemukan.');
+      if (!silent) showToast(json.message || 'Data arsip bulan tidak ditemukan.');
+      return false;
     }
     const svc = json.serviceData;
     normalizeAllSongTextData(svc);
@@ -2987,13 +2944,28 @@ async function loadArchivedServiceMonth(monthKey) {
     if (!window.__extraIncludedMonths.includes(monthKey)) {
       window.__extraIncludedMonths.push(monthKey);
     }
-    saveSyncBaseSnapshot(APP_STATE);
+    // Hanya data arsip yang ditambahkan ke base, supaya edit lokal yang belum terkirim tetap terdeteksi
+    const base = loadSyncBaseSnapshot();
+    if (base) {
+      const baseIds = new Set((base.schedules || []).map(s => s.id));
+      saveSyncBaseSnapshot({
+        ...base,
+        schedules: [...(base.schedules || []), ...(svc.schedules || []).filter(s => !baseIds.has(s.id))],
+        setlists: { ...(base.setlists || {}), ...(svc.setlists || {}) },
+        rundowns: { ...(base.rundowns || {}), ...(svc.rundowns || {}) }
+      });
+    }
     saveState(true);
-    closeModal();
-    renderCurrentView();
-    showToast(`✓ Arsip ${formatMonthKeyLabel(monthKey)} berhasil dimuat ke tampilan.`);
+    if (!silent) {
+      closeModal();
+      goToCalendarMonth(monthKey);
+      renderCurrentView();
+      showToast(`✓ Arsip ${formatMonthKeyLabel(monthKey)} berhasil dimuat ke tampilan.`);
+    }
+    return true;
   } catch (err) {
-    showToast('Gagal memuat arsip: ' + err.message);
+    if (!silent) showToast('Gagal memuat arsip: ' + err.message);
+    return false;
   }
 }
 
@@ -3343,6 +3315,20 @@ function canEditSetlist(schId) {
   return isAssignedWlForSchedule(schId);
 }
 
+// Alur setlist -> rundown: hanya Super Admin, RPM, WL & MD
+function canOpenRundownFlow(schId) {
+  if (isRPM()) return true;
+  const u = APP_STATE.currentUser;
+  if (!u || !u.isLoggedIn) return false;
+  const email = (u.email || '').toLowerCase();
+  const member = (APP_STATE.teamMembers || []).find(m => email && (m.email || '').toLowerCase() === email);
+  if (u.role === 'WL_MD' || member?.role === 'WL_MD') return true;
+  if ((member?.positions || []).some(p => p === 'Worship Leader' || p === 'Music Director')) return true;
+  const sch = (APP_STATE.schedules || []).find(s => s.id === schId);
+  const names = [u.nickname, u.name, member?.nickname, member?.fullName].filter(Boolean).map(n => n.trim().toLowerCase());
+  return ['Worship Leader', 'Music Director'].some(p => (sch?.assignments?.[p] || []).some(n => names.includes(String(n).trim().toLowerCase())));
+}
+
 function canEditRundown(schId) {
   if (isRPM()) return true;
   const u = APP_STATE.currentUser;
@@ -3390,7 +3376,6 @@ function applyAssetsAndTheme() {
 
   renderAuthHeader();
   refreshAdminOnlyUiVisibility();
-  renderHeroSlide();
   highlightNav();
   syncHeaderSpacerHeight();
 }
@@ -5085,105 +5070,6 @@ function renderYouVersionVersePill(verseRef, extraCls = 'px-3 py-1 rounded-full 
   return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="${extraCls}" title="Baca ${verseRef} di YouVersion (TB)"><span>📖</span><span>${verseRef}</span><span class="opacity-60 text-[10px]">↗</span></a>`;
 }
 
-// HERO SLIDE
-function renderHeroSlide() {
-  const slides = APP_STATE.monthlyTheme.weeklySlides || [];
-  if (!slides.length) return;
-  const idx = APP_STATE.heroSlideIdx % slides.length;
-  const s = slides[idx];
-
-  // Visual stage dynamic content
-  const visualContentEl = document.getElementById('heroVisualContent');
-  const badgeEl = document.getElementById('heroSlideBadge');
-  const subBadgeEl = document.getElementById('heroSlideSubBadge');
-
-  if (badgeEl) badgeEl.textContent = `${s.weekLabel} • TEMA BULANAN & EVENT`;
-  if (subBadgeEl) subBadgeEl.textContent = `${s.dateText} • ${APP_STATE.monthlyTheme.title}`;
-
-  if (visualContentEl) {
-    visualContentEl.innerHTML = `
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-        <div class="md:col-span-8 space-y-2">
-          <span class="text-xs uppercase font-extrabold tracking-widest text-rpGold">Rhema Firman & Arah Pelayanan</span>
-          <h3 class="text-xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">${s.subtheme}</h3>
-          <p class="text-xs sm:text-sm text-gray-200/90 leading-relaxed font-serif italic max-w-2xl border-l-2 border-rpGold pl-3 py-0.5">
-            ${s.highlightQuote}
-          </p>
-        </div>
-        <div class="md:col-span-4 flex flex-col gap-2">
-          <div class="p-3 rounded-2xl bg-white/[0.07] border border-white/10 space-y-1.5 text-xs">
-            <div class="text-[10px] uppercase font-bold text-rpGold">Agenda Pelayanan Minggu Ini:</div>
-            <div class="space-y-1 text-[11px] opacity-85">
-              <div>⛪ <strong>Putat:</strong> 08.00, 10.30 & 16.30 WIB</div>
-              <div>🏙️ <strong>Ciputra World:</strong> 09.00 & 11.00 WIB</div>
-              <div>🙏 <strong>Doa Selasa:</strong> 18.30 WIB • <strong>Doa Sabtu:</strong> 06.00 WIB</div>
-            </div>
-          </div>
-          <button onclick="navigateTo('schedule')" class="gold-pill-btn w-full py-2 px-3 rounded-full text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow">
-            <span>📅</span> <span>Buka Kalender & Jadwal</span>
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
-  // Lowered text section
-  const indEl = document.getElementById('heroSlideIndicator');
-  if (indEl) indEl.textContent = `${s.weekLabel} • ${s.dateText} • Tema Bulanan`;
-  
-  const capEl = document.getElementById('heroSlideCaption');
-  if (capEl) capEl.textContent = `Tema Bulanan: ${APP_STATE.monthlyTheme.title} — ${s.subtheme}`;
-
-  const dotsEl = document.getElementById('heroDots');
-  if (dotsEl) {
-    dotsEl.innerHTML = slides.map((sl, i) => `
-      <button onclick="setHeroSlide(${i})" class="h-2 rounded-full transition-all ${i === idx ? 'w-6 bg-rpGold' : 'w-2 bg-white/35'}" aria-label="Slide ${i + 1}"></button>
-    `).join('');
-  }
-
-  const cardEl = document.getElementById('heroThemeSlideCard');
-  if (cardEl) {
-    const suppChips = (s.supportingVerses || []).map(v =>
-      renderYouVersionVersePill(v, 'px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-rpGold hover:text-black border border-white/10 hover:border-rpGold text-[11px] font-medium text-amber-100 transition inline-flex items-center gap-1 cursor-pointer')
-    ).join('');
-
-    cardEl.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-[11px] font-bold uppercase tracking-widest text-rpGold">${APP_STATE.monthlyTheme.title}</span>
-        <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold text-[11px] font-bold">${s.weekLabel}</span>
-      </div>
-      <div class="text-sm sm:text-base font-bold leading-snug">${s.subtheme}</div>
-      <div class="text-xs font-semibold text-rpGoldSoft flex flex-wrap items-center gap-1.5">
-        <span>Ayat Utama:</span>
-        ${renderYouVersionVersePill(s.mainVerse, 'underline decoration-rpGold/60 hover:text-rpGold transition inline-flex items-center gap-1')}
-        <span>• ${s.dateText}</span>
-      </div>
-      <div class="pt-1">
-        <div class="text-[10px] uppercase tracking-wider opacity-65 mb-1">Ayat Pendukung Tema (Klik untuk buka YouVersion):</div>
-        <div class="flex flex-wrap gap-1.5">${suppChips}</div>
-      </div>
-    `;
-  }
-}
-
-function setHeroSlide(i) {
-  APP_STATE.heroSlideIdx = i;
-  APP_STATE.activeWeekId = APP_STATE.monthlyTheme.weeklySlides[i].id;
-  saveState(true);
-  renderHeroSlide();
-  if (APP_STATE.activeTab === 'schedule') renderCurrentView();
-}
-
-function nextHeroSlide() {
-  const len = APP_STATE.monthlyTheme.weeklySlides.length;
-  setHeroSlide((APP_STATE.heroSlideIdx + 1) % len);
-}
-
-function prevHeroSlide() {
-  const len = APP_STATE.monthlyTheme.weeklySlides.length;
-  setHeroSlide((APP_STATE.heroSlideIdx - 1 + len) % len);
-}
-
 function buildGoogleCalendarUrl(sch, position) {
   const dtMap = {
     '2026-12-06': '20261206',
@@ -5198,7 +5084,7 @@ function buildGoogleCalendarUrl(sch, position) {
   const branch = APP_STATE.branches.find(b => b.id === sch.branchId)?.name || sch.branchId;
   const title = encodeURIComponent(`Royal Priesthood (${position}) — ${sch.sessionName}`);
   const details = encodeURIComponent(
-    `Pelayanan ROYAL PRIESTHOOD Digital HUB (${APP_STATE.monthlyTheme.title})\nSesi: ${sch.sessionName}\nPosisi: ${position}\nLatihan: ${sch.rehearsalNote || '-'}`
+    `Pelayanan ROYAL PRIESTHOOD Digital HUB (${getThemeTitleForSchedule(sch)})\nSesi: ${sch.sessionName}\nPosisi: ${position}\nLatihan: ${sch.rehearsalNote || '-'}`
   );
   const loc = encodeURIComponent(`${branch} — GKPB Masa Depan Cerah`);
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}&location=${loc}`;
@@ -5207,7 +5093,6 @@ function buildGoogleCalendarUrl(sch, position) {
 function renderCurrentView() {
   const container = document.getElementById('appViewContainer');
   if (!container) return;
-  try { syncEdificationHeroVisibility(); } catch (e) {}
   switch (APP_STATE.activeTab) {
     case 'schedule':
       container.innerHTML = renderScheduleTab();
@@ -5244,7 +5129,6 @@ function renderCurrentView() {
       container.innerHTML = renderWeeklyDashboard();
       break;
   }
-  try { syncEdificationHeroVisibility(); } catch (e) {}
 }
 
 // 1. WEEKLY DASHBOARD
@@ -5436,66 +5320,283 @@ function renderWeeklyDashboard() {
   `;
 }
 
-function renderScheduleEdificationHtml() {
-  return isRPM() ? renderRpmWorkflowDashboardContent() : renderMemberThemeAndOutlineSection();
+// ==========================================
+// TEMA PER BULAN
+// Tema bulan berjalan ada di field utama monthlyTheme; bulan lain disimpan di monthlyTheme.themesByMonth['YYYY-MM'].
+// ==========================================
+const THEME_FIELDS = ['monthLabel', 'title', 'mainVerse', 'summary', 'weeklySlides'];
+const RP_MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const RP_DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function isoDate(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+function parseIsoDate(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return new Date(y, m - 1, d || 1);
+}
+function addDaysIso(iso, n) {
+  const dt = parseIsoDate(iso);
+  dt.setDate(dt.getDate() + n);
+  return isoDate(dt);
+}
+function shiftMonthKey(mk, n) {
+  const dt = parseIsoDate(mk + '-01');
+  dt.setMonth(dt.getMonth() + n);
+  return isoDate(dt).slice(0, 7);
+}
+function getSundaysOfMonth(mk) {
+  const out = [];
+  let iso = mk + '-01';
+  iso = addDaysIso(iso, (7 - parseIsoDate(iso).getDay()) % 7);
+  for (; iso.startsWith(mk); iso = addDaysIso(iso, 7)) out.push(iso);
+  return out;
 }
 
-// Blok edifikasi tema bulanan (carousel hero) hanya tampil di tab SCHEDULE
-function syncEdificationHeroVisibility() {
-  const el = document.getElementById('heroEdificationBlock');
-  if (el) el.classList.toggle('hidden', APP_STATE.activeTab !== 'schedule');
+function getActiveThemeMonthKey() {
+  const t = APP_STATE.monthlyTheme || {};
+  const m = /([A-Za-z]+)\s+(\d{4})/.exec(t.monthLabel || '');
+  const idx = m ? RP_MONTH_NAMES.findIndex(n => n.toLowerCase() === m[1].toLowerCase()) : -1;
+  if (idx >= 0) return `${m[2]}-${String(idx + 1).padStart(2, '0')}`;
+  const firstId = t.weeklySlides?.[0]?.id || '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(firstId) ? firstId.slice(0, 7) : '';
 }
 
-// ==========================================
-// 1. NON-RPM / MEMBER THEME & PROFILE HELPERS
-// ==========================================
-function renderMemberThemeAndOutlineSection() {
-  const theme = APP_STATE.monthlyTheme || {};
-  const slides = theme.weeklySlides || [];
-  const activeSlide = slides.find(s => s.id === APP_STATE.activeWeekId) || slides[0] || {};
+function getThemeForMonth(mk) {
+  const t = APP_STATE.monthlyTheme || {};
+  return mk === getActiveThemeMonthKey() ? t : (t.themesByMonth?.[mk] || null);
+}
 
-  const weekSelectorHtml = slides.map(s => {
-    const active = s.id === activeSlide.id;
+function getScheduleMonthKey(sch) {
+  return String(sch?.date || sch?.weekId || '').slice(0, 7);
+}
+
+function getThemeTitleForSchedule(sch) {
+  return getThemeForMonth(getScheduleMonthKey(sch))?.title || 'Belum ditentukan';
+}
+
+function getThemeSlideForDate(theme, iso) {
+  return (theme?.weeklySlides || []).find(s => /^\d{4}-\d{2}-\d{2}$/.test(s.id) && iso >= s.id && iso <= addDaysIso(s.id, 6)) || null;
+}
+
+function getThemeSlideForSchedule(sch) {
+  const theme = getThemeForMonth(getScheduleMonthKey(sch));
+  return (theme?.weeklySlides || []).find(s => s.id === sch.weekId) || getThemeSlideForDate(theme, sch.date || '');
+}
+
+function findThemeSlideById(weekId) {
+  const t = APP_STATE.monthlyTheme || {};
+  for (const theme of [t, ...Object.values(t.themesByMonth || {})]) {
+    const slide = (theme?.weeklySlides || []).find(s => s.id === weekId);
+    if (slide) return { theme, slide };
+  }
+  return null;
+}
+
+// Saat bulan berganti, tema yang sudah disiapkan untuk bulan berjalan otomatis menjadi tema utama.
+function rolloverActiveTheme() {
+  const t = APP_STATE.monthlyTheme;
+  const nowKey = isoDate(new Date()).slice(0, 7);
+  const next = t?.themesByMonth?.[nowKey];
+  const activeKey = getActiveThemeMonthKey();
+  if (!next || activeKey === nowKey) return;
+  const map = { ...t.themesByMonth };
+  if (activeKey) map[activeKey] = pickThemeFields(t);
+  delete map[nowKey];
+  THEME_FIELDS.forEach(k => { delete t[k]; });
+  Object.assign(t, structuredClone(next), { themesByMonth: map });
+  APP_STATE.activeWeekId = t.weeklySlides?.[0]?.id || '';
+}
+
+function pickThemeFields(t) {
+  const out = {};
+  THEME_FIELDS.forEach(k => { if (t[k] !== undefined) out[k] = structuredClone(t[k]); });
+  return out;
+}
+
+function saveThemeForMonth(mk, theme) {
+  APP_STATE.monthlyTheme = APP_STATE.monthlyTheme || {};
+  const t = APP_STATE.monthlyTheme;
+  if (mk === getActiveThemeMonthKey() || !t.title) {
+    Object.assign(t, theme);
+  } else {
+    t.themesByMonth = { ...(t.themesByMonth || {}), [mk]: theme };
+    rolloverActiveTheme();
+  }
+  refreshAutoEdifikasiForMonth(mk);
+}
+
+// Materi edifikasi awal sebuah setlist. Isi lengkap bawaan hanya cocok untuk Desember 2026;
+// bulan lain mengikuti tema bulannya dan bagian yang belum diisi dibiarkan kosong.
+function buildEdifikasiForSchedule(sch) {
+  const ed = JSON.parse(JSON.stringify(APP_STATE.DEFAULT_EDIFIKASI_WEEK1 || DEFAULT_STATE.DEFAULT_EDIFIKASI_WEEK1));
+  if (!sch) return ed;
+  const mk = getScheduleMonthKey(sch);
+  const slide = getThemeSlideForSchedule(sch);
+  if (mk !== '2026-12') {
+    const theme = getThemeForMonth(mk);
+    Object.assign(ed, {
+      autoTheme: true,
+      themeMonth: theme?.title || 'Belum ditentukan',
+      subtheme: 'Subtema belum ditentukan',
+      subthemeDesc: theme?.summary || '-',
+      mainVerse: theme?.mainVerse || '-',
+      mainVerseQuote: '',
+      supportingVerses: [],
+      songConcept: [],
+      focusObjectives: { focus: '', objectives: [] },
+      songFramework: { openingWorship: {}, praise: {}, closingWorship: {} },
+      teamHandout: {},
+      technicalNotes: [],
+      teamDiscussion: {},
+      wlNarratives: {},
+      weeklyPrayerGuide: []
+    });
+  }
+  if (slide) {
+    ed.subtheme = slide.subtheme || ed.subtheme;
+    ed.subthemeDesc = slide.highlightQuote || ed.subthemeDesc;
+    ed.mainVerse = slide.mainVerse || ed.mainVerse;
+    ed.mainVerseQuote = slide.highlightQuote || ed.mainVerseQuote;
+    if (slide.supportingVerses?.length) ed.supportingVerses = slide.supportingVerses.slice();
+  }
+  return ed;
+}
+
+// Setlist yang materinya belum pernah diedit ikut memakai tema terbaru. Dresscode & lagu tidak disentuh.
+function refreshAutoEdifikasiForMonth(mk) {
+  if (mk === '2026-12') return;
+  const def = APP_STATE.DEFAULT_EDIFIKASI_WEEK1 || DEFAULT_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk).forEach(sch => {
+    const sl = APP_STATE.setlists?.[getEffectiveSetlistId(sch.id)];
+    const ed = sl?.edifikasi;
+    if (!ed) return;
+    const untouched = ed.autoTheme || (ed.themeMonth === def.themeMonth && ed.subtheme === def.subtheme && ed.wlNarratives?.opening === def.wlNarratives?.opening);
+    if (untouched) sl.edifikasi = { ...buildEdifikasiForSchedule(sch), dresscode: ed.dresscode };
+  });
+}
+
+function renderThemeSectionHtml(mk) {
+  const theme = getThemeForMonth(mk);
+  const rpm = isRPM();
+  const label = formatMonthKeyLabel(mk);
+  if (!theme) {
     return `
-      <button onclick="selectWeekDashboard('${s.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition shrink-0 ${active ? 'bg-rpGold text-black shadow-md' : 'bg-white/[0.06] hover:bg-white/15 opacity-80'}">
-        ${s.weekLabel} (${s.dateText.split(' ')[0]} ${s.dateText.split(' ')[1] ? s.dateText.split(' ')[1].substring(0,3) : ''})
-      </button>
-    `;
-  }).join('');
-
+      <div class="apple-card-soft p-5 text-center space-y-3">
+        <p class="text-sm">Tema ${escapeHtml(label)} belum ditentukan.</p>
+        ${rpm ? `<button onclick="openCreateMonthlyThemeModal('${mk}')" class="gold-pill-btn px-5 py-2.5 rounded-full text-xs font-bold">Buat tema ${escapeHtml(label)}</button>` : ''}
+      </div>`;
+  }
+  const slides = theme.weeklySlides || [];
+  const active = slides.find(s => s.id === APP_STATE.activeWeekId) || slides[0];
   return `
-    <!-- MONTHLY EDIFIKASI & THEME GUIDE -->
-    <section class="apple-card p-5 sm:p-6 space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+    <div class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-lg sm:text-xl font-bold">${escapeHtml(theme.title || '-')}</h3>
+          <p class="text-sm opacity-80 mt-1 max-w-3xl leading-relaxed">${escapeHtml(theme.summary || '')}</p>
+        </div>
+        <div class="flex flex-wrap gap-2 shrink-0">
+          ${rpm ? `<button onclick="openCreateMonthlyThemeModal('${mk}')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Edit tema</button>` : ''}
+          ${mk === getActiveThemeMonthKey() ? `<button onclick="openMonthlyEdifikasiModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Materi lengkap</button>` : ''}
+        </div>
+      </div>
+      ${active ? `
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          ${slides.map(s => `<button onclick="selectWeekDashboard('${escapeJsArg(s.id)}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 ${s.id === active.id ? 'bg-rpGold text-black' : 'bg-white/[0.06] hover:bg-white/15'}">${escapeHtml(s.dateText || s.weekLabel)}</button>`).join('')}
+        </div>
+        <div class="apple-card-soft p-4 sm:p-5 space-y-2.5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="text-base font-bold">${escapeHtml(active.subtheme || '-')}</div>
+            ${rpm ? `<button onclick="openEditWeeklyEdifikasiModal('${escapeJsArg(active.id)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold shrink-0">Edit minggu ini</button>` : ''}
+          </div>
+          <p class="text-sm opacity-80 leading-relaxed">${escapeHtml(active.highlightQuote || '')}</p>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">${[active.mainVerse, ...(active.supportingVerses || [])].filter(v => v && v !== '-').map(v => renderYouVersionVersePill(escapeHtml(v))).join('')}</div>
+        </div>` : ''}
+    </div>`;
+}
+
+async function openCreateMonthlyThemeModal(mk) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengatur tema bulanan.');
+  mk = /^\d{4}-\d{2}$/.test(mk || '') ? mk : getCalendarView().month;
+  if (!await ensureServiceMonthLoaded(mk)) return;
+  const theme = getThemeForMonth(mk);
+  const label = formatMonthKeyLabel(mk);
+  const inputCls = 'w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none';
+  openModal(`${theme ? 'Edit' : 'Buat'} Tema ${label}`, `
+    <div class="space-y-4 text-xs sm:text-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <span class="text-[10px] uppercase font-bold text-rpGold tracking-widest">Visi & Arah Rohani Bulan Ini</span>
-          <h3 class="text-lg sm:text-xl font-bold mt-0.5">${theme.title || '-'}</h3>
-          <p class="text-xs opacity-80 mt-1 max-w-2xl">${theme.summary || ''}</p>
+          <label for="newThemeMonth" class="block text-xs font-bold mb-1">Bulan</label>
+          <input id="newThemeMonth" type="month" value="${mk}" onchange="if (this.value) openCreateMonthlyThemeModal(this.value)" class="${inputCls}" />
         </div>
-        <button onclick="openMonthlyEdifikasiModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15 transition shrink-0 flex items-center gap-1.5">
-          <span>📖</span> <span>Lihat Materi Lengkap</span>
-        </button>
-      </div>
-
-      <!-- Week Selector Tabs -->
-      <div class="space-y-3">
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          ${weekSelectorHtml}
-        </div>
-
-        <div class="apple-card-soft p-4 sm:p-5 border-l-4 border-rpGold space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-extrabold uppercase tracking-wider text-rpGold">${activeSlide.weekLabel || 'MINGGU INI'} • ${activeSlide.dateText || ''}</span>
-            <span class="text-xs font-bold flex items-center gap-1">Ayat Utama: ${renderYouVersionVersePill(activeSlide.mainVerse, 'underline decoration-rpGold/60 hover:text-rpGold transition inline-flex items-center gap-1')}</span>
-          </div>
-          <div class="text-sm sm:text-base font-bold">${activeSlide.subtheme || '-'}</div>
-          <div class="text-xs opacity-85 leading-relaxed italic bg-black/20 p-2.5 rounded-xl border border-white/10">
-            ${activeSlide.highlightQuote || ''}
-          </div>
+        <div>
+          <label for="newThemeMainVerse" class="block text-xs font-bold mb-1">Ayat dasar</label>
+          <input id="newThemeMainVerse" type="text" value="${escapeHtml(theme?.mainVerse || '')}" placeholder="Contoh: 1 Petrus 2:9" class="${inputCls}" />
         </div>
       </div>
-    </section>
-  `;
+      <div>
+        <label for="newThemeTitle" class="block text-xs font-bold mb-1">Judul tema *</label>
+        <input id="newThemeTitle" type="text" value="${escapeHtml(theme?.title || '')}" class="${inputCls} font-bold" />
+      </div>
+      <div>
+        <label for="newThemeSummary" class="block text-xs font-bold mb-1">Pesan pokok & rhema</label>
+        <textarea id="newThemeSummary" rows="3" class="${inputCls}">${escapeHtml(theme?.summary || '')}</textarea>
+      </div>
+      <div class="space-y-2.5">
+        <div class="text-xs font-bold">Subtema tiap hari Minggu</div>
+        ${getSundaysOfMonth(mk).map((iso, i) => {
+          const s = (theme?.weeklySlides || []).find(x => x.id === iso) || {};
+          return `
+          <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-2">
+            <div class="text-xs font-bold text-rpGold">Week ${i + 1} • ${getIndonesianDateLabel(iso)}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input data-theme-week="${iso}" data-f="subtheme" type="text" value="${escapeHtml(s.subtheme || '')}" aria-label="Subtema ${getIndonesianDateLabel(iso)}" placeholder="Subtema" class="${inputCls} sm:col-span-2" />
+              <input data-theme-week="${iso}" data-f="mainVerse" type="text" value="${escapeHtml(s.mainVerse || '')}" aria-label="Ayat ${getIndonesianDateLabel(iso)}" placeholder="Ayat utama" class="${inputCls}" />
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">Batal</button>
+        <button onclick="saveNewMonthlyTheme('${mk}')" class="gold-pill-btn px-6 py-2.5 rounded-full text-xs font-bold">Simpan tema</button>
+      </div>
+    </div>
+  `);
+}
+
+function saveNewMonthlyTheme(mk) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengatur tema bulanan.');
+  const val = id => document.getElementById(id)?.value?.trim() || '';
+  const title = val('newThemeTitle');
+  if (!title) return showToast('Judul tema bulanan wajib diisi.');
+  const mainVerse = val('newThemeMainVerse');
+  const summary = val('newThemeSummary');
+  const old = getThemeForMonth(mk)?.weeklySlides || [];
+  const weeklySlides = getSundaysOfMonth(mk).map((iso, i) => {
+    const prev = old.find(s => s.id === iso) || {};
+    const f = name => document.querySelector(`[data-theme-week="${iso}"][data-f="${name}"]`)?.value?.trim() || '';
+    return {
+      supportingVerses: [],
+      highlightQuote: '',
+      ...prev,
+      id: iso,
+      weekLabel: `WEEK ${i + 1}`,
+      dateText: prev.dateText || getIndonesianDateLabel(iso),
+      subtheme: f('subtheme') || title,
+      mainVerse: f('mainVerse') || mainVerse || '-'
+    };
+  });
+  // Slide lama yang tidak memakai tanggal Minggu (dibuat versi sebelumnya) tetap disimpan
+  const extra = old.filter(s => !/^\d{4}-\d{2}-\d{2}$/.test(s.id));
+  saveThemeForMonth(mk, { monthLabel: formatMonthKeyLabel(mk), title, mainVerse, summary, weeklySlides: [...weeklySlides, ...extra] });
+  APP_STATE.activeWeekId = weeklySlides[0].id;
+  saveState();
+  closeModal();
+  goToCalendarMonth(mk);
+  window.__slSectionOpen['sched:theme'] = true;
+  renderCurrentView();
+  showToast(`Tema ${formatMonthKeyLabel(mk)} tersimpan.`);
 }
 
 function renderMemberProfileSummarySection() {
@@ -5539,445 +5640,36 @@ function renderMemberProfileSummarySection() {
 }
 
 // ==========================================
-// 2. RPM WORKFLOW DASHBOARD POV (PIPELINE)
-// ==========================================
-function renderRpmWorkflowDashboardContent() {
-  const slides = APP_STATE.monthlyTheme.weeklySlides || [];
-  const activeSlide = slides.find(s => s.id === APP_STATE.activeWeekId) || slides[0] || {};
-  const weekSchedules = APP_STATE.schedules.filter(s => s.weekId === activeSlide.id || (activeSlide.id === '2026-12-27' && s.date === '2026-12-25'));
-
-  const weekSelectorHtml = slides.map(s => {
-    const active = s.id === activeSlide.id;
-    return `
-      <button onclick="selectWeekDashboard('${s.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition shrink-0 ${active ? 'bg-rpGold text-black shadow-md' : 'bg-white/[0.06] hover:bg-white/15 opacity-80'}">
-        ${s.weekLabel} (${s.dateText.split(' ')[0]} ${s.dateText.split(' ')[1] ? s.dateText.split(' ')[1].substring(0,3) : ''})
-      </button>
-    `;
-  }).join('');
-
-  const pipelineSessionsHtml = weekSchedules.map(sch => {
-    const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-    const sl = ensureSetlistRecord(sch.id);
-    const rd = ensureRundownRecord(sch.id);
-
-    const wlName = (sch.assignments?.['Worship Leader'] || [])[0] || 'Belum di-assign';
-    const singersList = sch.assignments?.['Singers'] || [];
-    const kbs = (sch.assignments?.['Keyboardist'] || []).join(', ') || '-';
-    const sgs = singersList.length ? singersList.join(', ') : '-';
-
-    const isStage1Done = !!(sch.assignments && sch.assignments['Worship Leader']?.length);
-    const songCount = (sl.songs || []).length;
-    const isStage3Done = songCount >= 3;
-    const itemCount = (rd.items || []).length;
-    const isStage4Done = itemCount >= 4;
-    const totalMins = (rd.items || []).reduce((acc, it) => acc + (parseInt(it.duration) || 0), 0);
-
-    return `
-      <div class="apple-card p-4 sm:p-5 space-y-4 border border-white/[0.09]">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-extrabold uppercase">${br ? br.shortName : sch.branchId}</span>
-              <h4 class="text-base font-extrabold">${sch.dateLabel} • Pukul ${sch.time}</h4>
-            </div>
-            <p class="text-xs opacity-70 mt-0.5">Worship Leader: <strong>${wlName}</strong></p>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button onclick="openSetlistForSchedule('${sch.id}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition">
-              Buka Setlist
-            </button>
-            <button onclick="goToRundownForSchedule('${sch.id}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition">
-              Buka Rundown
-            </button>
-          </div>
-        </div>
-
-        <!-- 4-Stage Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <!-- STAGE 1: FORMASI TIM (RPM) -->
-          <div class="p-3.5 rounded-2xl apple-card-soft border ${isStage1Done ? 'border-emerald-500/30' : 'border-amber-500/30'} flex flex-col justify-between space-y-2">
-            <div>
-              <div class="flex items-center justify-between text-[11px] font-bold ${isStage1Done ? 'text-emerald-400' : 'text-amber-400'}">
-                <span>1. PLOT TIM (RPM)</span>
-                <span>${isStage1Done ? '✅ SIAP' : '⏳ PLOT'}</span>
-              </div>
-              <div class="text-xs font-bold mt-1.5 truncate">WL: ${wlName}</div>
-              <div class="text-[10px] opacity-70 mt-1">${singersList.length} Singers • Keyboardist</div>
-            </div>
-            <button onclick="openEditScheduleModal('${sch.id}')" class="w-full py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold transition text-center">
-              📅 Atur Formasi
-            </button>
-          </div>
-
-          <!-- STAGE 2: SETLIST LAGU (WL) -->
-          <div class="p-3.5 rounded-2xl apple-card-soft border ${isStage3Done ? 'border-emerald-500/30' : 'border-amber-500/30'} flex flex-col justify-between space-y-2">
-            <div>
-              <div class="flex items-center justify-between text-[11px] font-bold ${isStage3Done ? 'text-emerald-400' : 'text-amber-400'}">
-                <span>2. SETLIST LAGU (WL)</span>
-                <span>${songCount > 0 ? `✅ ${songCount} LAGU` : '⏳ MENUNGGU WL'}</span>
-              </div>
-              <div class="text-xs font-bold mt-1.5 truncate" title="${songCount > 0 ? sl.songs.map(s => s.title).join(', ') : 'Belum diisi oleh WL'}">
-                ${songCount > 0 ? sl.songs[0].title + (songCount > 1 ? ` (+${songCount - 1} lagu)` : '') : `WL: ${wlName}`}
-              </div>
-              <div class="text-[10px] opacity-70 mt-1">${songCount > 0 ? 'Lagu siap latihan' : 'Menunggu input lagu WL'}</div>
-            </div>
-            <button onclick="openSetlistForSchedule('${sch.id}')" class="w-full py-1.5 rounded-xl bg-rpGold text-black font-extrabold text-[11px] hover:brightness-105 transition text-center">
-              🎵 Buka & Isi Lagu
-            </button>
-          </div>
-
-          <!-- STAGE 3: LITURGI RUNDOWN -->
-          <div class="p-3.5 rounded-2xl apple-card-soft border ${isStage4Done ? 'border-emerald-500/30' : 'border-amber-500/30'} flex flex-col justify-between space-y-2">
-            <div>
-              <div class="flex items-center justify-between text-[11px] font-bold ${isStage4Done ? 'text-emerald-400' : 'text-amber-400'}">
-                <span>3. SERVICE RUNDOWN</span>
-                <span>${itemCount > 0 ? `✅ ${itemCount} SEGMEN` : '⏳ DRAFT'}</span>
-              </div>
-              <div class="text-xs font-bold mt-1.5 truncate">Total ~${totalMins} Menit Liturgi</div>
-              <div class="text-[10px] opacity-70 mt-1">Topik: ${rd.sermonTopic || '-'}</div>
-            </div>
-            <button onclick="goToRundownForSchedule('${sch.id}')" class="w-full py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold transition text-center">
-              ⏱️ Kelola Rundown
-            </button>
-          </div>
-
-          <!-- STAGE 4: BRIEFING TIM -->
-          <div class="p-3.5 rounded-2xl apple-card-soft border border-rpGold/40 bg-gradient-to-b from-rpGold/15 to-transparent flex flex-col justify-between space-y-2">
-            <div>
-              <div class="flex items-center justify-between text-[11px] font-bold text-rpGold">
-                <span>4. BRIEFING TIM</span>
-                <span>📢 WA BROADCAST</span>
-              </div>
-              <div class="text-xs font-bold mt-1.5 text-rpGoldSoft">WA 3-Pintu Otomatis</div>
-              <div class="text-[10px] opacity-70 mt-1">Soundman • MM • All Team</div>
-            </div>
-            <button onclick="openShareSetlistModal('${sch.id}', 'sound')" class="w-full py-1.5 rounded-xl wa-green-btn font-extrabold text-[11px] shadow transition text-center">
-              📢 Kirim Briefing WA
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  return `
-    <div class="space-y-6 sm:space-y-8">
-      <!-- 1. RPM ORCHESTRATION HEADER -->
-      <section class="apple-card p-5 sm:p-7 bg-gradient-to-r from-rpGold/20 via-black/50 to-black/70 border border-rpGold/30 space-y-4">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="space-y-1">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rpGold/20 text-rpGold text-[11px] font-extrabold uppercase tracking-wider">
-              <span>👑</span> <span>PORTAL ROYAL PRIESTHOOD MANAGER (RPM)</span>
-            </div>
-            <h2 class="text-xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Alur Pelayanan Bulanan • ${APP_STATE.monthlyTheme.monthLabel}
-            </h2>
-            <p class="text-xs sm:text-sm opacity-85 leading-relaxed max-w-3xl">
-              Alur orkestrasi berkesinambungan: <strong>1. Visi Edifikasi Bulanan ➔ 2. Breakdown Mingguan ➔ 3. Plot Setlist & Tim (Batas Awal RPM) ➔ 4. Pengisian Lagu oleh WL ➔ 5. Service Rundown & Briefing</strong>.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button onclick="openCreateMonthlyThemeModal()" class="gold-pill-btn px-5 py-2.5 rounded-full text-xs font-extrabold shadow-lg flex items-center gap-2 hover:scale-[1.02] transition">
-              <span>✨</span> <span>+ Buat Edifikasi Bulanan Baru</span>
-            </button>
-            <button onclick="openMonthlyEdifikasiModal()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15 transition flex items-center gap-1.5">
-              <span>📖</span> <span>Materi Outline</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 5-Stage Visual Workflow Card -->
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-white/10 text-xs">
-          <div class="p-2.5 rounded-xl bg-rpGold/20 border border-rpGold/40 text-center">
-            <div class="text-[10px] uppercase font-bold text-rpGold">Tahap 1 (RPM)</div>
-            <div class="font-extrabold mt-0.5 text-white">Edifikasi Bulanan</div>
-            <div class="text-[10px] opacity-75">Tema & Rhema Pastoral</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-rpGold/20 border border-rpGold/40 text-center">
-            <div class="text-[10px] uppercase font-bold text-rpGold">Tahap 2 (RPM)</div>
-            <div class="font-extrabold mt-0.5 text-white">Breakdown Mingguan</div>
-            <div class="text-[10px] opacity-75">Subtema Week 1 - 5</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-rpGold/20 border border-rpGold/40 text-center col-span-2 sm:col-span-1">
-            <div class="text-[10px] uppercase font-bold text-rpGold">Tahap 3 (Batas RPM)</div>
-            <div class="font-extrabold mt-0.5 text-white">Plot Setlist & Tim</div>
-            <div class="text-[10px] opacity-75">WL, Singers, Musisi</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-center">
-            <div class="text-[10px] uppercase font-bold text-blue-300">Tahap 4 (Tugas WL)</div>
-            <div class="font-extrabold mt-0.5 text-white">Pengisian Lagu</div>
-            <div class="text-[10px] opacity-75">Song Bank, Key, Tempo</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center">
-            <div class="text-[10px] uppercase font-bold text-emerald-300">Tahap 5 (Rundown)</div>
-            <div class="font-extrabold mt-0.5 text-white">Service Rundown</div>
-            <div class="text-[10px] opacity-75">Liturgi & Briefing WA</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. WEEK SELECTOR & EDIFIKASI CARD -->
-      <section class="space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            ${weekSelectorHtml}
-          </div>
-          <button onclick="openEditWeeklyEdifikasiModal('${activeSlide.id}')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15 transition shrink-0 flex items-center gap-1">
-            <span>✏️</span> <span>Edit Edifikasi Minggu Ini</span>
-          </button>
-        </div>
-
-        <div class="apple-card-soft p-4 sm:p-5 border-l-4 border-rpGold space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-extrabold uppercase tracking-wider text-rpGold">${activeSlide.weekLabel || 'WEEK'} • ${activeSlide.dateText || ''}</span>
-            <span class="text-xs font-bold flex items-center gap-1">Ayat Utama: ${renderYouVersionVersePill(activeSlide.mainVerse, 'underline decoration-rpGold/60 hover:text-rpGold transition inline-flex items-center gap-1')}</span>
-          </div>
-          <div class="text-sm sm:text-base font-bold text-white">${activeSlide.subtheme || '-'}</div>
-          <div class="text-xs opacity-80 leading-relaxed">${activeSlide.highlightQuote || ''}</div>
-          ${activeSlide.supportingVerses?.length ? `<div class="text-[11px] pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5"><span class="opacity-65">Ayat Pendukung:</span> ${activeSlide.supportingVerses.map(v => renderYouVersionVersePill(v, 'px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-rpGold hover:text-black border border-white/10 text-[11px] font-semibold transition inline-flex items-center gap-1')).join(' ')}</div>` : ''}
-        </div>
-      </section>
-
-      <!-- 3. PER-SESSION PIPELINES IN ACTIVE WEEK -->
-      <section class="space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="text-lg font-bold">Sesi Ibadah & Pipeline Minggu Ini</h3>
-            <p class="text-xs opacity-70">Monitor kesiapan formasi, setlist lagu WL, rundown, dan briefing tim</p>
-          </div>
-          <button onclick="openNewSessionModal()" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 text-rpGold hover:bg-rpGold hover:text-black font-bold text-xs transition">
-            + Tambah Sesi Ibadah
-          </button>
-        </div>
-
-        <div class="space-y-4">
-          ${pipelineSessionsHtml || '<div class="apple-card-soft p-6 text-center text-xs opacity-70">Belum ada sesi ibadah yang terdaftar di minggu ini.</div>'}
-        </div>
-      </section>
-    </div>
-  `;
-}
-
-// ==========================================
-// 3. FITUR: BUAT EDIFIKASI BULANAN BARU (RPM)
-// ==========================================
-function openCreateMonthlyThemeModal() {
-  const currentMonth = APP_STATE.monthlyTheme?.monthLabel || 'Desember 2026';
-  openModal('✨ Buat Edifikasi Bulanan Baru (Tema Baru)', `
-    <div class="space-y-4 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
-      <div class="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-transparent border border-amber-500/30 flex items-start gap-3">
-        <span class="text-2xl shrink-0 mt-0.5">👑</span>
-        <div>
-          <h4 class="font-bold text-amber-300 text-sm">Alur Kerja Awal Bulan oleh RPM</h4>
-          <p class="text-xs opacity-85 mt-1 leading-relaxed">
-            Sebagai Royal Priesthood Manager, tetapkan tema bulanan, ayat firman dasar, dan arah rhema pastoral. Dari sini sistem akan otomatis membuat kerangka Edifikasi Mingguan dan Setlist untuk ditugaskan kepada tim dan Worship Leader.
-          </p>
-        </div>
-      </div>
-
-      <div class="space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold mb-1 text-rpGold">Bulan & Tahun *</label>
-            <input id="newThemeMonthLabel" type="text" value="${currentMonth}" placeholder="Contoh: Januari 2027" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1 text-rpGold">Ayat Emas / Firman Dasar *</label>
-            <input id="newThemeMainVerse" type="text" placeholder="Contoh: 1 Petrus 2:9, Keluaran 19:6" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold mb-1 text-rpGold">Judul Tema Bulanan *</label>
-          <input id="newThemeTitle" type="text" placeholder="Contoh: ROYAL PRIESTHOOD: THE ANOINTING & INTIMACY" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none text-white font-bold" />
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold mb-1 text-rpGold">Pesan Pokok & Rhema Pastoral *</label>
-          <textarea id="newThemeSummary" rows="3" placeholder="Tuliskan arah firman, rhema, dan pesan pastoral utama yang ingin dihidupi sepanjang bulan ini..." class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none leading-relaxed"></textarea>
-        </div>
-
-        <div class="p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-rpGold uppercase tracking-wider">Breakdown Edifikasi Mingguan (Week 1 - 5)</span>
-            <button type="button" onclick="autoFillWeeklyRecommendations()" class="px-3 py-1 rounded-full bg-rpGold/20 text-rpGold hover:bg-rpGold hover:text-black font-bold text-[11px] transition">
-              ⚡ Isi Rekomendasi Alur Otomatis
-            </button>
-          </div>
-
-          <div class="space-y-2.5" id="weeklyBreakdownInputs">
-            <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
-              <span class="text-[10px] font-bold text-rpGold">WEEK 1</span>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="w1Date" type="text" placeholder="Tanggal (e.g. 3 Jan 2027)" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w1Verse" type="text" placeholder="Ayat Utama (e.g. Kejadian 1:1)" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w1Subtheme" type="text" placeholder="Subtema Mingguan" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs sm:col-span-1" />
-              </div>
-            </div>
-
-            <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
-              <span class="text-[10px] font-bold text-rpGold">WEEK 2</span>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="w2Date" type="text" placeholder="Tanggal (e.g. 10 Jan 2027)" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w2Verse" type="text" placeholder="Ayat Utama" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w2Subtheme" type="text" placeholder="Subtema Mingguan" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-              </div>
-            </div>
-
-            <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
-              <span class="text-[10px] font-bold text-rpGold">WEEK 3</span>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="w3Date" type="text" placeholder="Tanggal (e.g. 17 Jan 2027)" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w3Verse" type="text" placeholder="Ayat Utama" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w3Subtheme" type="text" placeholder="Subtema Mingguan" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-              </div>
-            </div>
-
-            <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
-              <span class="text-[10px] font-bold text-rpGold">WEEK 4</span>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="w4Date" type="text" placeholder="Tanggal (e.g. 24 Jan 2027)" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w4Verse" type="text" placeholder="Ayat Utama" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w4Subtheme" type="text" placeholder="Subtema Mingguan" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-              </div>
-            </div>
-
-            <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
-              <span class="text-[10px] font-bold text-rpGold">WEEK 5 (Opsional)</span>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="w5Date" type="text" placeholder="Tanggal (e.g. 31 Jan 2027)" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w5Verse" type="text" placeholder="Ayat Utama" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-                <input id="w5Subtheme" type="text" placeholder="Subtema Mingguan" class="px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-xs" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
-        <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold">Batal</button>
-        <button onclick="saveNewMonthlyTheme()" class="gold-pill-btn px-6 py-2.5 rounded-full text-xs font-extrabold shadow-lg">
-          💾 Simpan & Publikasikan Edifikasi Bulanan
-        </button>
-      </div>
-    </div>
-  `);
-}
-
-function autoFillWeeklyRecommendations() {
-  const title = document.getElementById('newThemeTitle')?.value || 'ALLAH BESERTA KITA';
-  const verse = document.getElementById('newThemeMainVerse')?.value || 'Matius 1:23';
-
-  document.getElementById('w1Subtheme').value = `${title} — Hadir di Tengah Ketidakpastian`;
-  document.getElementById('w1Verse').value = verse;
-  if (!document.getElementById('w1Date').value) document.getElementById('w1Date').value = 'Minggu 1';
-
-  document.getElementById('w2Subtheme').value = `${title} — Hadir dan Bekerja dalam Kehidupan`;
-  document.getElementById('w2Verse').value = 'Lukas 1:57-66';
-  if (!document.getElementById('w2Date').value) document.getElementById('w2Date').value = 'Minggu 2';
-
-  document.getElementById('w3Subtheme').value = `${title} — Hadir bagi Seluruh Bangsa`;
-  document.getElementById('w3Verse').value = 'Lukas 2:8-20';
-  if (!document.getElementById('w3Date').value) document.getElementById('w3Date').value = 'Minggu 3';
-
-  document.getElementById('w4Subtheme').value = `${title} — Memimpin dan Mengarahkan Hidup`;
-  document.getElementById('w4Verse').value = 'Matius 2:1-12';
-  if (!document.getElementById('w4Date').value) document.getElementById('w4Date').value = 'Minggu 4';
-
-  showToast('Rekomendasi alur mingguan berhasil diisi!');
-}
-
-function saveNewMonthlyTheme() {
-  const monthLabel = document.getElementById('newThemeMonthLabel')?.value?.trim();
-  const title = document.getElementById('newThemeTitle')?.value?.trim();
-  const mainVerse = document.getElementById('newThemeMainVerse')?.value?.trim();
-  const summary = document.getElementById('newThemeSummary')?.value?.trim();
-
-  if (!monthLabel) return showToast('Bulan & Tahun wajib diisi.');
-  if (!title) return showToast('Judul tema bulanan wajib diisi.');
-
-  const weeklySlides = [];
-  for (let i = 1; i <= 5; i++) {
-    const dVal = document.getElementById(`w${i}Date`)?.value?.trim();
-    const vVal = document.getElementById(`w${i}Verse`)?.value?.trim();
-    const sVal = document.getElementById(`w${i}Subtheme`)?.value?.trim();
-    if (sVal || dVal) {
-      weeklySlides.push({
-        id: `week-${i}-${Date.now()}`,
-        weekLabel: `WEEK ${i}`,
-        dateText: dVal || `Minggu ${i} ${monthLabel}`,
-        subtheme: sVal || `${title} — Minggu ${i}`,
-        mainVerse: vVal || mainVerse || '-',
-        supportingVerses: [],
-        highlightQuote: `Rhema ${title} untuk Week ${i}. Berjalan dalam pimpinan Roh Kudus.`
-      });
-    }
-  }
-
-  if (weeklySlides.length === 0) {
-    weeklySlides.push({
-      id: `week-1-${Date.now()}`,
-      weekLabel: 'WEEK 1',
-      dateText: `Minggu 1 ${monthLabel}`,
-      subtheme: `${title} — Awal Bulan`,
-      mainVerse: mainVerse || '-',
-      supportingVerses: [],
-      highlightQuote: summary || `Rhema ${title}`
-    });
-  }
-
-  const prevTheme = APP_STATE.monthlyTheme || {};
-  APP_STATE.monthlyTheme = {
-    // pertahankan pengaturan non-tema (penanda slideshow brand & kontak reminder SOP)
-    ...(prevTheme.bannerSetVersion ? { bannerSetVersion: prevTheme.bannerSetVersion } : {}),
-    ...(prevTheme.sopSettings ? { sopSettings: prevTheme.sopSettings } : {}),
-    monthLabel,
-    title,
-    mainVerse,
-    summary: summary || title,
-    weeklySlides
-  };
-
-  APP_STATE.activeWeekId = weeklySlides[0].id;
-  saveState();
-  syncStateToCloud();
-  renderCurrentView();
-  closeModal();
-  showToast(`Tema Bulanan "${title}" (${monthLabel}) berhasil diterbitkan dan disinkronkan ke Cloud!`);
-}
-
-// ==========================================
 // 4. EDIT EDIFIKASI MINGGUAN (PER WEEK)
 // ==========================================
 function openEditWeeklyEdifikasiModal(weekId) {
-  const slides = APP_STATE.monthlyTheme?.weeklySlides || [];
-  const s = slides.find(x => x.id === weekId) || slides[0];
-  if (!s) return;
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengatur tema.');
+  const found = findThemeSlideById(weekId);
+  if (!found) return;
+  const { theme, slide: s } = found;
 
   openModal(`✏️ Edit Edifikasi ${s.weekLabel} (${s.dateText})`, `
     <div class="space-y-4 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
       <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30">
         <span class="text-[10px] uppercase font-bold text-rpGold">Tema Bulanan:</span>
-        <div class="font-bold text-white text-sm">${APP_STATE.monthlyTheme.title}</div>
+        <div class="font-bold text-white text-sm">${escapeHtml(theme.title || '-')}</div>
       </div>
 
       <div class="space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold mb-1 text-rpGold">Label & Tanggal</label>
-            <input id="editWDate" type="text" value="${s.dateText || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15" />
+            <input id="editWDate" type="text" value="${escapeHtml(s.dateText || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15" />
           </div>
           <div>
             <label class="block text-xs font-bold mb-1 text-rpGold">Ayat Firman Utama</label>
-            <input id="editWVerse" type="text" value="${s.mainVerse || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15" />
+            <input id="editWVerse" type="text" value="${escapeHtml(s.mainVerse || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15" />
           </div>
         </div>
 
         <div>
           <label class="block text-xs font-bold mb-1 text-rpGold">Subtema Minggu Ini</label>
-          <input id="editWSubtheme" type="text" value="${s.subtheme || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15" />
+          <input id="editWSubtheme" type="text" value="${escapeHtml(s.subtheme || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15" />
         </div>
 
         <div>
@@ -6007,8 +5699,7 @@ function openEditWeeklyEdifikasiModal(weekId) {
 }
 
 function saveWeeklyEdifikasi(weekId, andProceedToSetlist = false) {
-  const slides = APP_STATE.monthlyTheme?.weeklySlides || [];
-  const s = slides.find(x => x.id === weekId);
+  const s = findThemeSlideById(weekId)?.slide;
   if (s) {
     s.dateText = document.getElementById('editWDate')?.value?.trim() || s.dateText;
     s.mainVerse = document.getElementById('editWVerse')?.value?.trim() || s.mainVerse;
@@ -6018,6 +5709,7 @@ function saveWeeklyEdifikasi(weekId, andProceedToSetlist = false) {
     if (supportStr) {
       s.supportingVerses = supportStr.split(',').map(x => x.trim()).filter(Boolean);
     }
+    if (/^\d{4}-\d{2}/.test(weekId)) refreshAutoEdifikasiForMonth(weekId.slice(0, 7));
     saveState();
     syncStateToCloud();
     renderCurrentView();
@@ -6034,64 +5726,488 @@ function saveWeeklyEdifikasi(weekId, andProceedToSetlist = false) {
 
 function selectWeekDashboard(weekId) {
   APP_STATE.activeWeekId = weekId;
-  const idx = APP_STATE.monthlyTheme.weeklySlides.findIndex(s => s.id === weekId);
-  if (idx >= 0) APP_STATE.heroSlideIdx = idx;
   saveState(true);
-  renderHeroSlide();
-  renderCurrentView();
+  rerenderScheduleKeepScroll();
 }
 
 
-// 2. SCHEDULE, BRANCH TABS, CALENDAR PICKER & SWAP
-function renderScheduleTab() {
-  const branchTabs = [
-    `<button onclick="setScheduleBranch('ALL')" class="px-4 py-2 rounded-full text-xs font-bold transition ${APP_STATE.activeBranch === 'ALL' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Semua Cabang</button>`,
-    ...APP_STATE.branches.map(b =>
-      `<button onclick="setScheduleBranch('${b.id}')" class="px-4 py-2 rounded-full text-xs font-bold transition ${APP_STATE.activeBranch === b.id ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">${b.name}</button>`
-    )
-  ].join('');
+// 2. SCHEDULE: KALENDER BULAN / TAHUN, JADWAL RUTIN OTOMATIS & SWAP
+const RP_BRANCH_FALLBACK = {
+  'doa-selasa': { id: 'doa-selasa', name: 'Doa Malam Selasa', shortName: 'Doa Selasa' },
+  'doa-sabtu': { id: 'doa-sabtu', name: 'Doa Pagi Sabtu', shortName: 'Doa Pagi' }
+};
+function getScheduleBranches() {
+  const list = (APP_STATE.branches || []).slice();
+  Object.values(RP_BRANCH_FALLBACK).forEach(b => { if (!list.some(x => x.id === b.id)) list.push(b); });
+  return list;
+}
+function getBranchShortName(id) {
+  const b = getScheduleBranches().find(x => x.id === id);
+  return b ? (b.shortName || b.name) : id;
+}
 
-  const filtered = APP_STATE.schedules.filter(s => APP_STATE.activeBranch === 'ALL' || s.branchId === APP_STATE.activeBranch);
+function getCalendarView() {
+  if (!window.__rpCal) {
+    const today = isoDate(new Date());
+    window.__rpCal = { mode: 'month', month: today.slice(0, 7), date: '' };
+  }
+  return window.__rpCal;
+}
 
-  const grouped = [];
-  const map = new Map();
-  filtered.forEach(sch => {
-    const key = `${sch.weekLabel}__${sch.date}`;
-    if (!map.has(key)) {
-      map.set(key, { weekLabel: sch.weekLabel, date: sch.date, dateLabel: sch.dateLabel, items: [] });
-      grouped.push(map.get(key));
+// Jadwal rutin & hari raya untuk satu bulan, dihitung dari kalender (belum tentu sudah dibuat sebagai jadwal resmi).
+function getPlannedServices(mk) {
+  const [year, month] = mk.split('-').map(Number);
+  const holidays = computeChristianFeasts(year);
+  const days = new Date(year, month, 0).getDate();
+  const out = [];
+  let week = 0;
+  for (let d = 1; d <= days; d++) {
+    const date = `${mk}-${String(d).padStart(2, '0')}`;
+    const dow = new Date(year, month - 1, d).getDay();
+    const hol = holidays.find(h => h.date === date);
+    const add = (slot, branchId, weekLabel, sessionName, time, category, setlistNote = '') =>
+      out.push({ key: `${date}|${slot}`, slot, date, dateLabel: getIndonesianDateLabel(date), branchId, weekLabel, sessionName, time, category, setlistNote });
+    if (dow === 0) {
+      week++;
+      // Hari raya yang jatuh di hari Minggu memakai jam ibadah Minggu biasa
+      const pre = hol ? `${hol.short} — ` : '';
+      add('putat-pagi', 'putat', `WEEK ${week}`, `${pre}Ibadah Raya 1 & 2 (08.00 & 10.30 WIB)`, '08.00 & 10.30 WIB', 'SUNDAY', 'Satu setlist untuk Ibadah 1 & 2');
+      add('putat-sore', 'putat', `WEEK ${week}`, `${pre}Ibadah Sore (16.30 WIB)`, '16.30 WIB', 'SUNDAY', 'Setlist berbeda dari sesi pagi');
+      add('cw', 'cw', `WEEK ${week}`, `${pre}Ibadah Raya 1 & 2 (09.00 & 11.00 WIB)`, '09.00 & 11.00 WIB', 'SUNDAY', 'Satu setlist untuk Ibadah 1 & 2');
+    } else if (hol) {
+      add('hari-raya', 'putat', 'HARI RAYA', hol.name, hol.defaultTime, 'HOLIDAY');
     }
-    map.get(key).items.push(sch);
-  });
+    if (dow === 2) add('doa-selasa', 'doa-selasa', 'DOA MALAM', 'Doa Malam Selasa (18.30 WIB)', '18.30 WIB', 'PRAYER');
+    if (dow === 6) add('doa-sabtu', 'doa-sabtu', 'DOA PAGI', 'Doa Fajar & Menara Doa (06.00 WIB)', '06.00 WIB', 'PRAYER');
+  }
+  return out;
+}
 
-  const blocksHtml = grouped.map(grp => `
-    <div class="apple-card p-5 sm:p-6 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
-        <div class="flex items-center gap-4">
-          <div class="px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-rpGold text-[#090C11] text-center min-w-[100px] sm:min-w-[115px] shadow-md flex flex-col justify-center shrink-0">
-            <div class="text-[9px] sm:text-[10px] font-black uppercase tracking-wider opacity-80">${grp.weekLabel}</div>
-            <div class="text-4xl sm:text-5xl font-black leading-none my-1 tracking-tight">${grp.dateLabel.split(' ')[0]}</div>
-            <div class="text-[9px] sm:text-[10px] font-bold uppercase opacity-85 leading-tight">${grp.dateLabel.split(' ').slice(1).join(' ')}</div>
+function isAfternoonSession(s) {
+  const hour = parseInt(String(s.time || '').match(/\d{1,2}/)?.[0] || '0', 10);
+  return hour >= 15 || /sore/i.test(s.sessionName || '');
+}
+
+function findScheduleForPlan(plan, sameDay = null) {
+  const list = sameDay || (APP_STATE.schedules || []).filter(s => s.date === plan.date);
+  return list.find(s => {
+    if (s.date !== plan.date) return false;
+    if (plan.category === 'PRAYER') return s.branchId === plan.branchId;
+    if (plan.category === 'HOLIDAY') return !String(s.branchId).startsWith('doa');
+    if (s.branchId !== plan.branchId) return plan.slot === 'cw' && /gabungan/i.test(s.sessionName || '');
+    return plan.slot === 'cw' || isAfternoonSession(s) === (plan.slot === 'putat-sore');
+  });
+}
+
+function getOpenPlans(mk, { includePast = false, includeSkipped = false } = {}) {
+  const today = isoDate(new Date());
+  const skips = APP_STATE.monthlyTheme?.calendarSkips || {};
+  return getPlannedServices(mk).filter(p =>
+    (includePast || p.date >= today) && (includeSkipped || !skips[p.key]) && !findScheduleForPlan(p));
+}
+
+function getScheduleKind(s) {
+  if (String(s.branchId).startsWith('doa') || s.category === 'PRAYER') return 'pray';
+  if (s.category === 'HOLIDAY' || /NATAL|HARI RAYA|PASKAH/i.test(s.weekLabel || '')) return 'holy';
+  if (/KHUSUS|EVENT/i.test(s.weekLabel || '')) return 'event';
+  return 'sun';
+}
+
+// { 'YYYY-MM-DD': { holiday, sessions: [], plans: [] } } untuk satu bulan
+function buildCalendarMonth(mk) {
+  const brId = APP_STATE.activeBranch || 'ALL';
+  const okBranch = x => brId === 'ALL' || x.branchId === brId;
+  const map = {};
+  const day = iso => (map[iso] = map[iso] || { holiday: null, sessions: [], plans: [] });
+  computeChristianFeasts(Number(mk.slice(0, 4))).forEach(h => { if (h.date.startsWith(mk)) day(h.date).holiday = h; });
+  (APP_STATE.schedules || []).filter(s => String(s.date || '').startsWith(mk) && okBranch(s)).forEach(s => day(s.date).sessions.push(s));
+  getOpenPlans(mk).filter(okBranch).forEach(p => day(p.date).plans.push(p));
+  Object.values(map).forEach(d => {
+    const t = x => parseInt(String(x.time || '').match(/\d{1,2}/)?.[0] || '99', 10);
+    d.sessions.sort((a, b) => t(a) - t(b));
+  });
+  return map;
+}
+
+function rerenderScheduleKeepScroll() {
+  const y = window.scrollY;
+  renderCurrentView();
+  window.scrollTo({ top: y, behavior: 'instant' });
+}
+
+function goToCalendarMonth(mk, date = '') {
+  Object.assign(getCalendarView(), { mode: 'month', month: mk, date });
+}
+
+function stepCalendar(n) {
+  const v = getCalendarView();
+  v.month = shiftMonthKey(v.month, v.mode === 'year' ? n * 12 : n);
+  v.date = '';
+  rerenderScheduleKeepScroll();
+}
+
+function setCalendarToday() {
+  const today = isoDate(new Date());
+  Object.assign(getCalendarView(), { month: today.slice(0, 7), date: today });
+  rerenderScheduleKeepScroll();
+}
+
+function setCalendarMode(mode) {
+  getCalendarView().mode = mode;
+  rerenderScheduleKeepScroll();
+}
+
+function openCalendarMonth(mk) {
+  goToCalendarMonth(mk);
+  rerenderScheduleKeepScroll();
+}
+
+function selectCalendarDate(iso, ev) {
+  const schId = ev?.target?.closest?.('[data-sch]')?.getAttribute('data-sch');
+  goToCalendarMonth(iso.slice(0, 7), iso);
+  const slide = getThemeSlideForDate(getThemeForMonth(iso.slice(0, 7)), iso);
+  if (slide) APP_STATE.activeWeekId = slide.id;
+  if (schId) window.__slSectionOpen[`sch:day:${schId}`] = true;
+  rerenderScheduleKeepScroll();
+}
+
+function setScheduleBranch(brId) {
+  APP_STATE.activeBranch = brId;
+  saveState(true);
+  rerenderScheduleKeepScroll();
+}
+
+// ---- Arsip: bulan lama dimuat otomatis ketika dibuka di kalender ----
+function isServiceMonthUnloaded(mk) {
+  const meta = window.__v2Meta || {};
+  return (meta.archivedMonths || []).includes(mk)
+    && !(meta.loadedMonths || []).includes(mk)
+    && !(window.__extraIncludedMonths || []).includes(mk);
+}
+
+async function ensureServiceMonthLoaded(mk) {
+  if (!isServiceMonthUnloaded(mk)) return true;
+  const ok = await loadArchivedServiceMonth(mk, { silent: true });
+  if (!ok) showToast(`Arsip ${formatMonthKeyLabel(mk)} belum bisa dimuat. Periksa koneksi lalu coba lagi.`);
+  return ok;
+}
+
+// ---- Membuat jadwal resmi dari jadwal rutin ----
+function createScheduleFromPlan(plan) {
+  if (findScheduleForPlan(plan)) return null;
+  const prayer = plan.category === 'PRAYER';
+  const assignments = {};
+  ['Worship Leader', 'Music Director', 'Singers', 'Keyboardist', 'Guitarist', 'Bassist', 'Drummer', 'Saxophonist', 'Multimedia', 'Sound System', 'Event Organizer'].forEach(p => { assignments[p] = []; });
+  const sch = {
+    // ID tetap per tanggal & slot supaya dua admin yang memplot bersamaan tidak membuat jadwal ganda
+    id: `sch-${plan.date}-${plan.slot}`,
+    weekId: plan.date,
+    weekLabel: plan.weekLabel,
+    date: plan.date,
+    dateLabel: plan.dateLabel,
+    branchId: plan.branchId,
+    sessionName: plan.sessionName,
+    time: plan.time,
+    rehearsalNote: prayer ? 'Briefing dan doa persiapan 30 menit sebelum ibadah' : '',
+    dresscodePalette: '',
+    dresscodeNote: '',
+    dresscodeImages: [],
+    assignments
+  };
+  APP_STATE.schedules.push(sch);
+  if (APP_STATE.monthlyTheme?.calendarSkips?.[plan.key]) delete APP_STATE.monthlyTheme.calendarSkips[plan.key];
+  return sch;
+}
+
+function plotPlannedService(key) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat membuat jadwal.');
+  const plan = getPlannedServices(key.slice(0, 7)).find(p => p.key === key);
+  const sch = plan && createScheduleFromPlan(plan);
+  if (!sch) return showToast('Jadwal ini sudah ada.');
+  window.__slSectionOpen[`sch:day:${sch.id}`] = true;
+  saveState();
+  rerenderScheduleKeepScroll();
+  openEditScheduleModal(sch.id);
+}
+
+function setPlannedServiceHidden(key, hidden) {
+  if (!isRPM()) return;
+  const t = APP_STATE.monthlyTheme = APP_STATE.monthlyTheme || {};
+  t.calendarSkips = { ...(t.calendarSkips || {}) };
+  if (hidden) t.calendarSkips[key] = true; else delete t.calendarSkips[key];
+  saveState();
+  rerenderScheduleKeepScroll();
+}
+
+// ---- Tampilan ----
+function renderScheduleTab() {
+  const v = getCalendarView();
+  const mk = v.month;
+  const rpm = isRPM();
+  const label = formatMonthKeyLabel(mk);
+  const [monthName, yearNum] = label.split(' ');
+  const unloaded = isServiceMonthUnloaded(mk);
+  window.__monthLoadTried = window.__monthLoadTried || new Set();
+  if (unloaded && !window.__monthLoadTried.has(mk)) {
+    window.__monthLoadTried.add(mk);
+    setTimeout(async () => { if (await ensureServiceMonthLoaded(mk)) renderCurrentView(); }, 0);
+  }
+
+  const days = buildCalendarMonth(mk);
+  const today = isoDate(new Date());
+  if (!v.date || !v.date.startsWith(mk)) {
+    // Tanpa pilihan: hari ini atau acara terdekat di bulan ini
+    const dates = Object.keys(days).filter(d => days[d].sessions.length || days[d].plans.length || days[d].holiday).sort();
+    v.date = dates.find(d => d >= today) || dates[0] || (today.startsWith(mk) ? today : mk + '-01');
+  }
+  const theme = getThemeForMonth(mk);
+  const openPlans = rpm ? getOpenPlans(mk).length : 0;
+  const menuItem = (fn, text) => `<button onclick="${fn}" class="block w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10">${text}</button>`;
+  const navBtn = (fn, aria, path) => `<button onclick="${fn}" aria-label="${aria}" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  const unit = v.mode === 'year' ? 'Tahun' : 'Bulan';
+  const monthSessions = (APP_STATE.schedules || []).filter(s => String(s.date || '').startsWith(mk) && (APP_STATE.activeBranch === 'ALL' || s.branchId === APP_STATE.activeBranch));
+  const swaps = APP_STATE.swapRequests || [];
+  const pendingSwaps = swaps.filter(s => s.status === 'Menunggu Verifikasi Admin').length;
+
+  return `
+    <div class="space-y-4">
+      <section class="rp-cal apple-card p-3 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-1 pb-3">
+          <div class="min-w-0">
+            <h2 class="text-2xl sm:text-3xl tracking-tight">${v.mode === 'year' ? `<span class="font-extrabold">${yearNum}</span>` : `<span class="font-extrabold">${monthName}</span> <span class="font-normal opacity-80">${yearNum}</span>`}</h2>
+            ${v.mode === 'month' ? `<p class="text-sm mt-0.5 ${theme ? 'text-rpGold font-semibold' : 'opacity-75'}">${theme ? escapeHtml(theme.title) : 'Tema belum ditentukan'}</p>` : ''}
           </div>
-          <div>
-            <div class="text-xs uppercase tracking-wider text-rpGold font-bold">${grp.weekLabel}</div>
-            <h3 class="text-lg sm:text-xl font-extrabold">${grp.dateLabel}</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5">
+              ${navBtn('stepCalendar(-1)', `${unit} sebelumnya`, 'M15 18l-6-6 6-6')}
+              <button onclick="setCalendarToday()" class="h-9 px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Hari ini</button>
+              ${navBtn('stepCalendar(1)', `${unit} berikutnya`, 'M9 18l6-6-6-6')}
+            </div>
+            <div class="rp-seg" role="group" aria-label="Tampilan kalender">
+              <button aria-pressed="${v.mode === 'month'}" onclick="setCalendarMode('month')">Bulan</button>
+              <button aria-pressed="${v.mode === 'year'}" onclick="setCalendarMode('year')">Tahun</button>
+            </div>
+            <select onchange="setScheduleBranch(this.value)" aria-label="Filter cabang" class="h-9 px-3 rounded-full bg-black/25 border border-white/15 text-xs font-bold">
+              <option value="ALL">Semua cabang</option>
+              ${getScheduleBranches().map(b => `<option value="${escapeHtml(b.id)}" ${APP_STATE.activeBranch === b.id ? 'selected' : ''}>${escapeHtml(b.shortName || b.name)}</option>`).join('')}
+            </select>
+            <details data-menu class="relative">
+              <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer h-9 px-4 rounded-full ${rpm ? 'gold-pill-btn' : 'bg-white/10 hover:bg-white/20'} text-xs font-bold flex items-center gap-1.5">
+                <span>${rpm ? 'Kelola' : 'Lainnya'}</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </summary>
+              <div class="absolute right-0 top-full mt-2 z-30 w-64 p-1.5 apple-card-soft shadow-2xl text-sm font-semibold">
+                ${rpm ? menuItem(`openNewSessionModal('${v.date}')`, 'Tambah ibadah khusus / event')
+                  + menuItem(`openSmartCalendarGeneratorModal('${mk}')`, 'Plot jadwal rutin otomatis')
+                  + menuItem(`openCreateMonthlyThemeModal('${mk}')`, `${theme ? 'Edit' : 'Buat'} tema ${label}`) : ''}
+                ${menuItem('openSwapModal()', 'Ajukan tukar jadwal')}
+                ${menuItem('shareFullMonthWhatsApp()', `Share jadwal ${label} ke WA`)}
+                ${menuItem('openMonthArchiveManagerModal()', 'Arsip bulan')}
+              </div>
+            </details>
           </div>
         </div>
-        <button onclick="shareScheduleWhatsApp('${grp.date}')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold transition">
-          Share Jadwal WA + Link
-        </button>
-      </div>
+        ${unloaded ? `<div class="px-1 pb-3 text-sm flex flex-wrap items-center gap-2"><span>Jadwal ${escapeHtml(label)} diambil dari arsip…</span><button onclick="window.__monthLoadTried.delete('${mk}'); renderCurrentView()" class="underline font-bold">Muat ulang</button></div>` : ''}
+        ${v.mode === 'year' ? renderCalendarYearHtml(Number(yearNum), today) : `
+          <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4">
+            <div class="min-w-0">
+              ${renderCalendarMonthHtml(mk, days, v.date, today)}
+              ${renderCalendarLegendHtml()}
+              ${openPlans ? `
+                <div class="mt-3 px-3 py-2.5 rounded-xl bg-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>${openPlans} jadwal rutin ${escapeHtml(label)} belum dibuat.</span>
+                  <button onclick="openSmartCalendarGeneratorModal('${mk}')" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">Plot otomatis</button>
+                </div>` : ''}
+            </div>
+            ${renderCalendarDayHtml(v.date, days[v.date] || { holiday: null, sessions: [], plans: [] })}
+          </div>`}
+      </section>
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        ${grp.items.map(sch => renderScheduleSessionCard(sch)).join('')}
-      </div>
+      ${v.mode === 'month' ? `
+        ${renderScheduleFoldHtml('sched:theme', `Tema & edifikasi ${label}`, theme ? escapeHtml(theme.title) : 'Belum ditentukan', renderThemeSectionHtml(mk))}
+        ${renderScheduleFoldHtml('sched:list', `Semua jadwal ${label}`, `${monthSessions.length} sesi`, renderMonthAgendaHtml(days))}` : ''}
+      ${renderScheduleFoldHtml('sched:swap', 'Tukar jadwal', pendingSwaps ? `${pendingSwaps} menunggu persetujuan` : `${swaps.length} pengajuan`, `
+        <div class="space-y-3">
+          <button onclick="openSwapModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Ajukan tukar jadwal</button>
+          ${renderSwapRequestsHtml() || '<p class="text-sm opacity-75">Belum ada pengajuan tukar jadwal.</p>'}
+        </div>`)}
     </div>
-  `).join('');
+  `;
+}
 
+function renderScheduleFoldHtml(key, title, summary, body) {
+  return `
+    <section class="apple-card">
+      <button type="button" data-sl-toggle onclick="toggleSlSection('${key}', false, event)" class="w-full flex items-center justify-between gap-3 p-4 sm:px-5 text-left">
+        <span class="min-w-0"><span class="block text-base font-bold">${escapeHtml(title)}</span><span class="block text-sm opacity-75 truncate">${summary}</span></span>
+        ${slChevronHtml(key)}
+      </button>
+      <div ${slBodyAttrs(key, false, 'px-4 sm:px-5 pb-5')}>${body}</div>
+    </section>`;
+}
+
+function renderCalendarLegendHtml() {
+  const item = (cls, text) => `<span class="inline-flex items-center gap-1.5"><i class="rp-dot ${cls}"></i>${text}</span>`;
+  return `<div class="flex flex-wrap gap-x-4 gap-y-1.5 px-1 pt-3 text-xs opacity-80">${item('', 'Ibadah Minggu')}${item('rp-ev-pray', 'Doa')}${item('rp-ev-holy', 'Hari raya')}${item('rp-ev-event', 'Khusus / event')}${item('is-plan', 'Rutin, belum dibuat')}</div>`;
+}
+
+function renderCalendarMonthHtml(mk, days, selected, today) {
+  const first = mk + '-01';
+  const start = addDaysIso(first, -parseIsoDate(first).getDay());
+  const last = addDaysIso(shiftMonthKey(mk, 1) + '-01', -1);
+  const total = Math.ceil((parseIsoDate(first).getDay() + Number(last.slice(8))) / 7) * 7;
+  const MAX = 3;
+  let cells = '';
+  for (let i = 0; i < total; i++) {
+    const iso = addDaysIso(start, i);
+    const d = iso.startsWith(mk) ? days[iso] : null;
+    const evs = [];
+    if (d?.holiday) evs.push({ kind: 'holy', cls: 'is-mark', text: d.holiday.short });
+    d?.sessions.forEach(s => evs.push({ kind: getScheduleKind(s), cls: '', id: s.id, text: `${String(s.time || '').split(/[ &]/)[0]} ${getBranchShortName(s.branchId)}` }));
+    d?.plans.forEach(p => evs.push({ kind: getScheduleKind(p), cls: 'is-plan', text: `${p.time.split(' ')[0]} ${getBranchShortName(p.branchId)}` }));
+    const shown = evs.length > MAX + 1 ? evs.slice(0, MAX) : evs;
+    const dt = parseIsoDate(iso);
+    const count = (d?.sessions.length || 0) + (d?.plans.length || 0);
+    cells += `
+      <button type="button" onclick="selectCalendarDate('${iso}', event)" aria-label="${RP_DAY_NAMES[dt.getDay()]}, ${getIndonesianDateLabel(iso)}${d?.holiday ? ', ' + d.holiday.short : ''}${count ? `, ${count} acara` : ''}" ${iso === selected ? 'aria-current="date"' : ''} class="rp-cal-cell ${d || iso.startsWith(mk) ? '' : 'is-out'} ${iso === selected ? 'is-selected' : ''}">
+        <span class="rp-cal-num ${iso === today ? 'is-today' : ''}">${dt.getDate()}</span>
+        ${shown.map(e => `<span class="rp-ev rp-ev-${e.kind} ${e.cls}" ${e.id ? `data-sch="${escapeHtml(e.id)}"` : ''}>${escapeHtml(e.text)}</span>`).join('')}
+        ${evs.length > shown.length ? `<span class="rp-ev is-more" style="background:none">+${evs.length - shown.length} lagi</span>` : ''}
+        <span class="rp-ev-dots">${evs.slice(0, 4).map(e => `<i class="rp-dot rp-ev-${e.kind} ${e.cls === 'is-plan' ? 'is-plan' : ''}"></i>`).join('')}</span>
+      </button>`;
+  }
+  return `
+    <div class="rp-cal-weekdays" aria-hidden="true">${RP_DAY_NAMES.map(n => `<span>${n.slice(0, 3)}</span>`).join('')}</div>
+    <div class="rp-cal-grid">${cells}</div>`;
+}
+
+function renderCalendarYearHtml(year, today) {
+  const months = RP_MONTH_NAMES.map((name, m) => {
+    const mk = `${year}-${String(m + 1).padStart(2, '0')}`;
+    const days = buildCalendarMonth(mk);
+    const offset = parseIsoDate(mk + '-01').getDay();
+    const total = new Date(year, m + 1, 0).getDate();
+    let cells = '<i></i>'.repeat(offset);
+    for (let d = 1; d <= total; d++) {
+      const iso = `${mk}-${String(d).padStart(2, '0')}`;
+      const day = days[iso];
+      const ev = day && (day.sessions[0] || day.plans[0]);
+      const kind = day?.holiday ? 'holy' : (ev ? getScheduleKind(ev) : '');
+      cells += `<button type="button" onclick="selectCalendarDate('${iso}')" aria-label="${getIndonesianDateLabel(iso)}" class="${kind ? `has-ev rp-ev-${kind}` : ''} ${kind && !day.sessions.length && !day.holiday ? 'is-plan' : ''} ${iso === today ? 'is-today' : ''}">${d}</button>`;
+    }
+    const theme = getThemeForMonth(mk);
+    return `
+      <div>
+        <button type="button" onclick="openCalendarMonth('${mk}')" class="text-left w-full mb-1.5 hover:underline">
+          <span class="block text-base font-bold ${today.startsWith(mk) ? 'text-rpGold' : ''}">${name}</span>
+          <span class="block text-xs opacity-75 truncate">${theme ? escapeHtml(theme.title) : (isServiceMonthUnloaded(mk) ? 'Di arsip, klik untuk memuat' : '&nbsp;')}</span>
+        </button>
+        <div class="rp-cal-mini">${['M', 'S', 'S', 'R', 'K', 'J', 'S'].map(x => `<span>${x}</span>`).join('')}${cells}</div>
+      </div>`;
+  }).join('');
+  return `<div class="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-x-7 gap-y-7 px-1 pt-2">${months}</div>${renderCalendarLegendHtml()}`;
+}
+
+function renderCalendarDayHtml(iso, d) {
+  const rpm = isRPM();
+  const dt = parseIsoDate(iso);
+  const slide = getThemeSlideForDate(getThemeForMonth(iso.slice(0, 7)), iso);
+  const skips = APP_STATE.monthlyTheme?.calendarSkips || {};
+  const brId = APP_STATE.activeBranch || 'ALL';
+  const hidden = rpm ? getOpenPlans(iso.slice(0, 7), { includeSkipped: true }).filter(p => p.date === iso && skips[p.key] && (brId === 'ALL' || p.branchId === brId)) : [];
+  const empty = !d.sessions.length && !d.plans.length;
+  return `
+    <aside class="apple-card-soft p-4 space-y-3 self-start" aria-live="polite">
+      <div>
+        <div class="text-sm opacity-75">${RP_DAY_NAMES[dt.getDay()]}</div>
+        <h3 class="text-xl font-bold">${getIndonesianDateLabel(iso)}</h3>
+        ${d.holiday ? `<div class="mt-1.5 inline-block rp-ev rp-ev-holy is-mark">${escapeHtml(d.holiday.short)}</div>` : ''}
+        ${slide ? `<p class="text-sm mt-1.5 opacity-85">${escapeHtml(slide.subtheme || '')}</p>` : ''}
+      </div>
+      <div class="space-y-2">
+        ${d.sessions.map(s => renderScheduleRowHtml(s, 'day', d.sessions.length === 1)).join('')}
+        ${d.plans.map(p => `
+          <div class="flex items-stretch gap-3 p-3 rounded-xl border border-dashed border-white/20">
+            <span class="rp-bar rp-ev-${getScheduleKind(p)}"></span>
+            <div class="min-w-0 flex-1 text-sm">
+              <div class="font-bold">${escapeHtml(getBranchShortName(p.branchId))} <span class="font-semibold opacity-75">${escapeHtml(p.time)}</span></div>
+              <div class="opacity-80">${escapeHtml(p.sessionName.replace(/\s*\([\d.& ]+WIB\)$/, ''))}</div>
+              <div class="text-xs opacity-75 mt-0.5">Jadwal rutin, tim belum diplot</div>
+              ${rpm ? `<div class="flex flex-wrap gap-1.5 mt-2">
+                <button onclick="plotPlannedService('${p.key}')" class="px-3 py-1.5 rounded-full bg-rpGold text-[#090C11] text-xs font-bold">Plot tim</button>
+                <button onclick="setPlannedServiceHidden('${p.key}', true)" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold">Tiadakan</button>
+              </div>` : ''}
+            </div>
+          </div>`).join('')}
+        ${empty ? '<p class="text-sm opacity-75 py-2">Tidak ada ibadah pada tanggal ini.</p>' : ''}
+        ${hidden.map(p => `<div class="flex items-center justify-between gap-2 text-xs"><span class="opacity-75">${escapeHtml(getBranchShortName(p.branchId))} ${escapeHtml(p.time)} ditiadakan</span><button onclick="setPlannedServiceHidden('${p.key}', false)" class="underline font-bold">Pulihkan</button></div>`).join('')}
+      </div>
+      ${rpm || d.sessions.length ? `<div class="flex flex-wrap gap-2 pt-1">
+        ${rpm ? `<button onclick="openNewSessionModal('${iso}')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">+ Ibadah khusus / event</button>` : ''}
+        ${d.sessions.length ? `<button onclick="shareScheduleWhatsApp('${iso}')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold">Share WA</button>` : ''}
+      </div>` : ''}
+    </aside>`;
+}
+
+function renderMonthAgendaHtml(days) {
+  const dates = Object.keys(days).filter(iso => days[iso].sessions.length).sort();
+  if (!dates.length) return '<p class="text-sm opacity-75">Belum ada jadwal resmi di bulan ini.</p>';
+  return `<div class="rp-cal space-y-4">${dates.map(iso => `
+    <div class="grid grid-cols-1 md:grid-cols-[150px_minmax(0,1fr)] gap-2">
+      <button type="button" onclick="selectCalendarDate('${iso}')" class="text-left self-start md:pt-3 hover:underline"><span class="text-sm opacity-75">${RP_DAY_NAMES[parseIsoDate(iso).getDay()]}</span> <span class="font-bold text-base md:block">${getIndonesianDateLabel(iso).replace(/ \d{4}$/, '')}</span></button>
+      <div class="space-y-2 min-w-0">${days[iso].sessions.map(s => renderScheduleRowHtml(s, 'list')).join('')}</div>
+    </div>`).join('')}</div>`;
+}
+
+// Satu sesi = satu baris ringkas yang bisa dibuka
+function renderScheduleRowHtml(sch, scope, defOpen = false) {
+  const key = `sch:${scope}:${sch.id}`;
+  const wl = (sch.assignments?.['Worship Leader'] || []).join(', ');
+  return `
+    <div class="rounded-xl bg-white/[0.04] border border-white/10 overflow-hidden">
+      <button type="button" data-sl-toggle onclick="toggleSlSection('${escapeJsArg(key)}', ${defOpen}, event)" class="w-full flex items-center gap-3 p-3 text-left hover:bg-white/[0.06]">
+        <span class="rp-bar rp-ev-${getScheduleKind(sch)}"></span>
+        <span class="min-w-0 flex-1 text-sm">
+          <span class="block font-bold">${escapeHtml(getBranchShortName(sch.branchId))} <span class="font-semibold opacity-75">${escapeHtml(sch.time || '')}</span></span>
+          <span class="block opacity-80 truncate">${escapeHtml(String(sch.sessionName || '').replace(/\s*\([\d.& ]+WIB\)$/, ''))}</span>
+          <span class="block text-xs opacity-75 truncate">${wl ? `WL ${escapeHtml(wl)}` : 'Tim belum diplot'}</span>
+        </span>
+        ${slChevronHtml(key, defOpen)}
+      </button>
+      <div ${slBodyAttrs(key, defOpen, 'px-3 pb-3')}>${renderScheduleSessionBody(sch)}</div>
+    </div>`;
+}
+
+function renderScheduleSessionBody(sch) {
+  const id = escapeJsArg(sch.id);
+  const rpm = isRPM();
+  const lines = (APP_STATE.servicePositions || []).filter(p => p !== 'Service Coordinator').map(pos => {
+    const arr = sch.assignments?.[pos] || [];
+    if (!arr.length) return '';
+    return `<div class="flex items-start gap-2 text-xs"><span class="w-24 shrink-0 opacity-75 pt-2">${escapeHtml(pos)}</span><div class="flex flex-wrap gap-1 min-w-0">${renderMembersWithAvatars(arr)}</div></div>`;
+  }).join('');
+  const btn = (fn, text, cls = 'bg-white/10 hover:bg-white/20') => `<button onclick="${fn}" class="px-3 py-1.5 rounded-full ${cls} text-xs font-bold">${text}</button>`;
+  const songs = (APP_STATE.setlists?.[getEffectiveSetlistId(sch.id)]?.songs || []).length;
+  return `
+    <div class="space-y-3 pt-1">
+      <div class="space-y-1.5">${lines || '<p class="text-sm opacity-75">Belum ada tim yang diplot.</p>'}</div>
+      ${sch.rehearsalNote ? `<p class="text-xs"><strong>Latihan:</strong> ${escapeHtml(sch.rehearsalNote)}</p>` : ''}
+      ${rpm && sch.dresscodePalette ? `<p class="text-xs"><strong>Dresscode:</strong> ${escapeHtml(sch.dresscodePalette)}</p>` : ''}
+      <div class="flex flex-wrap gap-1.5">
+        ${btn(`openSetlistForSchedule('${id}')`, songs ? `Setlist (${songs} lagu)` : 'Setlist', 'bg-rpGold text-[#090C11]')}
+        ${rpm ? btn(`openEditScheduleModal('${id}')`, 'Edit formasi') : ''}
+        ${canOpenRundownFlow(sch.id) ? btn(`goToRundownForSchedule('${id}')`, 'Rundown') : ''}
+        ${rpm ? btn(`openShareSetlistModal('${id}', 'sound')`, 'Briefing WA') : ''}
+        ${btn(`openSwapModal('${id}')`, 'Tukar')}
+        ${rpm ? btn(`confirmDeleteScheduleSession('${id}')`, 'Hapus', 'bg-rose-500/20 hover:bg-rose-500/35 text-rose-300') : ''}
+      </div>
+    </div>`;
+}
+
+function renderSwapRequestsHtml() {
   const uEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
   const uNick = (APP_STATE.currentUser?.nickname || '').toLowerCase();
-  const swapsHtml = (APP_STATE.swapRequests || []).map(sw => {
+  return (APP_STATE.swapRequests || []).map(sw => {
     const canDeleteSwap = isRPM()
       || (uEmail && sw.requesterEmail && sw.requesterEmail.toLowerCase() === uEmail)
       || (uNick && sw.requester && sw.requester.toLowerCase() === uNick);
@@ -6130,50 +6246,7 @@ function renderScheduleTab() {
     </div>
   `;
   }).join('');
-
-  return `
-    <div class="space-y-6">
-      ${renderScheduleEdificationHtml()}
-      <div class="apple-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div class="text-xs uppercase tracking-widest text-rpGold font-bold">Schedule & Swap</div>
-          <h2 class="text-xl sm:text-2xl font-bold mt-0.5">Jadwal Pelayanan & Pengajuan Tukar Jadwal</h2>
-          <p class="text-xs sm:text-sm opacity-75 mt-1">Pilih tab cabang atau susun sesi baru dengan kalender tanggal & jam.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          ${isRPM() ? `
-            <button onclick="openSmartCalendarGeneratorModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-[#090C11] shadow-lg flex items-center gap-1.5"><span class="text-sm">⚡</span> <span>Smart Calendar Generator</span></button>
-            <button onclick="openNewSessionModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ Jadwal / Sesi Baru</button>
-            <button onclick="openCreateNewSetlistModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">+ BUAT SETLIST BARU</button>
-          ` : ''}
-          <button onclick="openMonthlyEdifikasiModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">📖 EDIFIKASI BULANAN</button>
-          <button onclick="openMonthArchiveManagerModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15 flex items-center gap-1.5"><span>📦</span><span>Arsip Bulan</span>${(window.__v2Meta?.archivedMonths?.length || 0) > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-rpGold text-black text-[10px] font-extrabold">${window.__v2Meta.archivedMonths.length}</span>` : ''}</button>
-          <button onclick="openSwapModal()" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold">Ajukan Tukar Jadwal</button>
-          <button onclick="shareFullMonthWhatsApp()" class="px-3.5 py-2 rounded-full wa-green-btn text-xs font-bold">SHARE to WA</button>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        ${branchTabs}
-      </div>
-
-      <div class="space-y-6">
-        ${blocksHtml || '<div class="apple-card p-6 text-sm opacity-70">Belum ada jadwal pada cabang ini.</div>'}
-      </div>
-
-      <div class="apple-card p-5 sm:p-6 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-base font-bold">Daftar Pengajuan Tukar Jadwal & Verifikasi Admin</h3>
-          <span class="text-xs opacity-65">${(APP_STATE.swapRequests || []).length} pengajuan</span>
-        </div>
-        <div class="space-y-2.5">
-          ${swapsHtml || '<div class="text-xs opacity-70">Belum ada pengajuan tukar jadwal.</div>'}
-        </div>
-      </div>
-    </div>
-  `;
 }
-
 
 function getMemberAvatarHtml(memberName, sizeClass = "w-7 h-7 text-xs") {
   if (!memberName || memberName === "-" || memberName.trim() === "") return "";
@@ -6213,50 +6286,6 @@ function renderMembersWithAvatars(namesArr) {
       ? `<button type="button" onclick="event.stopPropagation(); openMemberDetailModal('${escapeJsArg(m.id)}')" class="${base} cursor-pointer hover:bg-white/[0.12] hover:border-rpGold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rpGold" aria-label="Lihat profil ${escapeHtml(name)}">${inner}</button>`
       : `<span class="${base}">${inner}</span>`;
   }).join(" ");
-}
-
-function renderScheduleSessionCard(sch) {
-  const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-  const posOrder = APP_STATE.servicePositions.filter(p => p !== 'Service Coordinator');
-  const linesHtml = posOrder.map(pos => {
-    const arr = sch.assignments?.[pos] || [];
-    if (!arr.length && !['Worship Leader', 'Music Director', 'Singers', 'Keyboardist'].includes(pos)) return '';
-    return `
-      <div class="flex items-start justify-between gap-2 py-1 border-b border-white/[0.06] last:border-none text-xs">
-        <span class="opacity-65 shrink-0">${pos}</span>
-        <span class="font-semibold text-right flex flex-wrap justify-end gap-1">${renderMembersWithAvatars(arr)}</span>
-      </div>`;
-  }).join('');
-
-  return `
-    <div class="apple-card-soft p-4 flex flex-col justify-between gap-3">
-      <div>
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold uppercase tracking-wider text-rpGold">${br ? br.shortName : sch.branchId}</span>
-          <span class="text-[11px] font-bold opacity-80">${sch.time}</span>
-        </div>
-        <div class="text-sm font-bold mb-2.5">${sch.sessionName}</div>
-        <div class="space-y-0.5">${linesHtml}</div>
-        <div class="mt-3 pt-2 border-t border-white/10 text-[11px] opacity-75">
-          <div><strong>Latihan:</strong> ${sch.rehearsalNote || '-'}</div>
-          ${isRPM() && sch.dresscodePalette ? `<div class="mt-0.5 text-rpGoldSoft"><strong>Dresscode (RPM):</strong> ${sch.dresscodePalette}</div>` : ''}
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
-        <button onclick="openSetlistForSchedule('${escapeJsArg(sch.id)}')" class="px-3 py-1 rounded-full bg-rpGold text-[#090C11] text-[11px] font-bold">Setlist</button>
-        <button onclick="openSwapModal('${escapeJsArg(sch.id)}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">Tukar</button>
-        ${isRPM() ? `
-          <button onclick="openEditScheduleModal('${escapeJsArg(sch.id)}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-semibold">Edit Formasi</button>
-          <button onclick="confirmDeleteScheduleSession('${escapeJsArg(sch.id)}')" class="ml-auto px-3 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[11px] font-bold">Hapus</button>
-        ` : ''}
-      </div>
-    </div>`;
-}
-
-function setScheduleBranch(brId) {
-  APP_STATE.activeBranch = brId;
-  saveState(true);
-  renderCurrentView();
 }
 
 function openAddBranchModal() {
@@ -6357,6 +6386,10 @@ function confirmDeleteScheduleSession(schId) {
       APP_STATE.schedules = (APP_STATE.schedules || []).filter(s => s.id !== schId);
       if (APP_STATE.setlists) delete APP_STATE.setlists[schId];
       if (APP_STATE.rundowns) delete APP_STATE.rundowns[schId];
+      const plan = getPlannedServices(getScheduleMonthKey(sch)).find(p => findScheduleForPlan(p, [sch]));
+      if (plan && !findScheduleForPlan(plan)) {
+        APP_STATE.monthlyTheme.calendarSkips = { ...(APP_STATE.monthlyTheme.calendarSkips || {}), [plan.key]: true };
+      }
       const fallbackId = APP_STATE.schedules[0]?.id || '';
       if (APP_STATE.selectedScheduleId === schId) APP_STATE.selectedScheduleId = fallbackId;
       if (APP_STATE.selectedSetlistScheduleId === schId) APP_STATE.selectedSetlistScheduleId = fallbackId;
@@ -6397,11 +6430,11 @@ function applyPresetSession(type) {
     const brSel = document.getElementById('sessBranch');
     if (brSel) brSel.value = 'doa-selasa';
     const timeInp = document.getElementById('sessTime');
-    if (timeInp) timeInp.value = '19.00 WIB';
+    if (timeInp) timeInp.value = '18.30 WIB';
     const nameInp = document.getElementById('sessName');
-    if (nameInp) nameInp.value = 'Doa Malam Selasa (19.00 WIB)';
+    if (nameInp) nameInp.value = 'Doa Malam Selasa (18.30 WIB)';
     const rehInp = document.getElementById('sessRehearsal');
-    if (rehInp) rehInp.value = 'Persiapan & Soundcheck: Selasa 18.00 WIB di Ruang Doa Graha Pemulihan';
+    if (rehInp) rehInp.value = 'Persiapan & Soundcheck: Selasa 17.30 WIB di Ruang Doa Graha Pemulihan';
   } else if (type === 'putat') {
     const brSel = document.getElementById('sessBranch');
     if (brSel) brSel.value = 'putat';
@@ -6412,9 +6445,16 @@ function applyPresetSession(type) {
   }
 }
 
-function openNewSessionModal() {
+function getDefaultWeekLabel(iso) {
+  const dow = parseIsoDate(iso).getDay();
+  return dow === 0 ? `WEEK ${Math.ceil(Number(iso.slice(8)) / 7)}` : 'KHUSUS';
+}
+
+async function openNewSessionModal(dateIso) {
   if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menambah jadwal baru.');
-  const branchOpts = APP_STATE.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+  const defDate = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : isoDate(new Date());
+  const defLabel = getDefaultWeekLabel(defDate);
+  const branchOpts = getScheduleBranches().map(b => `<option value="${b.id}">${b.name}</option>`).join('');
   openModal('Buat Jadwal / Sesi Ibadah Baru', `
     <div class="space-y-4 text-xs sm:text-sm">
       <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -6424,7 +6464,7 @@ function openNewSessionModal() {
         </div>
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="applyPresetSession('doa-selasa')" class="px-3 py-1.5 rounded-full bg-rpGold text-black font-extrabold text-[11px] shadow hover:brightness-105 transition">
-            🙏 Doa Malam Selasa (19.00)
+            🙏 Doa Malam Selasa (18.30)
           </button>
           <button type="button" onclick="applyPresetSession('putat')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 font-bold text-[11px] transition">
             ⛪ Raya Putat (08.00)
@@ -6435,7 +6475,7 @@ function openNewSessionModal() {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Tanggal (Calendar Picker)</label>
-          <input id="sessDate" type="date" value="2026-12-06" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="sessDate" type="date" value="${defDate}" onchange="if (this.value) document.getElementById('sessWeek').value = getDefaultWeekLabel(this.value)" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Jam Ibadah (Pilih / Manual)</label>
@@ -6461,15 +6501,9 @@ function openNewSessionModal() {
           <input id="sessName" type="text" placeholder="Contoh: Ibadah Raya 1 atau Doa Malam Selasa" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Label Minggu</label>
+          <label class="block text-xs font-semibold mb-1">Jenis / Label</label>
           <select id="sessWeek" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">
-            <option value="WEEK 1">WEEK 1</option>
-            <option value="WEEK 2">WEEK 2</option>
-            <option value="WEEK 3">WEEK 3</option>
-            <option value="WEEK 4">WEEK 4</option>
-            <option value="WEEK 5">WEEK 5</option>
-            <option value="NATAL">NATAL</option>
-            <option value="KHUSUS">KHUSUS</option>
+            ${['WEEK 1', 'WEEK 2', 'WEEK 3', 'WEEK 4', 'WEEK 5', 'KHUSUS', 'EVENT', 'HARI RAYA', 'NATAL', 'DOA MALAM', 'DOA PAGI'].map(w => `<option value="${w}" ${w === defLabel ? 'selected' : ''}>${w}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -6504,8 +6538,10 @@ function formatIndoDate(isoStr) {
   return `${d} ${m} ${parts[0]}`;
 }
 
-function saveNewSession() {
+async function saveNewSession() {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menambah jadwal baru.');
   const dateVal = document.getElementById('sessDate').value;
+  if (!dateVal) return showToast('Tanggal wajib diisi.');
   const timeVal = document.getElementById('sessTime').value.trim() || '08.00 WIB';
   const branchId = document.getElementById('sessBranch').value;
   const sessName = document.getElementById('sessName').value.trim() || `Ibadah (${timeVal})`;
@@ -6513,24 +6549,16 @@ function saveNewSession() {
   const rehearsalNote = document.getElementById('sessRehearsal').value.trim();
   const assignments = collectPositionMultiSelectRows();
 
-  const weekIdMap = {
-    'WEEK 1': '2026-12-06',
-    'WEEK 2': '2026-12-13',
-    'WEEK 3': '2026-12-20',
-    'WEEK 4': '2026-12-27',
-    'WEEK 5': '2026-12-27',
-    'NATAL': '2026-12-27',
-    'KHUSUS': dateVal || '2026-12-06'
-  };
+  if (!await ensureServiceMonthLoaded(dateVal.slice(0, 7))) return;
 
   APP_STATE.schedules.push({
     id: 'sch-' + Date.now(),
-    weekId: weekIdMap[weekLabel] || '2026-12-06',
+    weekId: dateVal,
     weekLabel,
-    date: dateVal || '2026-12-06',
-    dateLabel: formatIndoDate(dateVal || '2026-12-06'),
+    date: dateVal,
+    dateLabel: formatIndoDate(dateVal),
     branchId,
-    sessionName,
+    sessionName: sessName,
     time: timeVal,
     rehearsalNote,
     dresscodePalette: '',
@@ -6540,6 +6568,7 @@ function saveNewSession() {
   });
   saveState();
   closeModal();
+  goToCalendarMonth(dateVal.slice(0, 7), dateVal);
   renderCurrentView();
   showToast(`Sesi "${sessName}" berhasil ditambahkan.`);
 }
@@ -6935,7 +6964,7 @@ function shareScheduleWhatsApp(dateIso) {
   const list = APP_STATE.schedules.filter(s => s.date === dateIso);
   if (!list.length) return;
   const dateLabel = list[0].dateLabel;
-  let txt = `*ROYAL PRIESTHOOD Digital HUB — JADWAL PELAYANAN (${dateLabel})*\nTema: *${APP_STATE.monthlyTheme.title}*\n\n`;
+  let txt = `*ROYAL PRIESTHOOD Digital HUB — JADWAL PELAYANAN (${dateLabel})*\nTema: *${getThemeTitleForSchedule(list[0])}*\n\n`;
   list.forEach(s => {
     const br = APP_STATE.branches.find(b => b.id === s.branchId);
     txt += `📍 *${br ? br.shortName : s.branchId}* — ${s.sessionName}\n`;
@@ -6950,8 +6979,11 @@ function shareScheduleWhatsApp(dateIso) {
 }
 
 function shareFullMonthWhatsApp() {
-  let txt = `*ROYAL PRIESTHOOD Digital HUB — JADWAL ${APP_STATE.monthlyTheme.monthLabel.toUpperCase()}*\nTema: *${APP_STATE.monthlyTheme.title}*\n\n`;
-  const dates = [...new Set(APP_STATE.schedules.map(s => s.date))];
+  const mk = getCalendarView().month;
+  const monthList = APP_STATE.schedules.filter(s => getScheduleMonthKey(s) === mk);
+  if (!monthList.length) return showToast(`Belum ada jadwal resmi untuk ${formatMonthKeyLabel(mk)}.`);
+  let txt = `*ROYAL PRIESTHOOD Digital HUB — JADWAL ${formatMonthKeyLabel(mk).toUpperCase()}*\nTema: *${getThemeForMonth(mk)?.title || 'Belum ditentukan'}*\n\n`;
+  const dates = [...new Set(monthList.map(s => s.date))].sort();
   dates.forEach(d => {
     const grp = APP_STATE.schedules.filter(s => s.date === d);
     txt += `🗓 *${grp[0].dateLabel} (${grp[0].weekLabel})*\n`;
@@ -6959,7 +6991,7 @@ function shareFullMonthWhatsApp() {
       const br = APP_STATE.branches.find(b => b.id === s.branchId);
       const wls = (s.assignments?.['Worship Leader'] || []).join(', ');
       const mds = (s.assignments?.['Music Director'] || []).join(', ');
-      txt += `  - ${br ? br.shortName : s.branchId} (${s.time}): WL ${wls} | MD ${mds}\n`;
+      txt += `  - ${getBranchShortName(s.branchId)} (${s.time}): WL ${wls || '-'} | MD ${mds || '-'}\n`;
     });
   });
   txt += `\nAkses Aplikasi:\n${window.location.href}`;
@@ -8019,19 +8051,7 @@ function ensureSetlistRecord(schId) {
 
   if (!APP_STATE.setlists[effectiveId]) {
     const schObj = (APP_STATE.schedules || []).find(s => s.id === schId);
-    let ed = JSON.parse(JSON.stringify(APP_STATE.DEFAULT_EDIFIKASI_WEEK1 || DEFAULT_STATE.DEFAULT_EDIFIKASI_WEEK1));
-    if (schObj && schObj.weekId) {
-      const slide = (APP_STATE.monthlyTheme?.weeklySlides || []).find(sl => sl.id === schObj.weekId);
-      if (slide) {
-        ed.subtheme = slide.subtheme || ed.subtheme;
-        ed.subthemeDesc = slide.highlightQuote || ed.subthemeDesc;
-        ed.mainVerse = slide.mainVerse || ed.mainVerse;
-        ed.mainVerseQuote = slide.highlightQuote || ed.mainVerseQuote;
-        if (slide.supportingVerses && slide.supportingVerses.length) {
-          ed.supportingVerses = slide.supportingVerses;
-        }
-      }
-    }
+    const ed = buildEdifikasiForSchedule(schObj);
     APP_STATE.setlists[effectiveId] = {
       scheduleId: effectiveId,
       songs: [],
@@ -8089,8 +8109,26 @@ function setAllSetlistSongsOpen(schId, open) {
   });
 }
 
+// Jadwal terdekat dari hari ini; bila semua sudah lewat, jadwal terakhir
+function getNearestSchedule() {
+  const today = isoDate(new Date());
+  const list = APP_STATE.schedules.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return list.find(s => s.date >= today) || list[list.length - 1];
+}
+
+function buildScheduleOptionsHtml(selectedId) {
+  const groups = new Map();
+  APP_STATE.schedules.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(s => {
+    const mk = getScheduleMonthKey(s);
+    if (!groups.has(mk)) groups.set(mk, []);
+    groups.get(mk).push(s);
+  });
+  return [...groups].map(([mk, list]) => `<optgroup label="${escapeHtml(formatMonthKeyLabel(mk))}">${list.map(s =>
+    `<option value="${escapeHtml(s.id)}" ${s.id === selectedId ? 'selected' : ''}>${escapeHtml(s.dateLabel)} • ${escapeHtml(getBranchShortName(s.branchId))} (${escapeHtml(s.time)})</option>`).join('')}</optgroup>`).join('');
+}
+
 function renderSetlistTab() {
-  const sch = APP_STATE.schedules.find(s => s.id === window.__selectedSetlistSchId) || APP_STATE.schedules[0];
+  const sch = APP_STATE.schedules.find(s => s.id === window.__selectedSetlistSchId) || getNearestSchedule();
   window.__selectedSetlistSchId = sch.id;
   const sl = ensureSetlistRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
@@ -8098,10 +8136,7 @@ function renderSetlistTab() {
   const editable = canEditSetlist();
   const rpmUser = isRPM();
 
-  const schOptions = APP_STATE.schedules.map(s => {
-    const b = APP_STATE.branches.find(x => x.id === s.branchId);
-    return `<option value="${s.id}" ${s.id === sch.id ? "selected" : ""}>${s.dateLabel} • ${b ? b.shortName : s.branchId} (${s.time})</option>`;
-  }).join("");
+  const schOptions = buildScheduleOptionsHtml(sch.id);
 
   const segments = ["Penyembahan Awal", "Pujian", "Penyembahan Intim", "Song After Sermon", "Closing"];
 
@@ -8254,7 +8289,7 @@ function renderSetlistTab() {
 
           <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
             <button onclick="openShareSetlistModal('${sch.id}')" class="col-span-2 gold-pill-btn px-5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap">SHARE SETLIST</button>
-            <button onclick="goToRundownForSchedule('${sch.id}')" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold whitespace-nowrap">BUKA RUNDOWN</button>
+            ${canOpenRundownFlow(sch.id) ? `<button onclick="goToRundownForSchedule('${sch.id}')" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold whitespace-nowrap">BUKA RUNDOWN</button>` : ''}
             ${rpmUser ? `
             <details data-menu class="relative">
               <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1.5">
@@ -8470,9 +8505,9 @@ function renderSetlistTab() {
             <span class="font-bold text-rpGold">Status Setlist:</span>
             <span class="opacity-80">${(sl.songs || []).length} lagu telah dipilih & disiapkan</span>
           </div>
-          <button onclick="goToRundownForSchedule('${sch.id}')" class="px-5 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition flex items-center gap-1.5 shadow-lg">
+          ${canOpenRundownFlow(sch.id) ? `<button onclick="goToRundownForSchedule('${sch.id}')" class="px-5 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs transition flex items-center gap-1.5 shadow-lg">
             <span>⏱️</span> <span>Teruskan ke Service Rundown</span>
-          </button>
+          </button>` : ''}
         </div>
 
         <div id="lyricsPrintArea" class="lyrics-print-grid space-y-4">
@@ -9587,6 +9622,7 @@ function saveEditEdifikasiSetlist(schId) {
     ed.dresscode.imageUrl = ed.dresscode.images[0] || '';
   }
 
+  delete ed.autoTheme;
   sl.edifikasi = ed;
   saveState();
   closeModal();
@@ -9711,7 +9747,7 @@ function buildSetlistShareText(schId, mode = 'full') {
 
   let txt = `*SETLIST IBADAH — ${sch.dateLabel}*\n`;
   txt += `Cabang: *${br ? br.name : sch.branchId}* (${sch.time})\n`;
-  txt += `Tema: *${APP_STATE.monthlyTheme.title}*`;
+  txt += `Tema: *${getThemeTitleForSchedule(sch)}*`;
   if (ed?.subtheme) txt += ` — _${ed.subtheme}_`;
   txt += `\n`;
   txt += `Formasi: WL *${wls}* | MD *${mds}*\n`;
@@ -9852,7 +9888,7 @@ async function buildSetlistPdf(schId, mode = 'full') {
   doc.text(headLine, M, y);
   y += headLine.length * 5 + 1;
   const infoRows = [
-    ['Tema', `${APP_STATE.monthlyTheme.title}${ed?.subtheme ? ' - ' + ed.subtheme : ''}`],
+    ['Tema', `${getThemeTitleForSchedule(sch)}${ed?.subtheme ? ' - ' + ed.subtheme : ''}`],
     ['Worship Leader', names('Worship Leader')],
     ['Music Director', names('Music Director')],
     ['Keyboard', names('Keyboardist')],
@@ -10189,7 +10225,7 @@ function buildSoundBriefingText(schId) {
   let txt = `*BRIEFING KHUSUS SOUNDMAN & AUDIO — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
   txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
-  txt += `📖 *Tema Bulanan:* ${APP_STATE.monthlyTheme.title}\n`;
+  txt += `📖 *Tema Bulanan:* ${getThemeTitleForSchedule(sch)}\n`;
   txt += `🕊️ *Subtema:* ${ed.subtheme || '-'}\n`;
   txt += `🎙️ *WL:* ${wls} | *MD:* ${mds}\n`;
   txt += `🎛️ *Sound Engineer on Duty:* ${soundCrew}\n\n`;
@@ -10236,10 +10272,10 @@ function buildMultimediaBriefingText(schId) {
   let txt = `*BRIEFING MULTIMEDIA, SLIDE & VIDEO — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
   txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
-  txt += `📖 *Tema:* ${APP_STATE.monthlyTheme.title}\n`;
+  txt += `📖 *Tema:* ${getThemeTitleForSchedule(sch)}\n`;
   txt += `🕊️ *Subtema:* ${ed.subtheme || '-'}\n`;
   txt += `🖥️ *Operator Multimedia:* ${mmCrew}\n`;
-  txt += `🎙️ *Khotbah / Sermon:* ${rd.sermonTopic || APP_STATE.monthlyTheme.title} (Oleh: ${rd.preacher || 'Hamba Tuhan'})\n\n`;
+  txt += `🎙️ *Khotbah / Sermon:* ${rd.sermonTopic || getThemeTitleForSchedule(sch)} (Oleh: ${rd.preacher || 'Hamba Tuhan'})\n\n`;
 
   txt += `*CUE PRESENTASI, VIDEO & LITURGI:*\n`;
   txt += `1. 07.55 (T-5 min): Countdown Video 5 Menit di Layar LED Utama\n`;
@@ -10297,7 +10333,7 @@ function buildTeamBriefingText(schId) {
   let txt = `*BRIEFING LENGKAP TIM PELAYAN — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
   txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
-  txt += `📖 *Tema Bulanan:* ${APP_STATE.monthlyTheme.title}\n`;
+  txt += `📖 *Tema Bulanan:* ${getThemeTitleForSchedule(sch)}\n`;
   txt += `🕊️ *Subtema Mingguan:* ${ed.subtheme || '-'}\n`;
   txt += `📜 *Ayat Utama:* ${ed.mainVerse || 'Matius 1:18–25'}\n`;
   if (heartAttitude) txt += `❤️ *Arah Sikap Hati:* ${heartAttitude}\n`;
@@ -11189,7 +11225,7 @@ function ensureRundownRecord(schId) {
     APP_STATE.rundowns[schId] = {
       scheduleId: schId,
       preacher: 'Pembicara / Hamba Tuhan MDC',
-      sermonTopic: APP_STATE.monthlyTheme.title,
+      sermonTopic: getThemeTitleForSchedule(sch),
       coordinator: 'Service Coord',
       prepNote: 'Check Sound, Lighting & PPT • Stage clear 30 menit sebelum ibadah • Ibadah direkam untuk online',
       crewSummary: {
@@ -11462,17 +11498,14 @@ function applyCombinedTemplateToRundown(schId) {
 }
 
 function renderRundownTab() {
-  const sch = APP_STATE.schedules.find(s => s.id === window.__selectedRundownSchId) || APP_STATE.schedules[0];
+  const sch = APP_STATE.schedules.find(s => s.id === window.__selectedRundownSchId) || getNearestSchedule();
   window.__selectedRundownSchId = sch.id;
   const rd = ensureRundownRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
   const editable = canEditRundown();
   const crew = rd.crewSummary || {};
 
-  const schOptions = APP_STATE.schedules.map(s => {
-    const b = APP_STATE.branches.find(x => x.id === s.branchId);
-    return `<option value="${s.id}" ${s.id === sch.id ? 'selected' : ''}>${s.dateLabel} • ${b ? b.shortName : s.branchId} (${s.time})</option>`;
-  }).join('');
+  const schOptions = buildScheduleOptionsHtml(sch.id);
 
   const rowsHtml = (rd.items || []).map((row, idx) => `
     <tr class="border-b border-white/[0.08] text-xs align-top">
@@ -12215,9 +12248,10 @@ function openMemberDetailModal(memberId) {
         <div class="sm:col-span-2"><span class="opacity-60 block">Notes</span><strong>${escapeHtml(m.notes || '-')}</strong></div>
       </div>
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+        ${isRPM() ? `
         <button onclick="openInviteWhatsAppModal('${escapeJsArg(m.email)}')" class="px-3.5 py-1.5 rounded-full wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow transition hover:scale-105">
           <span>📲</span> <span>Kirim Undangan WA</span>
-        </button>
+        </button>` : ''}
         ${canEdit ? `
           <button onclick="closeModal(); openEditMemberModal('${escapeJsArg(m.id)}')" class="gold-pill-btn px-4 py-1.5 rounded-full text-xs font-bold">Edit Profil</button>
         ` : ''}
@@ -13943,14 +13977,14 @@ function computeChristianFeasts(year) {
   const pentecost = addDays(easterDate, 49);
 
   return [
-    { date: `${year}-01-01`, name: 'Ibadah Tahun Baru Masehi', type: 'holiday', defaultTime: '09.00 WIB' },
-    { date: fmt(goodFriday), name: 'Ibadah Jumat Agung (Wafat Isa Almasih)', type: 'holiday', defaultTime: '09.00 & 16.30 WIB' },
-    { date: fmt(easterDate), name: 'Ibadah Raya Paskah (Kebangkitan Kristus)', type: 'holiday', defaultTime: '06.00, 08.30 & 16.30 WIB' },
-    { date: fmt(ascension), name: 'Ibadah Kenaikan Isa Almasih', type: 'holiday', defaultTime: '09.00 WIB' },
-    { date: fmt(pentecost), name: 'Ibadah Hari Pentakosta (Pencurahan Roh Kudus)', type: 'holiday', defaultTime: '08.00 & 10.30 WIB' },
-    { date: `${year}-12-24`, name: 'Ibadah Malam Natal (Christmas Eve)', type: 'holiday', defaultTime: '17.00 & 19.30 WIB' },
-    { date: `${year}-12-25`, name: 'Ibadah Hari Raya Natal (Christmas Day)', type: 'holiday', defaultTime: '09.00 & 16.30 WIB' },
-    { date: `${year}-12-31`, name: 'Ibadah Malam Tutup Tahun (Watchnight)', type: 'holiday', defaultTime: '19.00 & 22.00 WIB' }
+    { date: `${year}-01-01`, name: 'Ibadah Tahun Baru', short: 'Tahun Baru', type: 'holiday', defaultTime: '09.00 WIB' },
+    { date: fmt(goodFriday), name: 'Ibadah Jumat Agung', short: 'Jumat Agung', type: 'holiday', defaultTime: '09.00 & 16.30 WIB' },
+    { date: fmt(easterDate), name: 'Ibadah Raya Paskah', short: 'Paskah', type: 'holiday', defaultTime: '06.00, 08.30 & 16.30 WIB' },
+    { date: fmt(ascension), name: 'Ibadah Kenaikan Yesus Kristus', short: 'Kenaikan Yesus Kristus', type: 'holiday', defaultTime: '09.00 WIB' },
+    { date: fmt(pentecost), name: 'Ibadah Hari Pentakosta', short: 'Pentakosta', type: 'holiday', defaultTime: '08.00 & 10.30 WIB' },
+    { date: `${year}-12-24`, name: 'Ibadah Malam Natal', short: 'Malam Natal', type: 'holiday', defaultTime: '17.00 & 19.30 WIB' },
+    { date: `${year}-12-25`, name: 'Ibadah Hari Raya Natal', short: 'Hari Raya Natal', type: 'holiday', defaultTime: '09.00 & 16.30 WIB' },
+    { date: `${year}-12-31`, name: 'Ibadah Malam Tutup Tahun', short: 'Malam Tutup Tahun', type: 'holiday', defaultTime: '19.00 & 22.00 WIB' }
   ];
 }
 
@@ -13966,142 +14000,21 @@ function getIndonesianDateLabel(dateStr) {
 
 let __smartCalSelectedMonth = '';
 
-function openSmartCalendarGeneratorModal(targetMonth = null) {
+async function openSmartCalendarGeneratorModal(targetMonth = null) {
   if (!isRPM()) return showToast('Hanya RPM Admin yang dapat menggunakan Smart Calendar Generator.');
-  if (!targetMonth) {
-    const now = new Date();
-    // Default to current month or December 2026
-    const curY = now.getFullYear();
-    const curM = String(now.getMonth() + 1).padStart(2, '0');
-    targetMonth = `${curY}-${curM}`;
-  }
+  if (!targetMonth) targetMonth = getCalendarView().month;
+  if (!await ensureServiceMonthLoaded(targetMonth)) return;
   __smartCalSelectedMonth = targetMonth;
 
-  const [yStr, mStr] = targetMonth.split('-');
-  const year = parseInt(yStr, 10);
-  const month = parseInt(mStr, 10); // 1-indexed
-
-  const monthNames = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-  const monthLabel = `${monthNames[month]} ${year}`;
-
-  // Find all days in the month
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const holidays = computeChristianFeasts(year).filter(h => h.date.startsWith(targetMonth));
-
-  const items = [];
-  let sundayCount = 0;
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    const dt = new Date(year, month - 1, day);
-    const dayOfWeek = dt.getDay(); // 0 = Sunday, 2 = Tuesday, 6 = Saturday
-    const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const dateLabel = `${day} ${monthNames[month]} ${year}`;
-
-    // 1. Check Christian Holidays on this day
-    const hols = holidays.filter(h => h.date === dateStr);
-    hols.forEach(h => {
-      items.push({
-        id: `gen-hol-${dateStr}-${Math.random().toString(36).substr(2, 3)}`,
-        date: dateStr,
-        dateLabel: dateLabel,
-        weekLabel: `HARI RAYA`,
-        branchId: 'putat',
-        branchName: 'Putat & Cabang MDC',
-        sessionName: h.name,
-        time: h.defaultTime,
-        category: 'HOLIDAY',
-        highlight: true
-      });
-    });
-
-    // 2. Sundays (Hari Minggu)
-    if (dayOfWeek === 0) {
-      sundayCount++;
-      const weekLabel = `WEEK ${sundayCount}`;
-
-      // Putat Pagi (Raya 1 & 2: 08.00 & 10.30 WIB - Shared Setlist)
-      items.push({
-        id: `gen-sun-putat-pagi-${dateStr}`,
-        date: dateStr,
-        dateLabel: dateLabel,
-        weekLabel: weekLabel,
-        branchId: 'putat',
-        branchName: 'Putat (Graha Pemulihan)',
-        sessionName: 'Ibadah Raya 1 & 2 (08.00 & 10.30 WIB)',
-        time: '08.00 & 10.30 WIB',
-        category: 'SUNDAY',
-        setlistNote: 'Satu Setlist bersama untuk Ibadah 1 & 2'
-      });
-
-      // Putat Sore (16.30 WIB - Separate Setlist)
-      items.push({
-        id: `gen-sun-putat-sore-${dateStr}`,
-        date: dateStr,
-        dateLabel: dateLabel,
-        weekLabel: weekLabel,
-        branchId: 'putat',
-        branchName: 'Putat (Graha Pemulihan)',
-        sessionName: 'Ibadah Sore (16.30 WIB)',
-        time: '16.30 WIB',
-        category: 'SUNDAY',
-        setlistNote: 'Setlist berbeda dari sesi pagi'
-      });
-
-      // Ciputra World (09.00 & 11.00 WIB - Shared Setlist)
-      items.push({
-        id: `gen-sun-cw-${dateStr}`,
-        date: dateStr,
-        dateLabel: dateLabel,
-        weekLabel: weekLabel,
-        branchId: 'cw',
-        branchName: 'Ballroom 89 Ciputra World',
-        sessionName: 'Ibadah Raya 1 & 2 (09.00 & 11.00 WIB)',
-        time: '09.00 & 11.00 WIB',
-        category: 'SUNDAY',
-        setlistNote: 'Satu Setlist bersama untuk Ibadah 1 & 2'
-      });
-    }
-
-    // 3. Tuesdays (Selasa - Doa Malam 18.30 WIB)
-    if (dayOfWeek === 2) {
-      items.push({
-        id: `gen-tue-doa-${dateStr}`,
-        date: dateStr,
-        dateLabel: dateLabel,
-        weekLabel: `DOA MALAM`,
-        branchId: 'doa-selasa',
-        branchName: 'Doa Malam Selasa',
-        sessionName: 'Doa Malam Selasa (18.30 WIB)',
-        time: '18.30 WIB',
-        category: 'PRAYER',
-        setlistNote: 'Liturgi Doa Syafaat & Pujian Hadirat'
-      });
-    }
-
-    // 4. Saturdays (Sabtu - Doa Pagi 06.00 WIB)
-    if (dayOfWeek === 6) {
-      items.push({
-        id: `gen-sat-doa-${dateStr}`,
-        date: dateStr,
-        dateLabel: dateLabel,
-        weekLabel: `DOA PAGI`,
-        branchId: 'doa-sabtu',
-        branchName: 'Doa Pagi Sabtu',
-        sessionName: 'Doa Fajar & Menara Doa (06.00 WIB)',
-        time: '06.00 WIB',
-        category: 'PRAYER',
-        setlistNote: 'Liturgi Doa Fajar & Rohani Pagi'
-      });
-    }
-  }
+  const monthLabel = formatMonthKeyLabel(targetMonth);
+  const today = isoDate(new Date());
+  const skips = APP_STATE.monthlyTheme?.calendarSkips || {};
+  const items = getPlannedServices(targetMonth);
 
   window.__smartCalGeneratedItems = items;
 
   const rowsHtml = items.map((item, idx) => {
-    // Check if schedule already exists in APP_STATE.schedules
-    const alreadyExists = (APP_STATE.schedules || []).some(s => 
-      s.date === item.date && (s.branchId === item.branchId || s.sessionName === item.sessionName)
-    );
+    const alreadyExists = !!findScheduleForPlan(item);
 
     const badgeColor = item.category === 'HOLIDAY' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' :
       item.category === 'PRAYER' ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' :
@@ -14110,14 +14023,14 @@ function openSmartCalendarGeneratorModal(targetMonth = null) {
     return `
       <tr class="border-b border-white/[0.06] hover:bg-white/[0.03] transition text-xs">
         <td class="p-2.5 text-center">
-          <input type="checkbox" name="smartCalItemBox" value="${idx}" ${alreadyExists ? '' : 'checked'} class="accent-amber-400 w-4 h-4 cursor-pointer" />
+          <input type="checkbox" name="smartCalItemBox" value="${idx}" aria-label="${escapeHtml(item.sessionName)}, ${item.dateLabel}" ${alreadyExists ? 'disabled' : (item.date >= today && !skips[item.key] ? 'checked' : '')} class="accent-amber-400 w-4 h-4 cursor-pointer" />
         </td>
         <td class="p-2.5 whitespace-nowrap">
           <div class="font-bold text-white">${item.dateLabel}</div>
           <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold border ${badgeColor}">${item.weekLabel}</span>
         </td>
         <td class="p-2.5">
-          <div class="font-semibold text-rpGoldSoft">${item.branchName}</div>
+          <div class="font-semibold text-rpGoldSoft">${escapeHtml(getBranchShortName(item.branchId))}</div>
           <div class="text-[11px] text-white/90">${item.sessionName}</div>
           ${item.setlistNote ? `<div class="text-[10px] opacity-60">💡 ${item.setlistNote}</div>` : ''}
         </td>
@@ -14186,70 +14099,20 @@ function openSmartCalendarGeneratorModal(targetMonth = null) {
 
 function toggleAllSmartCalCheckboxes(checked) {
   const boxes = document.querySelectorAll('input[name="smartCalItemBox"]');
-  boxes.forEach(b => b.checked = checked);
+  boxes.forEach(b => { if (!b.disabled) b.checked = checked; });
 }
 
 function commitSmartCalendarSchedules() {
-  const selectedIndexes = Array.from(document.querySelectorAll('input[name="smartCalItemBox"]:checked')).map(x => parseInt(x.value, 10));
-  if (!selectedIndexes.length) return showToast('Pilih setidaknya satu sesi ibadah untuk digenerate.');
-
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat membuat jadwal.');
   const items = window.__smartCalGeneratedItems || [];
-  let addedCount = 0;
-
-  selectedIndexes.forEach(idx => {
-    const item = items[idx];
-    if (!item) return;
-
-    // Check if already exists
-    const exists = APP_STATE.schedules.some(s => 
-      s.date === item.date && (s.branchId === item.branchId || s.sessionName === item.sessionName)
-    );
-    if (exists) return;
-
-    const newSch = {
-      id: `sch-${item.branchId}-${item.date}-${Math.random().toString(36).substr(2, 4)}`,
-      weekId: item.date,
-      weekLabel: item.weekLabel,
-      date: item.date,
-      dateLabel: item.dateLabel,
-      branchId: item.branchId,
-      sessionName: item.sessionName,
-      time: item.time,
-      rehearsalNote: item.branchId.startsWith('doa') 
-        ? 'Briefing dan doa persiapan 30 menit sebelum ibadah' 
-        : 'Tim Graha Pemulihan / Cabang: Latihan & soundcheck sesuai jadwal',
-      dresscodePalette: 'Earth Tone / Bebas Rapi',
-      dresscodeNote: 'Semi-formal, sopan, dan rapi',
-      dresscodeImages: [],
-      assignments: {
-        'Worship Leader': [],
-        'Music Director': [],
-        'Singers': [],
-        'Keyboardist': [],
-        'Guitarist': [],
-        'Bassist': [],
-        'Drummer': [],
-        'Saxophonist': [],
-        'Multimedia': [],
-        'Sound System': [],
-        'Event Organizer': []
-      }
-    };
-
-    APP_STATE.schedules.push(newSch);
-    ensureSetlistRecord(newSch.id);
-    ensureRundownRecord(newSch.id);
-    addedCount++;
-  });
-
-  // Sort schedules chronologically
-  APP_STATE.schedules.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-
+  const picked = Array.from(document.querySelectorAll('input[name="smartCalItemBox"]:checked')).map(x => items[parseInt(x.value, 10)]).filter(Boolean);
+  if (!picked.length) return showToast('Pilih setidaknya satu sesi ibadah.');
+  const added = picked.filter(p => createScheduleFromPlan(p)).length;
   saveState();
-  syncStateToCloud();
   closeModal();
+  goToCalendarMonth(picked[0].date.slice(0, 7));
   renderCurrentView();
-  showToast(`⚡ ${addedCount} sesi ibadah berhasil ditambahkan ke Jadwal!`);
+  showToast(`${added} jadwal berhasil dibuat. Tinggal plot timnya.`);
 }
 
 
@@ -14293,6 +14156,7 @@ Tuhan Yesus memberkati pelayanan kita bersama! 🙏✨`;
 }
 
 function openInviteWhatsAppModal(email) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengirim undangan.');
   if (!email) return showToast('Email tidak valid.');
   const m = (APP_STATE.teamMembers || []).find(x => (x.email || '').toLowerCase() === email.toLowerCase()) || {};
   const txt = buildInviteWhatsAppMessage(email);
@@ -14702,6 +14566,7 @@ function removeBannerSlide(idx) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  rolloverActiveTheme();
   applyAssetsAndTheme();
   renderWidescreenBanner();
   resetBannerTimer();
