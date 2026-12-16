@@ -51,7 +51,7 @@
       --text-main: #0B0F19;
       --text-muted: #475569;
       --border-hair: rgba(15, 23, 42, 0.12);
-      --accent-gold: #B45309;
+      --accent-gold: #8A3D0A;
     }
 
     /* Comprehensive Light Mode Contrast Overrides */
@@ -70,20 +70,20 @@
     html.light .text-amber-100, html.light .text-amber-200 {
       color: #78350F !important;
     }
-    html.light .text-amber-300 {
-      color: #92400E !important;
+    html.light .text-amber-300, html.light .text-amber-400 {
+      color: #78350F !important;
     }
-    html.light .text-emerald-200, html.light .text-emerald-300 {
+    html.light .text-emerald-200, html.light .text-emerald-300, html.light .text-emerald-400, html.light [class*="text-[#25D366]"] {
       color: #065F46 !important;
     }
-    html.light .text-rose-200, html.light .text-rose-300, html.light .text-red-300 {
-      color: #BE123C !important;
+    html.light .text-rose-200, html.light .text-rose-300, html.light .text-rose-400, html.light .text-red-300 {
+      color: #9F1239 !important;
     }
-    html.light .text-sky-200, html.light .text-sky-300, html.light .text-blue-200, html.light .text-blue-300 {
-      color: #1D4ED8 !important;
+    html.light .text-sky-200, html.light .text-sky-300, html.light .text-blue-200, html.light .text-blue-300, html.light .text-blue-400 {
+      color: #1E40AF !important;
     }
     html.light .text-cyan-200, html.light .text-cyan-300 {
-      color: #0E7490 !important;
+      color: #155E75 !important;
     }
     html.light .text-purple-200, html.light .text-purple-300 {
       color: #6D28D9 !important;
@@ -98,14 +98,18 @@
       color: #475569 !important;
     }
     html.light .text-rpGold {
-      color: #B45309 !important;
+      color: #8A3D0A !important;
     }
     html.light .text-rpGoldSoft {
-      color: #92400E !important;
+      color: #78350F !important;
     }
     html.light .opacity-70, html.light .opacity-75, html.light .opacity-80, html.light .opacity-85 {
       color: #334155 !important;
       opacity: 0.95 !important;
+    }
+    html.light .opacity-40, html.light .opacity-45, html.light .opacity-50,
+    html.light .opacity-55, html.light .opacity-60, html.light .opacity-65 {
+      opacity: 0.8 !important;
     }
     html.light .bg-white\/10, 
     html.light .bg-white\/\[0\.04\], 
@@ -147,6 +151,13 @@
     html.light .apple-card-soft {
       background-color: #F8FAFC !important;
       border: 1px solid rgba(15, 23, 42, 0.10) !important;
+    }
+    /* Gradasi gelap → versi terang (emas muda ke putih) */
+    html.light [class*="from-rpGold"][class*="via-black"],
+    html.light [class*="from-amber"][class*="via-black"] {
+      background-color: #FFFFFF !important;
+      background-image: linear-gradient(120deg, #FDF1DA 0%, #FFFBF3 45%, #FFFFFF 100%) !important;
+      border-color: rgba(180, 83, 9, 0.28) !important;
     }
     /* Hero Visual Stage Styling */
     #heroVisualStage {
@@ -206,6 +217,15 @@
     html.light #widescreenBannerWrapper [class*="text-gray"] {
       color: #E2E8F0 !important;
     }
+    html.light #widescreenBannerWrapper button[class*="bg-black/"] {
+      background-color: rgba(0, 0, 0, 0.7) !important;
+      border-color: rgba(255, 255, 255, 0.3) !important;
+      color: #FFFFFF !important;
+    }
+    html.light input::placeholder, html.light textarea::placeholder {
+      color: #64748B !important;
+      opacity: 1 !important;
+    }
     html.light input, html.light select, html.light textarea {
       background-color: #FFFFFF !important;
       color: #0B0F19 !important;
@@ -225,6 +245,35 @@
     html.light .bg-rpGold,
     html.light .bg-rpGold * {
       color: #000000 !important;
+    }
+    /* Permukaan yang tetap gelap/berwarna di light mode: teks harus tetap terang */
+    html.light .bg-black.text-white, html.light #modalBox .bg-black.text-white,
+    html.light .bg-black\/65.text-white, html.light #modalBox .bg-black\/65.text-white,
+    html.light .bg-black\/70.text-white, html.light #modalBox .bg-black\/70.text-white,
+    html.light .bg-black\/75.text-white, html.light #modalBox .bg-black\/75.text-white,
+    html.light .bg-black\/80.text-white, html.light #modalBox .bg-black\/80.text-white,
+    html.light .bg-rose-600.text-white, html.light #modalBox .bg-rose-600.text-white,
+    html.light .bg-rose-600\/85.text-white, html.light #modalBox .bg-rose-600\/85.text-white,
+    html.light .bg-rose-600\/90.text-white, html.light #modalBox .bg-rose-600\/90.text-white,
+    html.light .bg-emerald-600.text-white, html.light #modalBox .bg-emerald-600.text-white,
+    html.light .bg-blue-600.text-white, html.light #modalBox .bg-blue-600.text-white,
+    html.light .bg-sky-600.text-white, html.light #modalBox .bg-sky-600.text-white {
+      color: #FFFFFF !important;
+    }
+    html.light .bg-black.text-rpGold, html.light #modalBox .bg-black.text-rpGold,
+    html.light .bg-black\/65.text-rpGold, html.light #modalBox .bg-black\/65.text-rpGold,
+    html.light .bg-black\/70.text-rpGold, html.light #modalBox .bg-black\/70.text-rpGold,
+    html.light .bg-black\/75.text-rpGold, html.light #modalBox .bg-black\/75.text-rpGold,
+    html.light .bg-black\/80.text-rpGold, html.light #modalBox .bg-black\/80.text-rpGold,
+    html.light .bg-black .text-rpGold, html.light .bg-black\/65 .text-rpGold, html.light .bg-black\/70 .text-rpGold, html.light .bg-black\/75 .text-rpGold, html.light .bg-black\/80 .text-rpGold {
+      color: #F5D499 !important;
+    }
+    html.light .bg-rose-600, html.light .bg-rose-600\/85 {
+      background-color: #BE123C !important;
+    }
+    html.light #rpFloatingWa, html.light #rpFloatingWa .text-white,
+    html.light .wa-green-btn * {
+      color: #FFFFFF !important;
     }
     html, body {
       max-width: 100%;
@@ -346,6 +395,17 @@
       opacity: 1 !important;
       box-shadow: 0 2px 10px rgba(229, 181, 103, 0.35);
     }
+    /* Menu yang bisa digeser: tepi memudar + panah */
+    .nav-scroll-arrow {
+      position: absolute; top: 50%; z-index: 2; width: 30px; height: 30px; margin-top: -15px;
+      display: none; align-items: center; justify-content: center; border-radius: 9999px;
+      background: #E5B567; color: #090C11; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+    .nav-scroll-arrow svg { width: 15px; height: 15px; }
+    .more-left > [data-nav-arrow="-1"], .more-right > [data-nav-arrow="1"] { display: flex; }
+    .more-right > #navScroller { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 84px), transparent calc(100% - 30px)); mask-image: linear-gradient(to right, #000 calc(100% - 84px), transparent calc(100% - 30px)); }
+    .more-left > #navScroller { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 84px), transparent calc(100% - 30px)); mask-image: linear-gradient(to left, #000 calc(100% - 84px), transparent calc(100% - 30px)); }
+    .more-left.more-right > #navScroller { -webkit-mask-image: linear-gradient(to right, transparent 30px, #000 84px, #000 calc(100% - 84px), transparent calc(100% - 30px)); mask-image: linear-gradient(to right, transparent 30px, #000 84px, #000 calc(100% - 84px), transparent calc(100% - 30px)); }
     /* Adaptive PNG Logos (White on Dark Mode, Black on Light Mode) */
     .adapt-logo-png {
       transition: filter 0.25s ease;
@@ -355,13 +415,13 @@
     }
     /* High-contrast WhatsApp green button for both Dark & Light Mode */
     .wa-green-btn {
-      background-color: #059669 !important;
+      background-color: #047857 !important;
       color: #FFFFFF !important;
       border: 1px solid #047857 !important;
       box-shadow: 0 4px 12px -2px rgba(5, 150, 105, 0.35);
     }
     .wa-green-btn:hover {
-      background-color: #047857 !important;
+      background-color: #065F46 !important;
     }
     html.light input, html.light textarea, html.light select {
       background-color: #F8FAFC;
@@ -3433,6 +3493,24 @@ function isAssignedWlForSchedule(schId) {
   return wls.some(w => w.toLowerCase() === nick || w.toLowerCase() === name);
 }
 
+// Tanda bahwa menu masih bisa digeser: tepi memudar + tombol panah di sisi yang masih ada menunya
+function updateNavScrollHint() {
+  const el = document.getElementById('navScroller');
+  const wrap = document.getElementById('navScrollWrap');
+  if (!el || !wrap) return;
+  const max = el.scrollWidth - el.clientWidth;
+  wrap.classList.toggle('more-left', max > 4 && el.scrollLeft > 4);
+  wrap.classList.toggle('more-right', max > 4 && el.scrollLeft < max - 4);
+}
+
+function scrollNavMenu(dir) {
+  const el = document.getElementById('navScroller');
+  if (el) el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: 'smooth' });
+}
+
+window.addEventListener('resize', updateNavScrollHint);
+if (document.fonts?.ready) document.fonts.ready.then(updateNavScrollHint);
+
 function renderNavigationMenu() {
   const isUserRpm = isRPM();
   const canSop = canAccessSopTab();
@@ -3441,7 +3519,9 @@ function renderNavigationMenu() {
 
   if (mainNav) {
     mainNav.innerHTML = `
-      <div class="max-w-7xl mx-auto px-4 sm:px-8 py-1.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+      <div id="navScrollWrap" class="nav-scroll-wrap relative max-w-7xl mx-auto">
+      <button type="button" data-nav-arrow="-1" onclick="scrollNavMenu(-1)" class="nav-scroll-arrow left-1.5" aria-label="Geser menu ke kiri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div id="navScroller" onscroll="updateNavScrollHint()" class="px-4 sm:px-8 py-1.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
         <button data-nav="schedule" onclick="navigateTo('schedule')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SCHEDULE</button>
         <button data-nav="setlist" onclick="navigateTo('setlist')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SETLIST</button>
         <button data-nav="rundown" onclick="navigateTo('rundown')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SERVICE RUNDOWN</button>
@@ -3451,7 +3531,10 @@ function renderNavigationMenu() {
         ${canSop ? `<button data-nav="sop" onclick="navigateTo('sop')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SOP & DEADLINE</button>` : ''}
         <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
       </div>
+      <button type="button" data-nav-arrow="1" onclick="scrollNavMenu(1)" class="nav-scroll-arrow right-1.5" aria-label="Geser menu ke kanan, masih ada menu lain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
     `;
+    requestAnimationFrame(updateNavScrollHint);
   }
 
   if (drawerNav) {
@@ -6122,9 +6205,13 @@ function getMemberAvatarHtml(memberName, sizeClass = "w-7 h-7 text-xs") {
 
 function renderMembersWithAvatars(namesArr) {
   if (!Array.isArray(namesArr) || !namesArr.length) return `<span class="opacity-40">-</span>`;
+  const base = 'inline-flex items-center gap-1.5 bg-white/[0.05] pl-1 pr-2.5 py-1 rounded-full border border-white/10 shadow-sm text-xs font-semibold transition';
   return namesArr.map(name => {
-    const av = getMemberAvatarHtml(name, "w-6 h-6 sm:w-7 sm:h-7 text-xs font-bold");
-    return `<span class="inline-flex items-center gap-1.5 bg-white/[0.05] hover:bg-white/[0.09] pl-1 pr-2.5 py-1 rounded-full border border-white/10 shadow-sm text-xs font-semibold transition">${av}<span>${name}</span></span>`;
+    const inner = `${getMemberAvatarHtml(name, "w-6 h-6 sm:w-7 sm:h-7 text-xs font-bold")}<span>${escapeHtml(name)}</span>`;
+    const m = findMemberByAssignedName(name);
+    return m
+      ? `<button type="button" onclick="event.stopPropagation(); openMemberDetailModal('${escapeJsArg(m.id)}')" class="${base} cursor-pointer hover:bg-white/[0.12] hover:border-rpGold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rpGold" aria-label="Lihat profil ${escapeHtml(name)}">${inner}</button>`
+      : `<span class="${base}">${inner}</span>`;
   }).join(" ");
 }
 
@@ -8195,14 +8282,11 @@ function renderSetlistTab() {
           <div class="apple-card-soft p-4 space-y-2 text-xs flex flex-col justify-between">
             <div class="space-y-1">
               <div class="font-bold text-rpGold">Formasi Pelayanan</div>
-              <div>WL: <strong>${renderMembersWithAvatars(sch.assignments?.["Worship Leader"] || [])}</strong></div>
-              <div>MD: <strong>${renderMembersWithAvatars(sch.assignments?.["Music Director"] || [])}</strong></div>
-              <div>Keyboardist: <strong>${renderMembersWithAvatars(sch.assignments?.["Keyboardist"] || [])}</strong></div>
-              <div>Singers: <strong>${renderMembersWithAvatars(sch.assignments?.["Singers"] || [])}</strong></div>
-              ${(sch.assignments?.["Guitarist"] || []).length ? `<div>Guitarist: <strong>${renderMembersWithAvatars(sch.assignments["Guitarist"])}</strong></div>` : ""}
-              ${(sch.assignments?.["Bassist"] || []).length ? `<div>Bassist: <strong>${renderMembersWithAvatars(sch.assignments["Bassist"])}</strong></div>` : ""}
-              ${(sch.assignments?.["Drummer"] || []).length ? `<div>Drummer: <strong>${renderMembersWithAvatars(sch.assignments["Drummer"])}</strong></div>` : ""}
-              ${(sch.assignments?.["Saxophonist"] || []).length ? `<div>Saxophonist: <strong>${renderMembersWithAvatars(sch.assignments["Saxophonist"])}</strong></div>` : ""}
+              ${[['WL', 'Worship Leader'], ['MD', 'Music Director'], ['Keyboardist'], ['Singers'], ['Guitarist'], ['Bassist'], ['Drummer'], ['Saxophonist']].map(([label, pos = label], i) => {
+                const people = sch.assignments?.[pos] || [];
+                if (!people.length && i > 3) return '';
+                return `<div class="flex items-start gap-2"><span class="w-[5.5rem] shrink-0 opacity-75 pt-2">${label}</span><div class="flex flex-wrap gap-1 min-w-0">${renderMembersWithAvatars(people)}</div></div>`;
+              }).join('')}
             </div>
             ${rpmUser ? `<div class="pt-2"><button onclick="openEditScheduleModal('${sch.id}')" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold flex items-center gap-1.5"><span>✏️</span> <span>Edit Formasi</span></button></div>` : ""}
           </div>
