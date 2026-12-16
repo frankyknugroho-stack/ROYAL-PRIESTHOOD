@@ -1,7 +1,7 @@
 {
   "name": "royal-priesthood",
   "version": "1.2.0",
-  "description": "Royal Priesthood - MDC Church Service Management System",
+  "description": "ROYAL PRIESTHOOD Digital HUB - Connect - Develop - Empower",
   "scripts": {
     "start": "npx serve ."
   },
