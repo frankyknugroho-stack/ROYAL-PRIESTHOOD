@@ -7278,6 +7278,56 @@ function isChordOnlyLine(line) {
   return tokens.every(tok => RP_CHORD_TOKEN_RE.test(tok));
 }
 
+// Buang baris chord, number notation (not angka), bar kosong & chord inline — sisakan lirik saja.
+// Bagian instrumental (mis. Intro/Interlude yang isinya hanya chord) ikut dihilangkan,
+// sedangkan label tanpa isi (mis. [Chorus] sebagai tanda ulang) tetap dipertahankan.
+function isMusicNotationLine(line) {
+  const t = String(line || '').trim();
+  if (!t) return false;
+  if (/^[(\[]?\s*(?:\d+\s*x|x\s*\d+)\s*[)\]]?$/i.test(t)) return false; // tanda ulang "(2x)"
+  if (/^(?:amin[\s,.!]*)+$/i.test(t)) return false; // "Amin" = lirik, bukan chord A minor
+  if (/^\(?(?:int|intro|inst|instr|instrumental|interlude|musik)\.?\)?$/i.test(t)) return true; // penanda musik
+  if (t === 'A' || isChordOnlyLine(t)) return true;
+  if (/^[\s\-–—_=.•·*|/:~]+$/.test(t)) return true; // garis pemisah / birama kosong
+  // Not angka: /632 3i 26 . / 632 3i 26 . /  ("i" = do tinggi)
+  if (/\d/.test(t) && /^[\s\diI.,'’`•·|/\\:;()\[\]{}#b♯♭~_^=+*\-–—̀-ͯ]+$/.test(t)) return true;
+  // Campuran chord + number notation: | 6m . 4 . | C/E % N.C. 2x
+  const tokens = t.replace(/[|()\[\],:;•·*~–—-]/g, ' ').replace(/\b\d+x\b|\bx\d+\b/gi, ' ').split(/\s+/).filter(Boolean);
+  const degreeRe = /^[#b♯♭]?[1-7](?:maj|min|m|M|aug|dim|sus|add|°|ø)?\d{0,2}(?:\/[#b♯♭]?[1-7])?$/;
+  return tokens.length > 0 && tokens.every(k => /^[./%\\]+$/.test(k) || /^N\.?C\.?$/i.test(k) || RP_CHORD_TOKEN_RE.test(k) || degreeRe.test(k));
+}
+
+function buildLyricsOnlyText(lyrics) {
+  const labelRe = /^(?:\[([^\]]+)\]|((?:Intro|Verse|Bait|Pre-?Chorus|Chorus|Reff?|Refrein|Bridge|Interlude|Outro|Ending|Tag|Coda)(?:\s*\d*[A-Za-z]?)?)\s*:?)$/i;
+  const inlineLabelRe = /^((?:\[[^\]]+\]|(?:Intro|Verse|Bait|Pre-?Chorus|Chorus|Reff?|Refrein|Bridge|Interlude|Musik|Outro|Ending|Tag|Coda)(?:\s*\d+)?)\s*:?)\s+(.+)$/i;
+  const sections = [{ label: '', lines: [], hadNotation: false }];
+  decodeHtmlTextEntities(lyrics || '').split(/\r?\n/).forEach(raw => {
+    const cur = sections[sections.length - 1];
+    const t = raw.trim();
+    if (!t) { cur.lines.push(''); return; }
+    const lm = labelRe.exec(t);
+    if (lm && !(lm[1] && !labelRe.test(lm[1]) && !/[a-z]{3}/i.test(lm[1]) && isMusicNotationLine(lm[1]))) {
+      sections.push({ label: `[${(lm[1] || lm[2]).trim()}]`, lines: [], hadNotation: false });
+      return;
+    }
+    if (isMusicNotationLine(t)) { cur.hadNotation = true; return; }
+    const im = inlineLabelRe.exec(t);
+    if (im && isMusicNotationLine(im[2]) && /[a-z]{3}/i.test(im[1])) {
+      sections.push({ label: `[${im[1].replace(/[\[\]:]/g, '').trim()}]`, lines: [], hadNotation: true });
+      return;
+    }
+    // Chord inline: "[G]Dalam se[F]tiap" → "Dalam setiap"
+    const stripped = t.replace(/\[([^\]]+)\]/g, (full, inner) => isMusicNotationLine(inner) ? '' : full).replace(/\s{2,}/g, ' ').trim();
+    if (stripped) cur.lines.push(stripped);
+    else cur.hadNotation = true;
+  });
+  return sections.map(s => {
+    const body = s.lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+    if (!body) return s.label && !s.hadNotation ? s.label : '';
+    return s.label ? `${s.label}\n${body}` : body;
+  }).filter(Boolean).join('\n\n');
+}
+
 function transposeChordLinePreservingSpacing(line, semitones, targetKeyName, numberNotation, baseKeyIdx) {
   let out = '';
   let carryDelta = 0;
@@ -7921,6 +7971,9 @@ function applySlSectionDom(key, open) {
   document.querySelectorAll('[data-sl-chevron]').forEach(el => {
     if (el.getAttribute('data-sl-chevron') === key) el.classList.toggle('rotate-180', open);
   });
+  document.querySelectorAll('[data-sl-label]').forEach(el => {
+    if (el.getAttribute('data-sl-label') === key) el.textContent = open ? 'Tutup Lirik & Chord' : 'Lihat Lirik & Chord';
+  });
 }
 
 function toggleSlSection(key, defOpen = false, ev) {
@@ -7980,19 +8033,31 @@ function renderSetlistTab() {
     return `
       <div class="apple-card-soft p-4 sm:p-5 space-y-3.5 border border-white/[0.09] lyrics-print-item">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none" onclick="toggleSlSection('${escapeJsArg(songKey)}', false, event)" title="Klik untuk buka/tutup detail lagu">
-          <div class="flex items-center gap-3.5">
-            ${slChevronHtml(songKey)}
-            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(song.title)}" class="no-print w-16 h-12 rounded-xl object-cover border border-white/10 shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
-            <div>
+          <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+            <!-- KIRI: peringkat + kontrol urutan (gaya tangga lagu) -->
+            <div class="flex flex-col items-center shrink-0 w-11">
+              ${editable ? `<button type="button" onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', -1)" ${idx === 0 ? 'disabled' : ''} class="no-print w-11 h-8 rounded-lg flex items-center justify-center text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-20 disabled:cursor-not-allowed transition" title="Naikkan urutan lagu" aria-label="Naikkan urutan ${escapeHtml(song.title)}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>` : ''}
+              <span class="text-2xl sm:text-3xl font-extrabold leading-none tabular-nums py-0.5" title="Lagu ke-${idx + 1}">${idx + 1}</span>
+              ${editable ? `<button type="button" onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', 1)" ${idx === (sl.songs || []).length - 1 ? 'disabled' : ''} class="no-print w-11 h-8 rounded-lg flex items-center justify-center text-rose-400 hover:bg-rose-500/20 disabled:opacity-20 disabled:cursor-not-allowed transition" title="Turunkan urutan lagu" aria-label="Turunkan urutan ${escapeHtml(song.title)}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button>` : ''}
+            </div>
+            <!-- KEY besar supaya langsung terbaca -->
+            <div class="shrink-0 min-w-[4.5rem] sm:min-w-[5.5rem] px-2 py-1.5 rounded-2xl bg-rpGold text-black text-center shadow" title="Nada dasar: ${escapeHtml(effKey)}">
+              <div class="text-[10px] font-extrabold tracking-widest leading-none">KEY</div>
+              <div class="${String(effKey).length > 3 ? 'text-base' : 'text-2xl sm:text-3xl'} font-black leading-tight whitespace-nowrap">${escapeHtml(effKey)}</div>
+              ${prefs.semitones !== 0 ? `<div class="text-[10px] font-bold leading-none whitespace-nowrap">Asli: ${escapeHtml(baseKey)}</div>` : ''}
+            </div>
+            <img src="${escapeHtml(thumb)}" alt="" class="no-print hidden sm:block w-16 h-16 rounded-xl object-cover border border-white/10 shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
+            <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-bold uppercase">${escapeHtml(song.segment || "Pujian")}</span>
-                <span class="px-2.5 py-0.5 rounded-full ${prefs.semitones !== 0 ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40' : 'bg-white/10'} text-[11px] font-bold">
-                  Key: ${escapeHtml(effKey)}${prefs.semitones !== 0 ? ` <span class="opacity-70 font-normal">(Asli: ${escapeHtml(baseKey)})</span>` : ''}
-                </span>
                 <span class="text-[11px] opacity-75">Lead: <strong>${escapeHtml(song.leadBy || "-")}</strong></span>
               </div>
-              <h4 class="text-base sm:text-lg font-bold mt-1">${idx + 1}. ${escapeHtml(song.title)}${meta.artist ? ` <span class="text-xs font-normal opacity-70">— ${escapeHtml(meta.artist)}</span>` : ''}</h4>
+              <h4 class="text-base sm:text-lg font-bold mt-1">${escapeHtml(song.title)}${meta.artist ? ` <span class="text-xs font-normal opacity-70">— ${escapeHtml(meta.artist)}</span>` : ''}</h4>
               <div class="text-xs opacity-75">Nuansa: <strong>${escapeHtml(song.nuance || "-")}</strong>${(song.comments || []).length ? ` <span class="no-print ml-1 opacity-80">• 💬 ${(song.comments || []).length}</span>` : ''}</div>
+              <button type="button" data-sl-toggle class="no-print mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold transition">
+                <span data-sl-label="${escapeHtml(songKey)}">${isSlSectionOpen(songKey, false) ? 'Tutup Lirik & Chord' : 'Lihat Lirik & Chord'}</span>
+                <svg data-sl-chevron="${escapeHtml(songKey)}" class="w-3.5 h-3.5 transition-transform duration-200 ${isSlSectionOpen(songKey, false) ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
             </div>
           </div>
 
@@ -8007,10 +8072,6 @@ function renderSetlistTab() {
               return ytPills + spPills;
             })()}
             ${editable ? `
-              <span class="inline-flex items-center rounded-full bg-white/10 border border-white/10 overflow-hidden" title="Ubah urutan lagu">
-                <button onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Naikkan lagu">▲</button>
-                <button onclick="moveSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}', 1)" ${idx === (sl.songs || []).length - 1 ? 'disabled' : ''} class="px-2.5 py-1.5 text-[11px] font-bold hover:bg-white/20 border-l border-white/10 disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Turunkan lagu">▼</button>
-              </span>
               <button onclick="openEditSetlistSongModal('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">Edit</button>
               <button onclick="deleteSetlistSong('${escapeJsArg(sch.id)}', '${escapeJsArg(song.id)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-bold">Hapus</button>
             ` : ""}
@@ -9497,14 +9558,12 @@ function buildSetlistShareText(schId, mode = 'full') {
       txt += `\n`;
     });
   } else {
-    txt += `🎵 *DAFTAR LAGU, KUNCI & LIRIK LENGKAP:*\n\n`;
+    txt += `🎵 *DAFTAR LAGU & LIRIK LENGKAP:*\n\n`;
     songs.forEach((s, i) => {
-      const chords = getSongChords(s);
       const vers = getSongVersions(s);
       txt += `━━━━━━━━━━━━━━━━━━\n`;
       txt += `*${i + 1}. ${s.title.toUpperCase()}* [${s.segment || 'Pujian'}]\n`;
       txt += `• *Nada Dasar (Key):* *${s.key || '-'}*\n`;
-      txt += `• *Kunci / Chord:* ${chords ? chords : `Sesuai Key ${s.key || '-'}`}\n`;
       txt += `• *Lead Vocal:* ${s.leadBy || '-'}\n`;
       txt += `• *Nuansa:* ${s.nuance || '-'}\n`;
       txt += `• *Tujuan:* ${s.purpose || '-'}\n`;
@@ -9513,12 +9572,283 @@ function buildSetlistShareText(schId, mode = 'full') {
       } else if (s.youtubeUrl) {
         txt += `• *Referensi:* ${s.youtubeUrl}\n`;
       }
-      txt += `\n*Lirik Lagu:*\n${(s.lyrics || '_(Lirik belum diisi)_').trim()}\n\n`;
+      txt += `\n*Lirik Lagu:*\n${buildLyricsOnlyText(s.lyrics) || '_(Lirik belum diisi)_'}\n\n`;
     });
   }
 
   txt += `🔗 *Buka Setlist & Lirik di Aplikasi:*\n${window.location.href}`;
   return txt;
+}
+
+// ----------------------------------------------------
+// DOWNLOAD SETLIST SEBAGAI PDF (KOP ROYAL PRIESTHOOD + FOOTER MDC)
+// ----------------------------------------------------
+let __jsPdfLoader = null;
+function loadJsPdfLibrary() {
+  if (window.jspdf?.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  if (!__jsPdfLoader) {
+    __jsPdfLoader = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'assets/vendor/jspdf-3.0.1.umd.min.js';
+      s.onload = () => window.jspdf?.jsPDF ? resolve(window.jspdf.jsPDF) : reject(new Error('Modul PDF tidak valid.'));
+      s.onerror = () => reject(new Error('Modul PDF gagal dimuat. Periksa koneksi internet.'));
+      document.head.appendChild(s);
+    }).catch(err => { __jsPdfLoader = null; throw err; });
+  }
+  return __jsPdfLoader;
+}
+
+// Ratakan logo transparan di atas warna kop supaya file PDF tetap kecil.
+function loadLogoForPdf(src, bg) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext('2d');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0);
+      resolve({ data: c.toDataURL('image/jpeg', 0.92), ratio: c.width / c.height });
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+// Font bawaan PDF hanya mendukung karakter Latin; emoji & simbol lain dibuang.
+function pdfSafeText(str) {
+  return decodeHtmlTextEntities(String(str ?? ''))
+    .replace(/♯/g, '#').replace(/♭/g, 'b')
+    .replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...')
+    .normalize('NFC')
+    .replace(/[^\n\x20-\x7E -ÿ•]/g, ch => ch.normalize('NFD').replace(/[^\x20-\x7E]/g, ''))
+    .replace(/[^\S\n]{2,}/g, ' ')
+    .trim();
+}
+
+async function buildSetlistPdf(schId, mode = 'full') {
+  const JsPDF = await loadJsPdfLibrary();
+  const sch = APP_STATE.schedules.find(s => s.id === schId) || APP_STATE.schedules[0];
+  const sl = ensureSetlistRecord(sch.id);
+  const br = APP_STATE.branches.find(b => b.id === sch.branchId);
+  const ed = sl.edifikasi || APP_STATE.DEFAULT_EDIFIKASI_WEEK1;
+  const names = role => (sch.assignments?.[role] || []).join(', ') || '-';
+  const songs = sl.songs || [];
+  const BAND = '#090C11';
+  const [rpLogo, mdcLogo] = await Promise.all([
+    loadLogoForPdf(APP_ASSETS.RP_LOGO_DARK, BAND),
+    loadLogoForPdf(APP_ASSETS.MDC_LOGO, BAND)
+  ]);
+
+  const doc = new JsPDF({ unit: 'mm', format: 'a4', compress: true });
+  const W = 210, H = 297, M = 14, HEAD = 27, FOOT = 19, GAP = 9;
+  const TOP = HEAD + 9, BOTTOM = H - FOOT - 7;
+  const full = mode !== 'compact';
+  const cols = full ? 2 : 1;
+  const colW = (W - M * 2 - GAP * (cols - 1)) / cols;
+  const GOLD = [177, 123, 42], INK = [17, 20, 26], MUTED = [102, 108, 118];
+  const PT = 0.3528;
+
+  const font = (size, style = 'normal', color = INK) => {
+    doc.setFont('helvetica', style);
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+  };
+
+  // ---- Blok informasi ibadah (halaman pertama) ----
+  let y = TOP;
+  font(17, 'bold');
+  doc.text('SETLIST IBADAH', M, y + 3);
+  font(11, 'bold', GOLD);
+  y += 9.5;
+  const headLine = doc.splitTextToSize(pdfSafeText(`${sch.dateLabel}  •  ${br ? br.name : sch.branchId}  (${sch.time})`), W - M * 2);
+  doc.text(headLine, M, y);
+  y += headLine.length * 5 + 1;
+  const infoRows = [
+    ['Tema', `${APP_STATE.monthlyTheme.title}${ed?.subtheme ? ' - ' + ed.subtheme : ''}`],
+    ['Worship Leader', names('Worship Leader')],
+    ['Music Director', names('Music Director')],
+    ['Keyboard', names('Keyboardist')],
+    ['Singers', names('Singers')]
+  ];
+  if (ed?.dresscode?.palette) infoRows.push(['Dresscode', ed.dresscode.palette]);
+  infoRows.forEach(([k, v]) => {
+    font(9, 'normal', MUTED);
+    doc.text(k, M, y);
+    font(9, 'bold');
+    const lines = doc.splitTextToSize(pdfSafeText(v), W - M * 2 - 32);
+    doc.text(lines, M + 32, y);
+    y += lines.length * 4.4;
+  });
+  if (/^https?:\/\//i.test(sl.youtubePlaylist || '')) {
+    font(9, 'normal', MUTED);
+    doc.text('Playlist', M, y);
+    font(9, 'bold', GOLD);
+    doc.textWithLink('Buka YouTube Playlist', M + 32, y, { url: sl.youtubePlaylist });
+    y += 4.4;
+  }
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.4);
+  doc.line(M, y, W - M, y);
+
+  // ---- Alur kolom: turun ke bawah, pindah kolom, lalu pindah halaman ----
+  let colTop = y + 7;
+  let col = 0;
+  y = colTop;
+  const x = () => M + col * (colW + GAP);
+  const nextColumn = () => {
+    col += 1;
+    if (col >= cols) {
+      doc.addPage();
+      col = 0;
+      colTop = TOP;
+    }
+    y = colTop;
+  };
+  const need = h => { if (y + h > BOTTOM && y > colTop) nextColumn(); };
+
+  if (!songs.length) {
+    font(10, 'italic', MUTED);
+    doc.text('Belum ada lagu terdaftar di setlist ini.', M, y);
+  }
+
+  songs.forEach((s, i) => {
+    const key = pdfSafeText(s.key || '-');
+    font(13, 'bold');
+    const badgeW = Math.max(15, doc.getTextWidth(key) + 6);
+    const titleLines = doc.splitTextToSize(`${i + 1}. ${pdfSafeText(s.title)}`, colW - badgeW - 4);
+    font(8.5, 'normal');
+    const metaLines = doc.splitTextToSize(pdfSafeText(`${s.segment || 'Pujian'}  •  Lead: ${s.leadBy || '-'}  •  Nuansa: ${s.nuance || '-'}`), colW - badgeW - 4);
+    const headH = Math.max(13, titleLines.length * 5.4 + metaLines.length * 3.8 + 1);
+    if (i > 0 && y > colTop) y += 4;
+    need(headH + (full ? 16 : 8));
+
+    // Badge KEY
+    const bx = x() + colW - badgeW;
+    doc.setFillColor(229, 181, 103);
+    doc.roundedRect(bx, y - 1, badgeW, 12, 1.8, 1.8, 'F');
+    font(6, 'bold', [60, 42, 12]);
+    doc.text('KEY', bx + badgeW / 2, y + 2, { align: 'center' });
+    font(13, 'bold', [9, 12, 17]);
+    doc.text(key, bx + badgeW / 2, y + 8.2, { align: 'center' });
+
+    font(13, 'bold');
+    doc.text(titleLines, x(), y + 3.2);
+    font(8.5, 'normal', MUTED);
+    doc.text(metaLines, x(), y + 3.2 + titleLines.length * 5.4 - 0.6);
+    y += headH + 2.5;
+
+    const refs = getSongVersions(s).filter(v => /^https?:\/\//i.test(v.url || ''));
+    if (!refs.length && /^https?:\/\//i.test(s.youtubeUrl || '')) refs.push({ label: 'YouTube', url: s.youtubeUrl });
+    refs.forEach(v => {
+      need(4);
+      font(8, 'normal', GOLD);
+      const label = doc.splitTextToSize(`Referensi: ${pdfSafeText(v.label) || 'YouTube'}`, colW)[0];
+      doc.textWithLink(label, x(), y, { url: v.url });
+      y += 4;
+    });
+
+    if (!full) {
+      const rows = [];
+      if (getSongChords(s)) rows.push(`Kunci / Chord: ${getSongChords(s)}`);
+      if (s.purpose) rows.push(`Tujuan: ${s.purpose}`);
+      rows.forEach(r => {
+        font(9.5);
+        doc.splitTextToSize(pdfSafeText(r), colW).forEach(ln => { need(4.4); font(9.5); doc.text(ln, x(), y); y += 4.4; });
+      });
+      y += 2;
+      return;
+    }
+
+    y += 1.5;
+    const LH = 10.5 * PT * 1.28;
+    const lyricText = buildLyricsOnlyText(s.lyrics);
+    const stanzas = lyricText ? lyricText.split(/\n{2,}/) : ['(Lirik belum diisi)'];
+    stanzas.forEach(st => {
+      const rows = [];
+      st.split('\n').forEach(raw => {
+        const lab = /^\[([^\]]+)\]$/.exec(raw.trim());
+        if (lab) { rows.push({ label: true, t: pdfSafeText(lab[1]).toUpperCase() }); return; }
+        font(10.5);
+        doc.splitTextToSize(pdfSafeText(raw), colW).forEach(t => rows.push({ t }));
+      });
+      // Jaga satu bait tetap utuh selama masih muat dalam satu kolom
+      const blockH = rows.length * LH;
+      if (blockH <= BOTTOM - TOP) need(blockH);
+      rows.forEach(r => {
+        need(LH);
+        if (r.label) font(8.5, 'bold', GOLD); else font(10.5);
+        doc.text(r.t, x(), y);
+        y += LH;
+      });
+      y += 2.6;
+    });
+  });
+
+  // ---- Kop & footer di setiap halaman ----
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p);
+    doc.setFillColor(BAND);
+    doc.rect(0, 0, W, HEAD, 'F');
+    doc.rect(0, H - FOOT, W, FOOT, 'F');
+    doc.setFillColor(229, 181, 103);
+    doc.rect(0, HEAD, W, 0.7, 'F');
+    doc.rect(0, H - FOOT - 0.7, W, 0.7, 'F');
+    if (rpLogo) doc.addImage(rpLogo.data, 'JPEG', M, 4.5, 18 * rpLogo.ratio, 18, 'rp', 'FAST');
+    else { font(15, 'bold', [229, 181, 103]); doc.text('ROYAL PRIESTHOOD', M, 16); }
+    font(9, 'bold', [255, 255, 255]);
+    doc.text('Royal Priesthood', W - M, 12.5, { align: 'right' });
+    font(8, 'normal', [190, 195, 204]);
+    doc.text('GKPB Masa Depan Cerah', W - M, 17, { align: 'right' });
+
+    const fy = H - FOOT;
+    let fx = M;
+    if (mdcLogo) {
+      const lw = 13 * mdcLogo.ratio;
+      doc.addImage(mdcLogo.data, 'JPEG', M, fy + 3, lw, 13, 'mdc', 'FAST');
+      fx += lw + 7;
+    }
+    [['@royalpriesthood.mdc', 'https://www.instagram.com/royalpriesthood.mdc/'], ['@mdc.surabaya', 'https://www.instagram.com/mdc.surabaya/']].forEach(([label, url]) => {
+      const iy = fy + FOOT / 2 - 1.8;
+      doc.setDrawColor(229, 181, 103);
+      doc.setFillColor(229, 181, 103);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(fx, iy, 3.6, 3.6, 1, 1, 'S');
+      doc.circle(fx + 1.8, iy + 1.8, 0.85, 'S');
+      doc.circle(fx + 2.8, iy + 0.85, 0.2, 'F');
+      font(8.5, 'bold', [255, 255, 255]);
+      doc.textWithLink(label, fx + 5.2, iy + 2.9, { url });
+      fx += 5.2 + doc.getTextWidth(label) + 8;
+    });
+    font(8, 'normal', [190, 195, 204]);
+    doc.text(`Halaman ${p} / ${pages}`, W - M, fy + FOOT / 2 + 1.1, { align: 'right' });
+  }
+
+  const slug = t => pdfSafeText(t).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const filename = ['Setlist', slug(sch.date || sch.dateLabel), slug(br ? br.shortName : sch.branchId), full ? 'Lirik' : 'Ringkas'].filter(Boolean).join('-') + '.pdf';
+  return { doc, filename };
+}
+
+async function downloadShareSetlistPdf() {
+  const schId = window.__shareSetlistSchId;
+  if (!schId || window.__setlistPdfBusy) return;
+  window.__setlistPdfBusy = true;
+  const btns = document.querySelectorAll('[data-setlist-pdf-btn]');
+  btns.forEach(b => { b.disabled = true; b.classList.add('opacity-60'); });
+  showToast('Menyiapkan PDF setlist...');
+  try {
+    const { doc, filename } = await buildSetlistPdf(schId, window.__shareSetlistMode);
+    doc.save(filename);
+    showToast(`✓ PDF siap: ${filename}`);
+  } catch (err) {
+    showToast('Gagal membuat PDF: ' + err.message);
+  } finally {
+    window.__setlistPdfBusy = false;
+    btns.forEach(b => { b.disabled = false; b.classList.remove('opacity-60'); });
+  }
 }
 
 window.__shareSetlistSchId = null;
@@ -9538,7 +9868,7 @@ function switchShareSetlistMode(mode) {
   if (modeHint) {
     modeHint.textContent = window.__shareSetlistMode === 'compact'
       ? '📋 Versi Ringkas: Urutan lagu, Key, Kunci/Chord, Lead, Nuansa, Tujuan & Link YouTube (tanpa lirik).'
-      : '🎵 Versi Lengkap: Termasuk Nada Dasar (Key), Kunci/Chord, Referensi YouTube & Lirik Lengkap seluruh lagu.';
+      : '🎵 Versi Lengkap: Nada Dasar (Key), Referensi YouTube & lirik lengkap seluruh lagu (tanpa chord & number notation).';
   }
   if (lenHint) {
     lenHint.innerHTML = text.length > 3500
@@ -9576,7 +9906,7 @@ function shareSetlistWhatsApp(schId, defaultMode = 'full') {
   window.__shareSetlistMode = defaultMode === 'compact' ? 'compact' : 'full';
   const initialText = buildSetlistShareText(sch.id, window.__shareSetlistMode);
 
-  openModal('📲 Bagikan Setlist Ibadah (WA / Lirik & Kunci)', `
+  openModal('📲 Bagikan Setlist Ibadah (WA / PDF)', `
     <div class="space-y-4 text-xs sm:text-sm">
       <div class="apple-card-soft p-3.5 border border-rpGold/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -9584,9 +9914,12 @@ function shareSetlistWhatsApp(schId, defaultMode = 'full') {
           <div class="font-extrabold text-sm text-white mt-0.5">${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})</div>
           <div class="text-xs opacity-75">Tema: <strong>${APP_STATE.monthlyTheme.title}</strong></div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-1.5 sm:shrink-0">
           <button type="button" onclick="copyShareSetlistText()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition flex items-center gap-1">
             <span>📋</span><span>Salin Teks</span>
+          </button>
+          <button type="button" data-setlist-pdf-btn onclick="downloadShareSetlistPdf()" class="px-3.5 py-2 rounded-xl bg-rpGold text-black text-xs font-extrabold transition shadow flex items-center gap-1.5">
+            <span>📄</span><span>Download PDF</span>
           </button>
           <button type="button" onclick="sendShareSetlistWhatsApp()" class="px-4 py-2 rounded-xl wa-green-btn text-xs font-bold transition shadow flex items-center gap-1.5">
             <span>📲</span><span>Kirim WA</span>
@@ -9596,7 +9929,7 @@ function shareSetlistWhatsApp(schId, defaultMode = 'full') {
 
       <div class="flex flex-wrap items-center gap-2">
         <button id="shareSetlistBtn_full" type="button" onclick="switchShareSetlistMode('full')" class="px-3.5 py-2 rounded-xl ${window.__shareSetlistMode === 'full' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80 font-semibold'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
-          <span>🎵</span><span>Versi Lengkap (Lirik & Kunci)</span>
+          <span>🎵</span><span>Versi Lengkap (Lirik)</span>
         </button>
         <button id="shareSetlistBtn_compact" type="button" onclick="switchShareSetlistMode('compact')" class="px-3.5 py-2 rounded-xl ${window.__shareSetlistMode === 'compact' ? 'bg-rpGold text-black font-extrabold' : 'bg-white/10 text-white/80 font-semibold'} text-xs transition shadow flex items-center gap-1.5 shrink-0">
           <span>📋</span><span>Versi Ringkas</span>
@@ -9607,7 +9940,7 @@ function shareSetlistWhatsApp(schId, defaultMode = 'full') {
         <div id="shareSetlistModeHint" class="text-xs font-bold text-rpGoldSoft">
           ${window.__shareSetlistMode === 'compact'
             ? '📋 Versi Ringkas: Urutan lagu, Key, Kunci/Chord, Lead, Nuansa, Tujuan & Link YouTube (tanpa lirik).'
-            : '🎵 Versi Lengkap: Termasuk Nada Dasar (Key), Kunci/Chord, Referensi YouTube & Lirik Lengkap seluruh lagu.'}
+            : '🎵 Versi Lengkap: Nada Dasar (Key), Referensi YouTube & lirik lengkap seluruh lagu (tanpa chord & number notation).'}
         </div>
         <textarea id="shareSetlistTextOutput" rows="12" class="w-full p-3.5 rounded-2xl bg-black/40 border border-white/15 font-mono text-xs leading-relaxed text-gray-200 focus:outline-none focus:border-rpGold resize-y">${initialText}</textarea>
         <div id="shareSetlistLenHint" class="text-[11px]">
@@ -9617,10 +9950,13 @@ function shareSetlistWhatsApp(schId, defaultMode = 'full') {
         </div>
       </div>
 
-      <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/10">
         <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold">Tutup</button>
         <button type="button" onclick="copyShareSetlistText()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5">
           <span>📋</span><span>Salin Teks</span>
+        </button>
+        <button type="button" data-setlist-pdf-btn onclick="downloadShareSetlistPdf()" class="px-4 py-2 rounded-xl bg-rpGold text-black text-xs font-extrabold transition shadow flex items-center gap-1.5">
+          <span>📄</span><span>Download PDF</span>
         </button>
         <button type="button" onclick="sendShareSetlistWhatsApp()" class="px-5 py-2 rounded-xl wa-green-btn text-xs font-bold flex items-center gap-1.5 shadow">
           <span>📲</span><span>Buka WhatsApp</span>
@@ -9717,9 +10053,10 @@ function buildMultimediaBriefingText(schId) {
     sl.songs.forEach((s, idx) => {
       txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
       txt += `*Lagu #${idx + 1}: ${s.title.toUpperCase()}* [${s.segment || 'Pujian'}]\n`;
-      txt += `Lead Voice: ${s.leadBy || '-'} | Key: ${s.key || '-'}\n\n`;
-      if (s.lyrics && s.lyrics.trim()) {
-        txt += `${s.lyrics.trim()}\n\n`;
+      txt += `Lead Voice: ${s.leadBy || '-'}\n\n`;
+      const lyricsOnly = buildLyricsOnlyText(s.lyrics);
+      if (lyricsOnly) {
+        txt += `${lyricsOnly}\n\n`;
       } else {
         txt += `(Lirik silakan cek di Song Bank aplikasi)\n\n`;
       }
