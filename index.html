@@ -7700,6 +7700,172 @@ function getYoutubeThumb(url) {
   return vid ? `https://img.youtube.com/vi/${vid}/hqdefault.jpg` : APP_ASSETS.HERO_BANNER;
 }
 
+// ---- Song cover resolution -------------------------------------------------
+// A song can have several YouTube / Spotify versions. The member picks one as the
+// "versi utama" (stored in coverVersionUrl); its artwork is stored in coverImage so
+// every view (Song Bank card, Setlist, sidebar) shows the same cover.
+const RP_SPOTIFY_COVER_CACHE = {};
+
+async function fetchSpotifyCoverUrl(url) {
+  const info = extractSpotifyEmbedInfo(url);
+  if (!info) return '';
+  if (RP_SPOTIFY_COVER_CACHE[info.canonicalUrl]) return RP_SPOTIFY_COVER_CACHE[info.canonicalUrl];
+  try {
+    const res = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent(info.canonicalUrl));
+    if (!res.ok) return '';
+    const json = await res.json();
+    const thumb = typeof json.thumbnail_url === 'string' ? json.thumbnail_url : '';
+    if (thumb) RP_SPOTIFY_COVER_CACHE[info.canonicalUrl] = thumb;
+    return thumb;
+  } catch (e) {
+    return '';
+  }
+}
+
+function getVersionCoverUrlSync(kind, url) {
+  if (kind === 'spotify') {
+    const info = extractSpotifyEmbedInfo(url);
+    return info ? (RP_SPOTIFY_COVER_CACHE[info.canonicalUrl] || '') : '';
+  }
+  const vid = extractYoutubeId(url);
+  return vid ? `https://img.youtube.com/vi/${vid}/hqdefault.jpg` : '';
+}
+
+function getSongBankRecordFor(song) {
+  if (!song || !song.songId) return null;
+  return (APP_STATE.songBank || []).find(x => x.id === song.songId) || null;
+}
+
+function getSongPrimaryVersionUrl(song) {
+  const s = song || {};
+  return s.coverVersionUrl || getSongBankRecordFor(s)?.coverVersionUrl || '';
+}
+
+function getSongCoverUrl(song, fallback = APP_ASSETS.HERO_BANNER) {
+  const s = song || {};
+  const bank = getSongBankRecordFor(s);
+  const stored = s.coverImage || bank?.coverImage || '';
+  if (stored) return stored;
+  const ytCandidates = [...getSongVersions(s).map(v => v.url), s.youtubeUrl, bank?.youtubeUrl];
+  for (const u of ytCandidates) {
+    const thumb = getVersionCoverUrlSync('youtube', u);
+    if (thumb) return thumb;
+  }
+  return fallback;
+}
+
+// Move the chosen version to the front so youtubeUrl / spotifyUrl (= index 0)
+// always point at the versi utama.
+function applyPrimaryVersionOrdering(record, primaryUrl) {
+  if (!record || !primaryUrl) return record;
+  ['versions', 'spotifyVersions'].forEach(key => {
+    const list = Array.isArray(record[key]) ? record[key] : [];
+    const idx = list.findIndex(v => v && v.url === primaryUrl);
+    if (idx > 0) list.unshift(list.splice(idx, 1)[0]);
+    if (idx >= 0) {
+      if (key === 'versions') record.youtubeUrl = list[0].url;
+      else record.spotifyUrl = list[0].url;
+    }
+  });
+  return record;
+}
+
+function syncSongBankMediaToSetlists(sb) {
+  let count = 0;
+  Object.values(APP_STATE.setlists || {}).forEach(sl => {
+    (sl.songs || []).forEach(s => {
+      if (s.songId !== sb.id) return;
+      s.coverImage = sb.coverImage || '';
+      s.coverVersionUrl = sb.coverVersionUrl || '';
+      s.youtubeUrl = sb.youtubeUrl;
+      s.versions = structuredClone(sb.versions || []);
+      s.spotifyUrl = sb.spotifyUrl || '';
+      s.spotifyVersions = structuredClone(sb.spotifyVersions || []);
+      count++;
+    });
+  });
+  return count;
+}
+
+// Spotify artwork needs a network lookup; resolve it after save and re-render.
+async function ensureSpotifyPrimaryCover(record, onUpdated) {
+  const url = record?.coverVersionUrl;
+  if (!url || !extractSpotifyEmbedInfo(url)) return;
+  const thumb = await fetchSpotifyCoverUrl(url);
+  if (!thumb || record.coverImage === thumb || record.coverVersionUrl !== url) return;
+  record.coverImage = thumb;
+  if (typeof onUpdated === 'function') onUpdated();
+  saveState();
+  renderCurrentView();
+}
+
+async function setSongBankPrimaryVersion(songBankId, kind, idx) {
+  if (!canEditSetlist()) return showToast('Hanya WL / MD atau RPM yang dapat memilih versi utama.');
+  const sb = (APP_STATE.songBank || []).find(x => x.id === songBankId);
+  if (!sb) return;
+  const list = kind === 'spotify' ? getSongSpotifyVersions(sb) : getSongVersions(sb);
+  const v = list[idx];
+  if (!v) return;
+  if (!Array.isArray(sb.versions) || !sb.versions.length) sb.versions = getSongVersions(sb).map(x => ({ ...x }));
+  if (!Array.isArray(sb.spotifyVersions) || !sb.spotifyVersions.length) sb.spotifyVersions = getSongSpotifyVersions(sb).map(x => ({ ...x }));
+  sb.coverVersionUrl = v.url;
+  applyPrimaryVersionOrdering(sb, v.url);
+  const syncCover = getVersionCoverUrlSync(kind, v.url);
+  if (syncCover) sb.coverImage = syncCover;
+  const { actor, nowStr } = formatSongAuditStamp();
+  sb.modifiedBy = actor;
+  sb.modifiedAt = nowStr;
+  trackAuditEvent('songbank', 'Pilih versi utama lagu', `${sb.title || ''} → ${v.label || v.url}`);
+  syncSongBankMediaToSetlists(sb);
+  saveState();
+  renderCurrentView();
+  showToast(`★ "${v.label || 'Versi'}" jadi versi utama — cover ikut diperbarui.`);
+  if (!syncCover) ensureSpotifyPrimaryCover(sb, () => syncSongBankMediaToSetlists(sb));
+}
+
+// Form helpers: radio ★ on each version row picks the versi utama and fills the cover field.
+function getPrimaryVersionRadioName(containerId) {
+  return String(containerId || '').replace(/(Yt|Sp)VersionsList$/, '') + 'PrimaryVer';
+}
+
+function updateSongCoverPreview(prefix) {
+  const input = document.getElementById(prefix + 'CoverImage');
+  const img = document.getElementById(prefix + 'CoverPreview');
+  if (!input || !img) return;
+  const src = input.value.trim();
+  img.src = src || APP_ASSETS.HERO_BANNER;
+}
+
+async function onPrimaryVersionPicked(prefix) {
+  const radio = document.querySelector(`input[name="${prefix}PrimaryVer"]:checked`);
+  const row = radio?.closest('.version-row');
+  const input = document.getElementById(prefix + 'CoverImage');
+  if (!row || !input) return;
+  const kind = row.dataset.kind || 'youtube';
+  const url = row.querySelector('.ver-url')?.value.trim() || '';
+  if (!url) return showToast('Isi link versi ini dulu sebelum dijadikan versi utama.');
+  let cover = getVersionCoverUrlSync(kind, url);
+  if (!cover && kind === 'spotify') cover = await fetchSpotifyCoverUrl(url);
+  if (!cover) return showToast('Cover versi ini tidak ditemukan — pastikan link YouTube / Spotify valid.');
+  // Ignore stale async results if the member picked another version meanwhile.
+  if (document.querySelector(`input[name="${prefix}PrimaryVer"]:checked`) !== radio) return;
+  input.value = cover;
+  updateSongCoverPreview(prefix);
+}
+
+function clearPrimaryVersionPick(prefix) {
+  document.querySelectorAll(`input[name="${prefix}PrimaryVer"]`).forEach(r => { r.checked = false; });
+  showToast('Versi utama dikosongkan — cover memakai URL manual / PsalmNote / thumbnail YouTube pertama.');
+}
+
+function buildPrimaryVersionRadioHtml(radioName, checked) {
+  if (!radioName) return '';
+  const prefix = radioName.replace(/PrimaryVer$/, '');
+  return `<label class="ver-primary-wrap shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-rpGold/10 border border-rpGold/25 text-rpGold text-[11px] font-bold cursor-pointer" title="Jadikan versi utama & cover lagu">
+      <input type="radio" name="${escapeHtml(radioName)}" class="ver-primary accent-amber-400" ${checked ? 'checked' : ''} onchange="onPrimaryVersionPicked('${escapeJsArg(prefix)}')" />★
+    </label>`;
+}
+
 function extractSpotifyEmbedInfo(url) {
   if (!url) return null;
   let s = String(url).trim();
@@ -7719,15 +7885,17 @@ function extractSpotifyEmbedInfo(url) {
   };
 }
 
-function createVersionRowElement(label = '', url = '', kind = 'youtube', removable = true) {
+function createVersionRowElement(label = '', url = '', kind = 'youtube', removable = true, radioName = '', checked = false) {
   const isSpotify = kind === 'spotify';
   const placeholderLabel = isSpotify ? 'Label (misal: Spotify - Artist)' : 'Label (misal: JPCC / Akustik)';
   const placeholderUrl = isSpotify ? 'https://open.spotify.com/track/...' : 'https://youtu.be/...';
   const div = document.createElement('div');
   div.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center';
+  div.dataset.kind = isSpotify ? 'spotify' : 'youtube';
   div.innerHTML = `
     <input type="text" placeholder="${placeholderLabel}" value="${escapeHtml(label)}" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
     <div class="sm:col-span-2 flex items-center gap-1.5">
+      ${buildPrimaryVersionRadioHtml(radioName, checked)}
       <input type="url" placeholder="${placeholderUrl}" value="${escapeHtml(url)}" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
       ${removable ? '<button type="button" onclick="this.closest(\'.version-row\').remove()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-xs shrink-0" title="Hapus Versi Ini">✕</button>' : ''}
     </div>
@@ -7739,7 +7907,7 @@ function addSongVersionInputRow(containerId, label = '', url = '', kind = 'youtu
   const container = document.getElementById(containerId);
   if (!container) return;
   const actualKind = kind || (containerId.toLowerCase().includes('sp') ? 'spotify' : 'youtube');
-  container.appendChild(createVersionRowElement(label, url, actualKind, true));
+  container.appendChild(createVersionRowElement(label, url, actualKind, true, getPrimaryVersionRadioName(containerId), false));
 }
 
 function populateMediaVersionsList(containerId, items, kind = 'youtube', fallbackLabel = 'Versi Utama') {
@@ -7747,6 +7915,8 @@ function populateMediaVersionsList(containerId, items, kind = 'youtube', fallbac
   if (!container) return;
   const incoming = Array.isArray(items) ? items.filter(x => x && x.url) : [];
   const existing = collectMediaVersionRows(containerId).filter(x => x && x.url);
+  const radioName = getPrimaryVersionRadioName(containerId);
+  const checkedUrl = existing.find(x => x.primary)?.url || '';
   const merged = [];
   const seen = new Set();
   for (const item of [...existing, ...incoming]) {
@@ -7758,20 +7928,22 @@ function populateMediaVersionsList(containerId, items, kind = 'youtube', fallbac
   const list = merged.length ? merged : [{ label: fallbackLabel, url: '' }];
   container.innerHTML = '';
   list.forEach((item, idx) => {
-    container.appendChild(createVersionRowElement(item.label || fallbackLabel, item.url || '', kind, idx > 0));
+    container.appendChild(createVersionRowElement(item.label || fallbackLabel, item.url || '', kind, idx > 0, radioName, !!checkedUrl && item.url === checkedUrl));
   });
 }
 
-function buildMediaVersionsBuilderHtml(containerId, kind, versions = []) {
+function buildMediaVersionsBuilderHtml(containerId, kind, versions = [], primaryUrl = '') {
+  const radioName = getPrimaryVersionRadioName(containerId);
   const isSpotify = kind === 'spotify';
   const defaultLbl = isSpotify ? 'Spotify Utama' : 'Versi Utama';
   const list = versions.length > 0 ? versions : [{ label: defaultLbl, url: '' }];
   const phLabel = isSpotify ? 'Label (misal: Citra Scholastika)' : 'Label (misal: JPCC / Akustik)';
   const phUrl = isSpotify ? 'https://open.spotify.com/track/...' : 'https://youtu.be/...';
   const rowsHtml = list.map((v, i) => `
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 version-row items-center" data-kind="${isSpotify ? 'spotify' : 'youtube'}">
       <input type="text" placeholder="${phLabel}" value="${escapeHtml(v.label || defaultLbl)}" class="px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-label" />
       <div class="sm:col-span-2 flex items-center gap-1.5">
+        ${buildPrimaryVersionRadioHtml(radioName, !!primaryUrl && !!v.url && v.url === primaryUrl)}
         <input type="url" placeholder="${phUrl}" value="${escapeHtml(v.url || '')}" class="flex-1 px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs ver-url" />
         ${i > 0 ? '<button type="button" onclick="this.closest(\'.version-row\').remove()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-xs shrink-0" title="Hapus Versi Ini">✕</button>' : ''}
       </div>
@@ -7794,12 +7966,13 @@ function buildMediaVersionsBuilderHtml(containerId, kind, versions = []) {
 function buildSongMediaInputsSectionHtml(prefix, src = {}) {
   const ytVersions = getSongVersions(src);
   const spVersions = getSongSpotifyVersions(src);
+  const primaryUrl = getSongPrimaryVersionUrl(src);
   return `
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-      ${buildMediaVersionsBuilderHtml(prefix + 'YtVersionsList', 'youtube', ytVersions)}
-      ${buildMediaVersionsBuilderHtml(prefix + 'SpVersionsList', 'spotify', spVersions)}
+      ${buildMediaVersionsBuilderHtml(prefix + 'YtVersionsList', 'youtube', ytVersions, primaryUrl)}
+      ${buildMediaVersionsBuilderHtml(prefix + 'SpVersionsList', 'spotify', spVersions, primaryUrl)}
     </div>
-    <p class="text-[10px] opacity-60 -mt-1.5">Mendukung multi-versi YouTube & Spotify (Original, Live, Akustik, dll) — bisa langsung diputar inline di Setlist & Song Bank.</p>
+    <p class="text-[10px] opacity-60 -mt-1.5">Mendukung multi-versi YouTube & Spotify (Original, Live, Akustik, dll) — bisa langsung diputar inline di Setlist & Song Bank. Klik <strong class="text-rpGold">★</strong> untuk memilih <strong>versi utama</strong>; cover lagu otomatis mengikuti versi tersebut. <button type="button" onclick="clearPrimaryVersionPick('${escapeJsArg(prefix)}')" class="underline opacity-80 hover:opacity-100">Kosongkan pilihan</button></p>
   `;
 }
 
@@ -7808,7 +7981,11 @@ function collectMediaVersionRows(containerId) {
   document.querySelectorAll(`#${containerId} .version-row`).forEach(row => {
     const lbl = decodeSongTextValue(row.querySelector('.ver-label')?.value.trim() || 'Versi');
     const url = row.querySelector('.ver-url')?.value.trim() || '';
-    if (url) list.push({ label: lbl, url });
+    if (!url) return;
+    const item = { label: lbl, url };
+    // Non-enumerable so the flag never ends up in saved state.
+    if (row.querySelector('.ver-primary')?.checked) Object.defineProperty(item, 'primary', { value: true });
+    list.push(item);
   });
   return list;
 }
@@ -7821,12 +7998,24 @@ function collectSongMediaValues(prefix) {
   if (invalidYt.length || invalidSp.length) {
     setTimeout(() => showToast('⚠️ Ada kolom link berisi teks judul/URL belum valid. Pastikan pakai link lengkap https://youtu.be/... atau open.spotify.com/... agar bisa langsung play.'), 350);
   }
-  return {
+  const primaryYt = versions.find(v => v.primary);
+  const primarySp = spotifyVersions.find(v => v.primary);
+  const primary = primaryYt || primarySp;
+  const result = {
     versions,
     youtubeUrl: versions[0]?.url || '',
     spotifyVersions,
-    spotifyUrl: spotifyVersions[0]?.url || ''
+    spotifyUrl: spotifyVersions[0]?.url || '',
+    coverVersionUrl: primary?.url || ''
   };
+  if (primary) {
+    applyPrimaryVersionOrdering(result, primary.url);
+    // Cover follows the versi utama. Spotify artwork may still be loading; in that
+    // case keep what the cover field holds and ensureSpotifyPrimaryCover() fixes it after save.
+    const cover = getVersionCoverUrlSync(primaryYt ? 'youtube' : 'spotify', primary.url);
+    if (cover) result.coverImage = cover;
+  }
+  return result;
 }
 
 window.__openSongMediaMap = window.__openSongMediaMap || {};
@@ -8333,6 +8522,7 @@ async function importFromPsalmNoteUrl(prefix) {
     setVal(prefix + 'Artist', decoded(s.artist));
     setVal(prefix + 'Album', decoded(s.album));
     setVal(prefix + 'CoverImage', decoded(s.coverImage));
+    updateSongCoverPreview(prefix);
     setVal(prefix + 'SongType', decoded(s.songType));
     setVal(prefix + 'Tempo', decoded(s.tempoCategory));
     setVal(prefix + 'Language', decoded(s.language));
@@ -8379,8 +8569,11 @@ function buildExtendedSongMetadataInputsHtml(prefix, src = {}, opts = {}) {
         <input id="${prefix}Album" type="text" value="${escapeHtml(src.album || meta.album || '')}" placeholder="Nama Album (Opsional)" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
       </div>
       <div>
-        <label class="block text-xs font-semibold mb-1">Cover Art URL (Opsional)</label>
-        <input id="${prefix}CoverImage" type="url" value="${escapeHtml(src.coverImage || meta.coverImage || '')}" placeholder="Otomatis dari PsalmNote / Thumbnail YouTube" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs" />
+        <label class="block text-xs font-semibold mb-1">Cover Art URL (Opsional — ikut ★ versi utama)</label>
+        <div class="flex items-center gap-2">
+          <img id="${prefix}CoverPreview" src="${escapeHtml(src.coverImage || meta.coverImage || getSongCoverUrl(src))}" alt="Cover" class="w-14 h-10 rounded-lg object-cover border border-white/15 shrink-0 bg-black/40" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
+          <input id="${prefix}CoverImage" type="url" value="${escapeHtml(src.coverImage || meta.coverImage || '')}" oninput="updateSongCoverPreview('${escapeJsArg(prefix)}')" placeholder="Otomatis dari versi utama / PsalmNote / Thumbnail YouTube" class="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs" />
+        </div>
       </div>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -8494,7 +8687,7 @@ function renderSongTransposeToolbarHtml(viewId, baseKey, opts = {}) {
 function renderSongMetadataSidebarHtml(song, opts = {}) {
   const { showPurpose = true, thumbUrl = '' } = opts;
   const meta = getSongFullMeta(song);
-  const cover = meta.coverImage || thumbUrl || getYoutubeThumb(song.youtubeUrl);
+  const cover = meta.coverImage || thumbUrl || getSongCoverUrl(song);
   const kwHtml = meta.keywords.length
     ? meta.keywords.map(k => `<span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 text-[10px] font-bold">${escapeHtml(k)}</span>`).join(' ')
     : '<span class="opacity-50 text-[11px]">-</span>';
@@ -8778,7 +8971,7 @@ function renderSetlistTab() {
     const viewId = 'sl_' + song.id;
     const prefs = getSongViewPrefs(viewId);
     const meta = getSongFullMeta(song);
-    const thumb = meta.coverImage || getYoutubeThumb(song.youtubeUrl);
+    const thumb = getSongCoverUrl(song);
     const baseKey = song.key || meta.key || 'C';
     const effKey = getEffectiveKeyName(baseKey, prefs.semitones);
     const baseChords = typeof getSongChords === 'function' ? getSongChords(song) : (song.chords || '');
@@ -9164,7 +9357,7 @@ function renderPickSongBankRows(schId, query) {
     return `
       <div class="apple-card-soft p-3.5 flex items-center justify-between gap-3 hover:border-rpGold/40 transition">
         <div class="flex items-center gap-3 min-w-0">
-          <img src="${getYoutubeThumb(sb.youtubeUrl)}" class="w-12 h-9 rounded-lg object-cover shrink-0" />
+          <img src="${escapeHtml(getSongCoverUrl(sb))}" class="w-12 h-9 rounded-lg object-cover shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
           <div class="min-w-0">
             <div class="text-xs sm:text-sm font-bold truncate">${escapeHtml(sb.title)}</div>
             <div class="text-[11px] opacity-70 truncate">${escapeHtml(sb.artist || '-')} • <span class="text-rpGold font-semibold">${escapeHtml(sb.tempoCategory)}</span></div>
@@ -9276,6 +9469,7 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
     artist: sb.artist || '',
     album: meta.album || '',
     coverImage: meta.coverImage || '',
+    coverVersionUrl: sb.coverVersionUrl || '',
     songType: meta.songType || '',
     tempoCategory: sb.tempoCategory || 'Lagu Lambat',
     language: meta.language || 'Indonesia',
@@ -9440,6 +9634,8 @@ function saveCustomSongToSetlist(schId) {
   closeModal();
   renderCurrentView();
   showToast(`"${title}" tersimpan di Setlist dan Song Bank.`);
+  const newBankRec = APP_STATE.songBank.find(x => x.id === bankId);
+  if (newBankRec) ensureSpotifyPrimaryCover(newBankRec, () => syncSongBankMediaToSetlists(newBankRec));
 }
 
 function openEditSetlistSongModal(schId, itemId) {
@@ -9522,6 +9718,7 @@ function saveEditedSetlistSong(schId, itemId) {
   closeModal();
   renderCurrentView();
   showToast('Lagu di setlist diperbarui.');
+  ensureSpotifyPrimaryCover(item);
 }
 
 function moveSetlistSong(schId, itemId, dir) {
@@ -10864,8 +11061,10 @@ function renderSongBankCardsHtml() {
   }
 
   return filtered.map(({ sb, match }) => {
-    const thumb = getYoutubeThumb(sb.youtubeUrl);
+    const thumb = getSongCoverUrl(sb);
     const versions = getSongVersions(sb);
+    const primaryUrl = sb.coverVersionUrl || '';
+    const canPickPrimary = canEditSetlist();
     const lyricMatchBox = match.matchedLine
       ? `<div class="p-2.5 rounded-xl bg-rpGold/10 border border-rpGold/25 text-[11px] leading-relaxed"><span class="font-bold text-rpGold">🎵 Cocok di Lirik:</span> <span class="italic opacity-95">“${renderHighlightedLyricSnippetHtml(match.matchedLine, rawQuery)}”</span></div>`
       : '';
@@ -10881,15 +11080,21 @@ function renderSongBankCardsHtml() {
     const spVersions = getSongSpotifyVersions(sb);
     const versionPills = (versions.length > 0 || spVersions.length > 0)
       ? `<div class="flex flex-wrap gap-1.5 pt-1">
-          ${versions.map(v => `
-            <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/20 text-white text-[11px] font-semibold border border-white/10 flex items-center gap-1 transition">
-              <span class="text-rose-400 font-bold">▶</span> ${escapeHtml(v.label)} ↗
-            </a>
+          ${versions.map((v, i) => `
+            <span class="inline-flex items-center rounded-full border ${v.url === primaryUrl ? 'border-rpGold/70 bg-rpGold/15' : 'border-white/10 bg-white/[0.08]'} overflow-hidden">
+              ${canPickPrimary ? `<button type="button" onclick="setSongBankPrimaryVersion('${escapeJsArg(sb.id)}', 'youtube', ${i})" title="${v.url === primaryUrl ? 'Versi utama (cover lagu)' : 'Jadikan versi utama & cover'}" class="pl-2 pr-1 py-1 text-[11px] font-bold ${v.url === primaryUrl ? 'text-rpGold' : 'opacity-40 hover:opacity-100 hover:text-rpGold'} transition">${v.url === primaryUrl ? '★' : '☆'}</button>` : (v.url === primaryUrl ? '<span class="pl-2 text-rpGold text-[11px] font-bold">★</span>' : '')}
+              <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="${canPickPrimary || v.url === primaryUrl ? 'pl-1' : 'pl-2.5'} pr-2.5 py-1 hover:bg-white/10 text-white text-[11px] font-semibold flex items-center gap-1 transition">
+                <span class="text-rose-400 font-bold">▶</span> ${escapeHtml(v.label)} ↗
+              </a>
+            </span>
           `).join('')}
-          ${spVersions.map(v => `
-            <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-semibold border border-emerald-400/25 flex items-center gap-1 transition">
-              🎧 ${escapeHtml(v.label)} ↗
-            </a>
+          ${spVersions.map((v, i) => `
+            <span class="inline-flex items-center rounded-full border ${v.url === primaryUrl ? 'border-rpGold/70 bg-rpGold/15' : 'border-emerald-400/25 bg-emerald-500/15'} overflow-hidden">
+              ${canPickPrimary ? `<button type="button" onclick="setSongBankPrimaryVersion('${escapeJsArg(sb.id)}', 'spotify', ${i})" title="${v.url === primaryUrl ? 'Versi utama (cover lagu)' : 'Jadikan versi utama & cover'}" class="pl-2 pr-1 py-1 text-[11px] font-bold ${v.url === primaryUrl ? 'text-rpGold' : 'opacity-40 hover:opacity-100 hover:text-rpGold'} transition">${v.url === primaryUrl ? '★' : '☆'}</button>` : (v.url === primaryUrl ? '<span class="pl-2 text-rpGold text-[11px] font-bold">★</span>' : '')}
+              <a href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" class="${canPickPrimary || v.url === primaryUrl ? 'pl-1' : 'pl-2.5'} pr-2.5 py-1 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 transition">
+                🎧 ${escapeHtml(v.label)} ↗
+              </a>
+            </span>
           `).join('')}
         </div>`
       : '';
@@ -10898,7 +11103,7 @@ function renderSongBankCardsHtml() {
       <div class="apple-card-soft p-4 sm:p-5 flex flex-col justify-between gap-3 border border-white/[0.08] hover:border-rpGold/30 transition">
         <div class="space-y-3">
           <div class="relative rounded-2xl overflow-hidden aspect-video bg-black/40 border border-white/10">
-            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(sb.title)}" class="w-full h-full object-cover" />
+            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(sb.title)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src=APP_ASSETS.HERO_BANNER;" />
             <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${sb.tempoCategory === 'Lagu Cepat' ? 'bg-amber-400 text-black' : 'bg-sky-400 text-black'}">
               ${escapeHtml(sb.tempoCategory)}
             </span>
@@ -11085,6 +11290,7 @@ function saveNewSongBank() {
   closeModal();
   renderCurrentView();
   showToast(`"${title}" ditambahkan ke Song Bank.`);
+  ensureSpotifyPrimaryCover(APP_STATE.songBank[0]);
 }
 
 function openEditSongBankModal(id) {
@@ -11143,6 +11349,8 @@ function saveEditedSongBank(id) {
   sb.youtubeUrl = mediaMeta.youtubeUrl || sb.youtubeUrl;
   sb.spotifyVersions = mediaMeta.spotifyVersions;
   sb.spotifyUrl = mediaMeta.spotifyUrl;
+  sb.coverVersionUrl = mediaMeta.coverVersionUrl || '';
+  if (mediaMeta.coverImage) sb.coverImage = mediaMeta.coverImage;
 
   let syncedCount = 0;
   Object.values(APP_STATE.setlists || {}).forEach(sl => {
@@ -11152,6 +11360,7 @@ function saveEditedSongBank(id) {
         s.artist = sb.artist;
         s.album = sb.album;
         s.coverImage = sb.coverImage;
+        s.coverVersionUrl = sb.coverVersionUrl || '';
         s.songType = sb.songType;
         s.language = sb.language;
         s.keywords = structuredClone(sb.keywords || []);
@@ -11174,6 +11383,7 @@ function saveEditedSongBank(id) {
   closeModal();
   renderCurrentView();
   showToast(syncedCount > 0 ? `Master lagu diperbarui & disinkronkan ke ${syncedCount} setlist.` : 'Master lagu diperbarui.');
+  ensureSpotifyPrimaryCover(sb, () => syncSongBankMediaToSetlists(sb));
 }
 
 function confirmDeleteSongBank(id) {
