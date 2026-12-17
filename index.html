@@ -530,8 +530,14 @@ function ensureBrandBannerSet() {
         <button onclick="adjustFontSize(0.08)" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold hover:bg-white/10 transition" aria-label="Perbesar Font">A+</button>
       </div>
 
+      <button id="headerAuditBtn" onclick="openSuperAdminTracingModal()" class="hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-rpGold/15 hover:bg-rpGold/25 border border-rpGold/40 items-center justify-center transition shrink-0" title="Super Admin: Tracing, Efektivitas & Feedback" aria-label="Super Admin Tracing">
+        <span class="text-xs sm:text-sm">📊</span>
+      </button>
       <button id="headerWhitelistBtn" onclick="openWhitelistManagerModal()" class="hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] items-center justify-center transition shrink-0" title="Cloud Whitelist Manager (Option + W)" aria-label="Cloud Whitelist Manager">
         <span class="text-xs sm:text-sm">🛡️</span>
+      </button>
+      <button id="headerFeedbackBtn" onclick="openFeedbackModal()" class="hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] items-center justify-center transition shrink-0" title="Kirim Feedback ke Super Admin" aria-label="Kirim Feedback">
+        <span class="text-xs sm:text-sm">💡</span>
       </button>
       <button onclick="toggleTheme()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center transition shrink-0" title="Ganti Dark / Light Mode" aria-label="Ganti Dark / Light Mode">
         <span id="themeIcon" class="text-xs sm:text-sm">☀️</span>
@@ -574,11 +580,19 @@ function ensureBrandBannerSet() {
 
       <div id="mobileUserCard"></div>
       
-      <!-- Mobile Quick Actions: Whitelist & Theme -->
+      <!-- Mobile Quick Actions: Whitelist, Tracing, Feedback & Theme -->
       <div id="mobileQuickActionsGrid" class="grid grid-cols-2 gap-2">
         <button id="mobileWhitelistBtn" onclick="openWhitelistManagerModal(); toggleMobileDrawer();" class="hidden p-2.5 rounded-xl apple-card-soft hover:border-rpGold/40 flex items-center gap-2 text-xs font-semibold transition">
           <span class="text-base">🛡️</span>
           <span>Whitelist</span>
+        </button>
+        <button id="mobileAuditBtn" onclick="openSuperAdminTracingModal(); toggleMobileDrawer();" class="hidden p-2.5 rounded-xl apple-card-soft border border-rpGold/30 hover:border-rpGold/60 flex items-center gap-2 text-xs font-semibold text-rpGold transition">
+          <span class="text-base">📊</span>
+          <span>Tracing & Usage</span>
+        </button>
+        <button id="mobileFeedbackBtn" onclick="openFeedbackModal(); toggleMobileDrawer();" class="hidden p-2.5 rounded-xl apple-card-soft hover:border-rpGold/40 flex items-center gap-2 text-xs font-semibold transition">
+          <span class="text-base">💡</span>
+          <span>Feedback</span>
         </button>
         <button onclick="toggleTheme()" class="p-2.5 rounded-xl apple-card-soft hover:border-rpGold/40 flex items-center gap-2 text-xs font-semibold transition">
           <span id="mobileThemeIcon" class="text-base">☀️</span>
@@ -3236,6 +3250,7 @@ function sendPresenceOfflineSignal(emailOverride = '') {
 function startPresenceTracking() {
   if (__presenceHeartbeatTimer) clearInterval(__presenceHeartbeatTimer);
   sendPresenceHeartbeat(true);
+  ensureSessionLoginAuditLogged();
   __presenceHeartbeatTimer = setInterval(() => {
     if (document.visibilityState !== 'hidden') {
       sendPresenceHeartbeat();
@@ -3323,6 +3338,506 @@ async function openOnlineUsersModal() {
   await sendPresenceHeartbeat(true);
 }
 
+// ==========================================
+// SUPER ADMIN TRACING, USAGE DASHBOARD & FEEDBACK
+// ==========================================
+const RP_AUDIT_API_URL = '/api/audit';
+let __lastTabAuditKey = '';
+let __lastTabAuditAt = 0;
+let __superAdminAuditState = {
+  tab: 'dashboard',
+  month: new Date().toISOString().slice(0, 7),
+  events: [],
+  feedback: [],
+  loading: false,
+  userFilter: 'all',
+  typeFilter: 'all',
+  search: ''
+};
+
+function getClientDeviceLabel() {
+  return /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'Mobile' : 'Desktop';
+}
+
+function trackAuditEvent(type, detail = '', target = '') {
+  try {
+    const u = APP_STATE.currentUser;
+    if (!u || !u.isLoggedIn || !u.email) return;
+    fetch(RP_AUDIT_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'event',
+        email: u.email,
+        name: u.name || u.nickname,
+        nickname: u.nickname || u.name,
+        role: u.role || 'GENERAL',
+        type,
+        detail,
+        target,
+        tab: APP_STATE.activeTab || 'schedule',
+        device: getClientDeviceLabel()
+      })
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+function ensureSessionLoginAuditLogged(force = false) {
+  const u = APP_STATE.currentUser;
+  if (!u || !u.isLoggedIn || !u.email) return;
+  const key = 'rp_audit_session_' + u.email.toLowerCase();
+  if (!force && sessionStorage.getItem(key)) return;
+  sessionStorage.setItem(key, String(Date.now()));
+  trackAuditEvent('login', 'Masuk ke aplikasi', APP_STATE.activeTab || 'schedule');
+}
+
+function openFeedbackModal() {
+  const u = APP_STATE.currentUser;
+  if (!u || !u.isLoggedIn || !u.email) {
+    return showToast('Silakan login terlebih dahulu untuk mengirim feedback.');
+  }
+  window.__selectedFeedbackRating = 5;
+  openModal('💡 Kirim Feedback ke Super Admin', `
+    <div class="space-y-4 text-xs sm:text-sm">
+      <p class="text-xs opacity-80 leading-relaxed">
+        Punya saran fitur, kendala/bug, atau masukan agar aplikasi Royal Priesthood makin efektif? Kirim langsung ke Super Admin (Franky).
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Kategori</label>
+          <select id="fbCategoryInput" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs">
+            <option value="Saran / Ide Fitur">💡 Saran / Ide Fitur</option>
+            <option value="Laporan Bug / Error">🐞 Laporan Bug / Error</option>
+            <option value="Tampilan / Kemudahan">✨ Tampilan / Kemudahan</option>
+            <option value="Lainnya">📝 Lainnya</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Penilaian Penggunaan</label>
+          <div id="fbRatingStars" class="flex items-center gap-1.5 py-1.5">
+            ${[1,2,3,4,5].map(n => `<button type="button" onclick="setFeedbackRating(${n})" data-star="${n}" class="text-xl leading-none transition hover:scale-110 text-rpGold">★</button>`).join('')}
+            <span id="fbRatingLabel" class="ml-2 text-xs font-bold text-rpGold">5/5</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Pesan / Masukan</label>
+        <textarea id="fbMessageInput" rows="4" placeholder="Ceritakan pengalaman, kendala, atau ide Anda..." class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed resize-y"></textarea>
+      </div>
+      <div class="text-[11px] opacity-65">
+        Pengirim: <strong>${escapeHtml(u.nickname || u.name || u.email)}</strong> (${escapeHtml(u.email)}) • Halaman: <strong>${escapeHtml(APP_STATE.activeTab || 'schedule')}</strong>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-white/10">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold">Batal</button>
+        <button type="button" id="fbSubmitBtn" onclick="submitUserFeedback()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold shadow-lg">Kirim Feedback</button>
+      </div>
+    </div>
+  `);
+}
+
+function setFeedbackRating(n) {
+  window.__selectedFeedbackRating = n;
+  document.querySelectorAll('#fbRatingStars button[data-star]').forEach(btn => {
+    const val = Number(btn.getAttribute('data-star'));
+    btn.classList.toggle('text-rpGold', val <= n);
+    btn.classList.toggle('opacity-30', val > n);
+  });
+  const lbl = document.getElementById('fbRatingLabel');
+  if (lbl) lbl.textContent = `${n}/5`;
+}
+
+async function submitUserFeedback() {
+  const u = APP_STATE.currentUser;
+  if (!u || !u.isLoggedIn || !u.email) return showToast('Silakan login terlebih dahulu.');
+  const msgEl = document.getElementById('fbMessageInput');
+  const catEl = document.getElementById('fbCategoryInput');
+  const btn = document.getElementById('fbSubmitBtn');
+  const message = msgEl?.value.trim() || '';
+  if (message.length < 4) return showToast('Tuliskan pesan feedback minimal 4 karakter.');
+  if (btn) { btn.disabled = true; btn.textContent = 'Mengirim...'; }
+  try {
+    const res = await fetch(RP_AUDIT_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'feedback',
+        email: u.email,
+        name: u.name || u.nickname,
+        nickname: u.nickname || u.name,
+        role: u.role || 'GENERAL',
+        category: catEl?.value || 'Saran / Ide Fitur',
+        rating: window.__selectedFeedbackRating || 5,
+        message,
+        page: APP_STATE.activeTab || 'schedule',
+        device: getClientDeviceLabel()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || 'Gagal mengirim feedback');
+    closeModal();
+    showToast('✓ Terima kasih! Feedback Anda sudah terkirim ke Super Admin.');
+  } catch (err) {
+    showToast('Gagal mengirim feedback: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Kirim Feedback'; }
+  }
+}
+
+async function openSuperAdminTracingModal(initialTab) {
+  if (!isSuperAdmin()) return showToast('Akses ditolak: Khusus Super Admin.');
+  if (initialTab) __superAdminAuditState.tab = initialTab;
+  const modalBox = document.getElementById('modalBox');
+  if (modalBox) {
+    modalBox.classList.remove('max-w-2xl', 'max-w-3xl');
+    modalBox.classList.add('max-w-4xl');
+  }
+  openModal('📊 Super Admin — Tracing, Efektivitas & Feedback', `
+    <div id="superAdminAuditRoot" class="space-y-4 text-xs sm:text-sm">
+      <div class="py-10 text-center opacity-70">⏳ Memuat data tracing & penggunaan...</div>
+    </div>
+  `);
+  await fetchAndRenderSuperAdminAudit();
+}
+
+async function fetchAndRenderSuperAdminAudit(monthOverride) {
+  if (monthOverride) __superAdminAuditState.month = monthOverride;
+  __superAdminAuditState.loading = true;
+  try {
+    const email = (APP_STATE.currentUser?.email || '').trim().toLowerCase();
+    const res = await fetch(`${RP_AUDIT_API_URL}?requesterEmail=${encodeURIComponent(email)}&month=${encodeURIComponent(__superAdminAuditState.month)}&t=${Date.now()}`, { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memuat data audit');
+    __superAdminAuditState.events = Array.isArray(data.events) ? data.events : [];
+    __superAdminAuditState.feedback = Array.isArray(data.feedback) ? data.feedback : [];
+  } catch (err) {
+    const root = document.getElementById('superAdminAuditRoot');
+    if (root) root.innerHTML = `<div class="p-4 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-200 text-xs">${escapeHtml(err.message)}</div>`;
+    return;
+  } finally {
+    __superAdminAuditState.loading = false;
+  }
+  renderSuperAdminAuditModalContent();
+}
+
+function setSuperAdminAuditTab(tab) {
+  __superAdminAuditState.tab = tab;
+  renderSuperAdminAuditModalContent();
+}
+
+function formatAuditTimeShort(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function getAuditTypeBadge(type) {
+  const map = {
+    login: { label: 'Login', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' },
+    tab_view: { label: 'Buka Tab', cls: 'bg-sky-500/20 text-sky-300 border-sky-400/30' },
+    schedule: { label: 'Jadwal', cls: 'bg-amber-500/20 text-amber-300 border-amber-400/30' },
+    setlist: { label: 'Setlist', cls: 'bg-purple-500/20 text-purple-300 border-purple-400/30' },
+    rundown: { label: 'Rundown', cls: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30' },
+    songbank: { label: 'Song Bank', cls: 'bg-pink-500/20 text-pink-300 border-pink-400/30' },
+    psalmnote: { label: 'PsalmNote', cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30' },
+    prayer: { label: 'Prayer', cls: 'bg-teal-500/20 text-teal-300 border-teal-400/30' },
+    swap: { label: 'Tukar Jadwal', cls: 'bg-orange-500/20 text-orange-300 border-orange-400/30' },
+    whitelist: { label: 'Whitelist', cls: 'bg-rose-500/20 text-rose-300 border-rose-400/30' },
+    team: { label: 'Tim/Profil', cls: 'bg-lime-500/20 text-lime-300 border-lime-400/30' }
+  };
+  const info = map[type] || { label: type || 'Aksi', cls: 'bg-white/10 text-white/80 border-white/20' };
+  return `<span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${info.cls}">${escapeHtml(info.label)}</span>`;
+}
+
+function renderSuperAdminAuditModalContent() {
+  const root = document.getElementById('superAdminAuditRoot');
+  if (!root) return;
+  const st = __superAdminAuditState;
+  const openFbCount = st.feedback.filter(f => f && f.status === 'open').length;
+
+  const tabBtn = (id, label) => {
+    const active = st.tab === id;
+    return `<button type="button" onclick="setSuperAdminAuditTab('${id}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition ${active ? 'bg-rpGold text-black shadow' : 'bg-white/10 hover:bg-white/20'}">${label}</button>`;
+  };
+
+  let bodyHtml = '';
+  if (st.tab === 'dashboard') bodyHtml = renderSuperAdminDashboardHtml(st);
+  else if (st.tab === 'tracing') bodyHtml = renderSuperAdminTracingHtml(st);
+  else bodyHtml = renderSuperAdminFeedbackHtml(st);
+
+  root.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+      <div class="flex flex-wrap items-center gap-1.5">
+        ${tabBtn('dashboard', '📈 Dashboard Efektivitas')}
+        ${tabBtn('tracing', `🕵️ Tracing (${st.events.length})`)}
+        ${tabBtn('feedback', `💬 Feedback (${st.feedback.length})${openFbCount ? ` • ${openFbCount} Baru` : ''}`)}
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="month" value="${escapeHtml(st.month)}" onchange="fetchAndRenderSuperAdminAudit(this.value)" class="px-2.5 py-1 rounded-xl bg-black/30 border border-white/15 text-xs" />
+        <button type="button" onclick="fetchAndRenderSuperAdminAudit()" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">🔄</button>
+      </div>
+    </div>
+    <div class="max-h-[62vh] overflow-y-auto pr-1 space-y-4">
+      ${bodyHtml}
+    </div>
+    <div class="flex justify-end pt-2 border-t border-white/10">
+      <button type="button" onclick="closeModal()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Tutup</button>
+    </div>
+  `;
+}
+
+function renderSuperAdminDashboardHtml(st) {
+  const events = st.events || [];
+  const loginEvents = events.filter(e => e.type === 'login');
+  const actionEvents = events.filter(e => e.type !== 'login' && e.type !== 'tab_view');
+  const uniqueUsersMap = new Map();
+  events.forEach(e => {
+    if (!e.email) return;
+    const prev = uniqueUsersMap.get(e.email) || { email: e.email, name: e.nickname || e.name || e.email, role: e.role, logins: 0, actions: 0, views: 0, lastAt: e.at, device: e.device || 'Desktop' };
+    if (e.type === 'login') prev.logins++;
+    else if (e.type === 'tab_view') prev.views++;
+    else prev.actions++;
+    if (e.at > prev.lastAt) { prev.lastAt = e.at; prev.device = e.device || prev.device; }
+    uniqueUsersMap.set(e.email, prev);
+  });
+
+  const members = APP_STATE.teamMembers || [];
+  const totalTeam = members.length || uniqueUsersMap.size;
+  const activeCount = uniqueUsersMap.size;
+  const adoptionPct = totalTeam > 0 ? Math.round((activeCount / totalTeam) * 100) : 0;
+  const openFb = (st.feedback || []).filter(f => f.status === 'open').length;
+
+  // Feature/tab usage breakdown
+  const tabCounts = {};
+  events.forEach(e => {
+    const t = e.tab || 'schedule';
+    tabCounts[t] = (tabCounts[t] || 0) + 1;
+  });
+  const tabEntries = Object.entries(tabCounts).sort((a, b) => b[1] - a[1]);
+  const maxTabCount = tabEntries[0]?.[1] || 1;
+
+  // Daily activity last 10 days
+  const dayCounts = {};
+  events.forEach(e => {
+    const d = (e.at || '').slice(0, 10);
+    if (d) dayCounts[d] = (dayCounts[d] || 0) + 1;
+  });
+  const dayEntries = Object.entries(dayCounts).sort((a, b) => a[0].localeCompare(b[0])).slice(-10);
+  const maxDayCount = Math.max(1, ...dayEntries.map(x => x[1]));
+
+  // Active users leaderboard + inactive members
+  const activeUsers = Array.from(uniqueUsersMap.values()).sort((a, b) => (b.logins + b.actions) - (a.logins + a.actions));
+  const inactiveMembers = members.filter(m => m.email && !uniqueUsersMap.has(m.email.toLowerCase()));
+
+  return `
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="p-3 rounded-2xl bg-white/[0.04] border border-white/10">
+        <div class="text-[11px] opacity-65">Adopsi Anggota</div>
+        <div class="text-lg font-extrabold text-rpGold">${activeCount} / ${totalTeam} <span class="text-xs font-semibold">(${adoptionPct}%)</span></div>
+        <div class="text-[10px] opacity-60">Aktif bulan ${escapeHtml(st.month)}</div>
+      </div>
+      <div class="p-3 rounded-2xl bg-white/[0.04] border border-white/10">
+        <div class="text-[11px] opacity-65">Total Kunjungan</div>
+        <div class="text-lg font-extrabold text-emerald-300">${loginEvents.length}</div>
+        <div class="text-[10px] opacity-60">Sesi masuk tercatat</div>
+      </div>
+      <div class="p-3 rounded-2xl bg-white/[0.04] border border-white/10">
+        <div class="text-[11px] opacity-65">Aksi Perubahan</div>
+        <div class="text-lg font-extrabold text-sky-300">${actionEvents.length}</div>
+        <div class="text-[10px] opacity-60">Edit jadwal, lagu, doa, dll</div>
+      </div>
+      <div class="p-3 rounded-2xl bg-white/[0.04] border border-white/10">
+        <div class="text-[11px] opacity-65">Feedback Masuk</div>
+        <div class="text-lg font-extrabold text-amber-300">${(st.feedback || []).length} <span class="text-xs font-semibold">(${openFb} baru)</span></div>
+        <div class="text-[10px] opacity-60">Masukan dari anggota</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
+        <div class="text-xs font-bold text-rpGold">📌 Fitur / Halaman Paling Sering Dipakai</div>
+        ${tabEntries.length ? tabEntries.map(([tab, cnt]) => {
+          const w = Math.max(8, Math.round((cnt / maxTabCount) * 100));
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]"><span class="font-semibold uppercase">${escapeHtml(tab)}</span><span class="opacity-75">${cnt}x</span></div>
+              <div class="h-2 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full bg-rpGold" style="width:${w}%"></div></div>
+            </div>
+          `;
+        }).join('') : '<div class="text-xs opacity-60 italic">Belum ada data aktivitas bulan ini.</div>'}
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
+        <div class="text-xs font-bold text-sky-300">📅 Tren Aktivitas Harian (10 Hari Terakhir)</div>
+        ${dayEntries.length ? `
+          <div class="flex items-end gap-1.5 h-28 pt-2">
+            ${dayEntries.map(([day, cnt]) => {
+              const h = Math.max(10, Math.round((cnt / maxDayCount) * 100));
+              return `
+                <div class="flex-1 flex flex-col items-center gap-1 min-w-0" title="${day}: ${cnt} aktivitas">
+                  <span class="text-[9px] opacity-70">${cnt}</span>
+                  <div class="w-full rounded-t-md bg-sky-400/80" style="height:${h}%"></div>
+                  <span class="text-[9px] opacity-60 truncate w-full text-center">${day.slice(8)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '<div class="text-xs opacity-60 italic">Belum ada data harian.</div>'}
+      </div>
+    </div>
+
+    <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
+      <div class="text-xs font-bold text-emerald-300">👥 Keaktifan Anggota (${activeUsers.length})</div>
+      ${activeUsers.length ? `
+        <div class="divide-y divide-white/10">
+          ${activeUsers.map(u => `
+            <div class="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span class="font-bold">${escapeHtml(u.name)}</span>
+                <span class="opacity-60 text-[11px]">(${escapeHtml(u.email)})</span>
+                <span class="ml-1 px-1.5 py-0.5 rounded bg-white/10 text-[10px]">${escapeHtml(u.role)}</span>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] opacity-80">
+                <span>Masuk: <strong>${u.logins}x</strong></span>
+                <span>Aksi: <strong>${u.actions}x</strong></span>
+                <span>${escapeHtml(u.device)}</span>
+                <span class="opacity-65">Terakhir: ${escapeHtml(formatAuditTimeShort(u.lastAt))}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : '<div class="text-xs opacity-60 italic">Belum ada anggota yang tercatat aktif bulan ini.</div>'}
+    </div>
+
+    ${inactiveMembers.length ? `
+      <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-400/25 space-y-1.5">
+        <div class="text-xs font-bold text-rose-300">⚠️ Belum Terlihat Masuk Bulan Ini (${inactiveMembers.length} anggota)</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${inactiveMembers.map(m => `<span class="px-2 py-0.5 rounded-full bg-black/30 border border-white/10 text-[11px]">${escapeHtml(m.nickname || m.fullName || m.email)}</span>`).join('')}
+        </div>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderSuperAdminTracingHtml(st) {
+  const events = st.events || [];
+  const uniqueEmails = Array.from(new Set(events.map(e => e.email).filter(Boolean))).sort();
+  const q = (st.search || '').trim().toLowerCase();
+  const filtered = events.filter(e => {
+    if (st.userFilter !== 'all' && e.email !== st.userFilter) return false;
+    if (st.typeFilter !== 'all' && e.type !== st.typeFilter) return false;
+    if (q) {
+      const hay = `${e.name} ${e.nickname} ${e.email} ${e.detail} ${e.target} ${e.tab}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  return `
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <select onchange="__superAdminAuditState.userFilter=this.value; renderSuperAdminAuditModalContent();" class="px-3 py-1.5 rounded-xl bg-black/30 border border-white/15 text-xs">
+        <option value="all" ${st.userFilter === 'all' ? 'selected' : ''}>Semua Anggota (${uniqueEmails.length})</option>
+        ${uniqueEmails.map(em => `<option value="${escapeHtml(em)}" ${st.userFilter === em ? 'selected' : ''}>${escapeHtml(em)}</option>`).join('')}
+      </select>
+      <select onchange="__superAdminAuditState.typeFilter=this.value; renderSuperAdminAuditModalContent();" class="px-3 py-1.5 rounded-xl bg-black/30 border border-white/15 text-xs">
+        <option value="all" ${st.typeFilter === 'all' ? 'selected' : ''}>Semua Aktivitas</option>
+        <option value="login" ${st.typeFilter === 'login' ? 'selected' : ''}>Login / Masuk</option>
+        <option value="tab_view" ${st.typeFilter === 'tab_view' ? 'selected' : ''}>Buka Tab</option>
+        <option value="schedule" ${st.typeFilter === 'schedule' ? 'selected' : ''}>Jadwal</option>
+        <option value="setlist" ${st.typeFilter === 'setlist' ? 'selected' : ''}>Setlist</option>
+        <option value="rundown" ${st.typeFilter === 'rundown' ? 'selected' : ''}>Rundown</option>
+        <option value="songbank" ${st.typeFilter === 'songbank' ? 'selected' : ''}>Song Bank</option>
+        <option value="psalmnote" ${st.typeFilter === 'psalmnote' ? 'selected' : ''}>PsalmNote Import</option>
+        <option value="prayer" ${st.typeFilter === 'prayer' ? 'selected' : ''}>Prayer Wall</option>
+        <option value="swap" ${st.typeFilter === 'swap' ? 'selected' : ''}>Tukar Jadwal</option>
+        <option value="whitelist" ${st.typeFilter === 'whitelist' ? 'selected' : ''}>Whitelist</option>
+        <option value="team" ${st.typeFilter === 'team' ? 'selected' : ''}>Tim / Profil</option>
+      </select>
+      <input type="text" value="${escapeHtml(st.search)}" oninput="__superAdminAuditState.search=this.value; renderSuperAdminAuditModalContent();" placeholder="🔍 Cari nama, aksi, atau target..." class="px-3 py-1.5 rounded-xl bg-black/30 border border-white/15 text-xs" />
+    </div>
+    <div class="text-[11px] opacity-65">Menampilkan ${filtered.length} dari ${events.length} catatan aktivitas.</div>
+    <div class="space-y-1.5">
+      ${filtered.length ? filtered.slice(0, 200).map(e => `
+        <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="space-y-0.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${getAuditTypeBadge(e.type)}
+              <span class="font-bold">${escapeHtml(e.nickname || e.name || e.email)}</span>
+              <span class="opacity-60 text-[11px]">(${escapeHtml(e.email)})</span>
+            </div>
+            <div class="text-[11px] opacity-85">
+              ${escapeHtml(e.detail || e.type)}${e.target ? ` — <span class="text-rpGold font-semibold">${escapeHtml(e.target)}</span>` : ''}
+            </div>
+          </div>
+          <div class="text-right text-[10px] opacity-65 shrink-0">
+            <div>${escapeHtml(formatAuditTimeShort(e.at))}</div>
+            <div>Tab: ${escapeHtml(e.tab || '-')} • ${escapeHtml(e.device || 'Desktop')}</div>
+          </div>
+        </div>
+      `).join('') : '<div class="py-8 text-center text-xs opacity-60 italic">Tidak ada riwayat yang cocok dengan filter.</div>'}
+    </div>
+  `;
+}
+
+function renderSuperAdminFeedbackHtml(st) {
+  const list = st.feedback || [];
+  if (!list.length) {
+    return '<div class="py-10 text-center text-xs opacity-60 italic">Belum ada feedback yang dikirim anggota.</div>';
+  }
+  const badgeMap = {
+    open: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
+    reviewed: 'bg-sky-500/20 text-sky-300 border-sky-400/30',
+    resolved: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+  };
+  return `
+    <div class="space-y-2.5">
+      ${list.map(f => `
+        <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${badgeMap[f.status] || badgeMap.open}">${escapeHtml(f.status === 'resolved' ? 'Selesai' : (f.status === 'reviewed' ? 'Ditinjau' : 'Baru'))}</span>
+              <span class="font-bold">${escapeHtml(f.nickname || f.name || f.email)}</span>
+              <span class="opacity-60 text-[11px]">(${escapeHtml(f.email)})</span>
+              <span class="text-rpGold text-[11px]">${'★'.repeat(f.rating || 5)}${'☆'.repeat(Math.max(0, 5 - (f.rating || 5)))}</span>
+            </div>
+            <div class="text-[10px] opacity-65">${escapeHtml(formatAuditTimeShort(f.at))} • ${escapeHtml(f.category || '')} • Tab ${escapeHtml(f.page || '-')}</div>
+          </div>
+          <div class="text-xs leading-relaxed whitespace-pre-wrap bg-black/25 rounded-xl p-2.5 border border-white/5">${escapeHtml(f.message)}</div>
+          <div class="flex flex-wrap items-center justify-end gap-1.5 text-[11px]">
+            ${f.status !== 'reviewed' ? `<button type="button" onclick="updateAuditFeedbackStatus('${escapeJsArg(f.id)}', 'reviewed')" class="px-2.5 py-1 rounded-full bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 font-bold">Tandai Ditinjau</button>` : ''}
+            ${f.status !== 'resolved' ? `<button type="button" onclick="updateAuditFeedbackStatus('${escapeJsArg(f.id)}', 'resolved')" class="px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold">Tandai Selesai</button>` : ''}
+            <button type="button" onclick="updateAuditFeedbackStatus('${escapeJsArg(f.id)}', 'delete')" class="px-2.5 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold">Hapus</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+async function updateAuditFeedbackStatus(id, status) {
+  if (!isSuperAdmin()) return;
+  try {
+    const res = await fetch(RP_AUDIT_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'feedback_status',
+        requesterEmail: APP_STATE.currentUser?.email || '',
+        id,
+        status
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memperbarui status');
+    __superAdminAuditState.feedback = Array.isArray(data.feedback) ? data.feedback : __superAdminAuditState.feedback;
+    renderSuperAdminAuditModalContent();
+    showToast('✓ Status feedback diperbarui.');
+  } catch (err) {
+    showToast('Error: ' + err.message);
+  }
+}
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     sendPresenceHeartbeat(true);
@@ -3340,6 +3855,11 @@ function showToast(msg) {
   window.__toastTimer = setTimeout(() => {
     el.classList.add('hidden');
   }, 3400);
+}
+
+function isSuperAdmin() {
+  const email = (APP_STATE.currentUser?.email || '').trim().toLowerCase();
+  return !!(APP_STATE.currentUser?.isLoggedIn && email === MASTER_SUPER_ADMIN.toLowerCase());
 }
 
 function isRPM() {
@@ -3435,17 +3955,33 @@ if (typeof window !== 'undefined') {
 
 function refreshAdminOnlyUiVisibility() {
   const rpm = isRPM();
+  const superAdmin = isSuperAdmin();
+  const loggedIn = !!(APP_STATE.currentUser?.isLoggedIn && APP_STATE.currentUser?.email);
   const wlBtn = document.getElementById('headerWhitelistBtn');
   if (wlBtn) {
     wlBtn.classList.add('hidden');
     wlBtn.classList.toggle('sm:flex', rpm);
   }
+  const auditBtn = document.getElementById('headerAuditBtn');
+  if (auditBtn) {
+    auditBtn.classList.add('hidden');
+    auditBtn.classList.toggle('sm:flex', superAdmin);
+  }
+  const fbBtn = document.getElementById('headerFeedbackBtn');
+  if (fbBtn) {
+    fbBtn.classList.add('hidden');
+    fbBtn.classList.toggle('sm:flex', loggedIn);
+  }
   const mobWlBtn = document.getElementById('mobileWhitelistBtn');
   if (mobWlBtn) mobWlBtn.classList.toggle('hidden', !rpm);
+  const mobAuditBtn = document.getElementById('mobileAuditBtn');
+  if (mobAuditBtn) mobAuditBtn.classList.toggle('hidden', !superAdmin);
+  const mobFbBtn = document.getElementById('mobileFeedbackBtn');
+  if (mobFbBtn) mobFbBtn.classList.toggle('hidden', !loggedIn);
   const mobGrid = document.getElementById('mobileQuickActionsGrid');
   if (mobGrid) {
-    mobGrid.classList.toggle('grid-cols-2', rpm);
-    mobGrid.classList.toggle('grid-cols-1', !rpm);
+    mobGrid.classList.toggle('grid-cols-2', rpm || loggedIn);
+    mobGrid.classList.toggle('grid-cols-1', !rpm && !loggedIn);
   }
   const bannerWrap = document.getElementById('bannerManageBtnWrap');
   if (bannerWrap) bannerWrap.classList.toggle('hidden', !rpm);
@@ -3478,6 +4014,11 @@ function navigateTo(tabName) {
   highlightNav();
   renderCurrentView();
   if (typeof sendPresenceHeartbeat === 'function') sendPresenceHeartbeat(true);
+  if (typeof trackAuditEvent === 'function' && (tabName !== __lastTabAuditKey || (Date.now() - __lastTabAuditAt) > 15000)) {
+    __lastTabAuditKey = tabName;
+    __lastTabAuditAt = Date.now();
+    trackAuditEvent('tab_view', 'Membuka halaman', tabName);
+  }
   const targetEl = document.getElementById('appViewContainer');
   if (targetEl) {
     const headerOffset = 125;
@@ -6638,6 +7179,7 @@ async function saveNewSession() {
   const assignments = collectPositionMultiSelectRows();
 
   if (!await ensureServiceMonthLoaded(dateVal.slice(0, 7))) return;
+  trackAuditEvent('schedule', 'Buat jadwal ibadah baru', `${sessName} (${dateVal})`);
 
   APP_STATE.schedules.push({
     id: 'sch-' + Date.now(),
@@ -7806,6 +8348,7 @@ async function importFromPsalmNoteUrl(prefix) {
     }
     if (urlEl && s.psalmNoteUrl) urlEl.value = s.psalmNoteUrl;
     updatePsalmNoteSearchHref(prefix);
+    trackAuditEvent('psalmnote', 'Impor lagu dari PsalmNote', decoded(s.title) || '');
     showToast(`✓ Data "${decoded(s.title) || 'Lagu'}" & chord berhasil diimpor dari PsalmNote!`);
   } catch (err) {
     showToast('Error saat mengambil PsalmNote: ' + err.message);
@@ -8048,6 +8591,7 @@ function applyTransposedKeyToSetlistSong(viewId, schId, songId) {
     }
     song.key = nextKey;
     const { actor, nowStr } = formatSongAuditStamp();
+    trackAuditEvent('setlist', 'Simpan transpose key lagu', `${song.title || ''} (${nextKey})`);
     song.modifiedBy = actor;
     song.modifiedAt = nowStr;
     p.semitones = 0;
@@ -8722,6 +9266,7 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
 
   const meta = getSongFullMeta(sb);
   const { actor, nowStr } = formatSongAuditStamp();
+  trackAuditEvent('setlist', 'Pilih lagu dari Song Bank ke Setlist', meta.title || sb.title || '');
 
   sl.songs.push({
     id: 'sl-' + Date.now(),
@@ -8838,6 +9383,7 @@ function saveCustomSongToSetlist(schId) {
   const lyrics = d(document.getElementById('newSongLyrics').value);
   const extMeta = collectExtendedSongMetadataValues('newSong');
   const mediaMeta = collectSongMediaValues('newSong');
+  trackAuditEvent('setlist', 'Tambah lagu ke Setlist', title);
   const { actor, nowStr } = formatSongAuditStamp();
 
   const sch = APP_STATE.schedules.find(s => s.id === schId);
@@ -8962,6 +9508,7 @@ function saveEditedSetlistSong(schId, itemId) {
   item.lyrics = d(document.getElementById('edSongLyrics').value);
   Object.assign(item, collectExtendedSongMetadataValues('edSong'), collectSongMediaValues('edSong'));
   const { actor, nowStr } = formatSongAuditStamp();
+  trackAuditEvent('setlist', 'Edit lagu di Setlist', item.title || '');
   if (!item.addedBy) { item.addedBy = actor; item.addedAt = nowStr; }
   item.modifiedBy = actor;
   item.modifiedAt = nowStr;
@@ -10516,6 +11063,7 @@ function saveNewSongBank() {
   const mediaMeta = collectSongMediaValues('sbNew');
   const extMeta = collectExtendedSongMetadataValues('sbNew');
   const { actor, nowStr } = formatSongAuditStamp();
+  trackAuditEvent('songbank', 'Tambah lagu ke Song Bank', title);
 
   APP_STATE.songBank.unshift({
     id: 'song-' + Date.now(),
@@ -10585,6 +11133,7 @@ function saveEditedSongBank(id) {
   sb.lyrics = d(document.getElementById('sbEdLyrics').value);
   Object.assign(sb, collectExtendedSongMetadataValues('sbEd'));
   const { actor, nowStr } = formatSongAuditStamp();
+  trackAuditEvent('songbank', 'Edit lagu di Song Bank', sb.title || '');
   if (!sb.addedBy) { sb.addedBy = actor; sb.addedAt = nowStr; }
   sb.modifiedBy = actor;
   sb.modifiedAt = nowStr;
@@ -13115,6 +13664,7 @@ function saveNewPrayer() {
   if (!title || !detail) return showToast('Judul dan detail pokok doa wajib diisi.');
   const anonymous = !!document.getElementById('prAnonymous')?.checked;
   const id = 'pr-' + Date.now();
+  trackAuditEvent('prayer', 'Tambah pokok doa', anonymous ? 'Anonim' : title);
   const dateLabel = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
   if (anonymous) {
     const ownerHash = getAnonPrayerOwnerHash(id);
