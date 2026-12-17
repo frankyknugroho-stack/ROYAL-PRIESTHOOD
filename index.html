@@ -33,10 +33,10 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="assets/edifikasi.css?v=2" />
+  <link rel="stylesheet" href="assets/edifikasi.css?v=3" />
   <script src="assets/edifikasi-parser.js?v=1"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=3"></script>
+  <script src="assets/edifikasi.js?v=4"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -270,6 +270,16 @@
       border-radius: 16px;
     }
     /* Kalender jadwal (tab SCHEDULE) */
+    .sl-panel-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+    .sl-panel-bar button > span { min-width: 0; }
+    .sl-panel-bar button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 14px; border-radius: 16px; text-align: left; background: rgba(127, 140, 165, .12); border: 1px solid var(--border-hair); }
+    .sl-panel-bar button:hover { background: rgba(127, 140, 165, .2); }
+    .sl-panel-bar button[aria-expanded="true"] { background: rgba(229, 181, 103, .16); border-color: var(--accent-gold); }
+    .sl-panel-bar strong { display: block; font-size: 14px; line-height: 1.3; }
+    .sl-panel-bar span span { display: block; font-size: 12px; line-height: 1.4; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sl-panel-bar svg { width: 16px; height: 16px; flex: none; transition: transform .2s; }
+    .sl-panel-bar button[aria-expanded="true"] svg { transform: rotate(180deg); }
+    @media (max-width: 640px) { .sl-panel-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sl-panel-bar button { padding: 8px 12px; } }
     .rp-cal { --sun: 217, 154, 43; --pray: 139, 92, 246; --holy: 225, 72, 84; --event: 14, 150, 190; }
     .rp-cal-weekdays, .rp-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
     .rp-cal-weekdays span { text-align: right; padding: 6px 10px 6px 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
@@ -8895,6 +8905,33 @@ function isSlSectionOpen(key, defOpen = false) {
   return Object.prototype.hasOwnProperty.call(window.__slSectionOpen, key) ? !!window.__slSectionOpen[key] : defOpen;
 }
 
+// Panel di atas daftar lagu: satu terbuka pada satu waktu, semuanya tertutup secara bawaan
+function getSetlistPanel(sch) {
+  return (window.__slPanel || {})[sch.id] || '';
+}
+
+function slPanelAttrs(sch, id, extraCls = '') {
+  return `id="slPanel-${id}" role="region" aria-label="${{ formasi: 'Formasi & dresscode', edifikasi: 'Materi edifikasi', doa: 'Doa minggu ini', sop: 'Status SOP' }[id] || id}" class="${getSetlistPanel(sch) === id ? '' : 'hidden'} ${extraCls}"`;
+}
+
+function renderSetlistPanelBarHtml(sch, items) {
+  const open = getSetlistPanel(sch);
+  return `<div class="no-print sl-panel-bar" role="group" aria-label="Info ibadah">${items.map(it => `
+    <button type="button" data-sl-panel="${it.id}" aria-expanded="${open === it.id}" aria-controls="slPanel-${it.id}" onclick="toggleSetlistPanel('${escapeJsArg(sch.id)}', '${it.id}')">
+      <span class="min-w-0"><strong>${escapeHtml(it.label)}</strong>${it.sub ? `<span>${escapeHtml(it.sub)}</span>` : ''}</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>`).join('')}</div>`;
+}
+
+function toggleSetlistPanel(schId, id) {
+  window.__slPanel = window.__slPanel || {};
+  const next = window.__slPanel[schId] === id ? '' : id;
+  window.__slPanel[schId] = next;
+  document.querySelectorAll('[data-sl-panel]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.slPanel === next)));
+  document.querySelectorAll('[id^="slPanel-"]').forEach(p => p.classList.toggle('hidden', p.id !== `slPanel-${next}`));
+  if (next === 'formasi') document.querySelectorAll('#slPanel-formasi [data-dc-collage]').forEach(layoutDresscodeCollage);
+}
+
 function slChevronHtml(key, defOpen = false) {
   const open = isSlSectionOpen(key, defOpen);
   return `<span data-sl-chevron="${escapeHtml(key)}" class="no-print inline-flex items-center justify-center w-7 h-7 rounded-full bg-white/10 text-[11px] shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}">▼</span>`;
@@ -9066,9 +9103,7 @@ function renderSetlistTab() {
       </div>`;
   }).join("");
 
-  const kFormasi = `formasi:${sch.id}`;
   const kPlaylist = `playlist:${sch.id}`;
-  const kSop = `sop:${sch.id}`;
   const sopUnit = (typeof getSopUnits === 'function')
     ? getSopUnits({ fromOffset: -400, toOffset: 400 }).find(u => u.dateStr === sch.date && u.setlistId === getEffectiveSetlistId(sch.id))
     : null;
@@ -9079,15 +9114,7 @@ function renderSetlistTab() {
     <div class="space-y-6">
       <!-- HEADER ACTIONS -->
       ${isAssignedWlForSchedule(sch.id) && !isRPM() ? `
-        <div class="p-4 rounded-2xl bg-blue-500/15 border border-blue-500/40 flex items-start gap-3">
-          <span class="text-2xl shrink-0 mt-0.5">🎤</span>
-          <div>
-            <h4 class="font-bold text-blue-300 text-sm">Akses Worship Leader (WL) Aktif</h4>
-            <p class="text-xs opacity-85 mt-1 leading-relaxed">
-              Shalom <strong>${APP_STATE.currentUser?.nickname || "Worship Leader"}</strong>, Anda bertugas sebagai Worship Leader pada ibadah ini. Silakan masukkan dan lengkapi lagu-lagu penyembahan di bawah ini sesuai arahan Edifikasi Minggu ini.
-            </p>
-          </div>
-        </div>
+        <p class="no-print px-4 py-2.5 rounded-2xl bg-blue-500/15 border border-blue-500/40 text-sm">🎤 Anda Worship Leader ibadah ini. Susun lagunya di <strong>Daftar Lagu</strong> di bawah.</p>
       ` : ''}
       <div class="no-print apple-card p-5 sm:p-6 space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -9124,15 +9151,14 @@ function renderSetlistTab() {
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white/[0.04] border border-white/10 cursor-pointer select-none hover:bg-white/[0.07] transition" onclick="toggleSlSection('${escapeJsArg(kFormasi)}', false, event)">
-          <div class="min-w-0 text-xs">
-            <div class="font-bold text-rpGold">👥 Formasi Pelayanan & 👔 Dresscode</div>
-            <div class="opacity-75 truncate">WL: <strong>${escapeHtml(firstNames(sch.assignments?.["Worship Leader"]))}</strong> • MD: <strong>${escapeHtml(firstNames(sch.assignments?.["Music Director"]))}</strong> • ${escapeHtml(ed.dresscode?.palette || "Earth tone")}</div>
-          </div>
-          ${slChevronHtml(kFormasi)}
-        </div>
+        ${renderSetlistPanelBarHtml(sch, [
+          { id: 'formasi', label: 'Formasi & dresscode', sub: `WL ${firstNames(sch.assignments?.["Worship Leader"])}` },
+          { id: 'edifikasi', label: 'Materi edifikasi', sub: ezShortTitle(ed.subtheme, ed.themeMonth) || '' },
+          ...((ed.weeklyPrayerGuide || []).length || ed.closingPrayer ? [{ id: 'doa', label: 'Doa minggu ini', sub: `${(ed.weeklyPrayerGuide || []).length} tuntunan` }] : []),
+          ...(sopUnit && canAccessSopTab() ? [{ id: 'sop', label: 'Status SOP', sub: `${sopDoneCount} dari ${RP_SOP_STAGES.length} tahap` }] : [])
+        ])}
 
-        <div ${slBodyAttrs(kFormasi, false, 'grid grid-cols-1 md:grid-cols-2 gap-4')}>
+        <div ${slPanelAttrs(sch, 'formasi', 'grid grid-cols-1 md:grid-cols-2 gap-4')}>
           <div class="apple-card-soft p-4 space-y-2 text-xs flex flex-col justify-between">
             <div class="space-y-1">
               <div class="font-bold text-rpGold">Formasi Pelayanan</div>
@@ -9157,25 +9183,13 @@ function renderSetlistTab() {
             ${editable ? `<div class="pt-2"><button onclick="openEditEdifikasiSetlistModal('${sch.id}')" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold flex items-center gap-1.5"><span>✏️</span> <span>Edit & Upload Foto Dresscode</span></button></div>` : ""}
           </div>
         </div>
+        <div ${slPanelAttrs(sch, 'edifikasi')}>${renderEdifikasiTeaserHtml(sch, ed, editable, { prayer: false })}</div>
+        ${(ed.weeklyPrayerGuide || []).length || ed.closingPrayer ? `<div ${slPanelAttrs(sch, 'doa', 'ez-week')}><div id="ezPrayerPanel" class="ez-week-prayer" style="border:0">${ezPrayerPanelHtml(sch, ed)}</div></div>` : ''}
+        ${sopUnit && canAccessSopTab() ? `<div ${slPanelAttrs(sch, 'sop', 'apple-card-soft p-4 space-y-3')}>
+          <div class="flex flex-wrap items-center justify-between gap-2"><p class="text-xs opacity-75">Submit (Sab H-8) • Finalisasi (Min H-7) • Publish (Sen H-6) • Media (Rab H-4) • Latihan (Kam H-3)</p><button onclick="navigateTo('sop')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold">Reminder WA</button></div>
+          ${renderSopStageTrackerHtml(sopUnit)}
+        </div>` : ''}
       </div>
-
-      ${sopUnit && canAccessSopTab() ? `
-      <div class="no-print apple-card p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between gap-2 cursor-pointer select-none" onclick="toggleSlSection('${escapeJsArg(kSop)}', false, event)">
-          <div class="min-w-0">
-            <h3 class="text-sm sm:text-base font-bold">🔔 Status SOP Setlist <span class="text-xs font-normal opacity-70">(${sopDoneCount}/${RP_SOP_STAGES.length} tahap selesai)</span></h3>
-            <p class="text-[11px] opacity-65">Submit (Sab H-8) • Finalisasi (Min H-7) • Publish (Sen H-6) • Media (Rab H-4) • Latihan (Kam H-3)</p>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button onclick="navigateTo('sop')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold">Reminder WA</button>
-            ${slChevronHtml(kSop)}
-          </div>
-        </div>
-        <div ${slBodyAttrs(kSop, false)}>${renderSopStageTrackerHtml(sopUnit)}</div>
-      </div>` : ''}
-
-      <!-- MATERI EDIFIKASI (kartu majalah; isi lengkap dibuka di pembaca) -->
-      ${renderEdifikasiTeaserHtml(sch, ed, editable)}
 
       <!-- DAFTAR LAGU IBADAH -->
       <div class="apple-card p-5 sm:p-6 space-y-4">
