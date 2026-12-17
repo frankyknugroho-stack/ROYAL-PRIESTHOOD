@@ -771,6 +771,22 @@ function ensureBrandBannerSet() {
       <span>Sign in with Google</span>
     </button>
 
+    <div id="iosLoginHelperBox" class="hidden mt-3 p-3 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-left space-y-2">
+      <div class="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+        <span>📱</span><span>Pengguna iPhone / Buka dari WhatsApp?</span>
+      </div>
+      <p class="text-[11px] opacity-80 leading-relaxed">
+        Jika layar Google menjadi putih kosong, biasanya karena link dibuka dari browser dalam WhatsApp atau pop-up Safari diblokir:
+      </p>
+      <ol class="text-[11px] opacity-80 list-decimal pl-4 space-y-0.5 leading-relaxed">
+        <li>Ketuk menu <strong>⋯ / Share</strong> lalu pilih <strong>Buka di Safari</strong> (atau salin link ke aplikasi Safari).</li>
+        <li>Jika masih gagal di Safari, cek <strong>Settings → Safari → Block Pop-ups (OFF)</strong>.</li>
+      </ol>
+      <button type="button" onclick="copyAppUrlForSafari()" class="w-full py-1.5 px-3 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition">
+        📋 Salin Link untuk Dibuka di Safari
+      </button>
+    </div>
+
 
 
     <div class="mt-4 pt-3.5 border-t border-white/10 text-left space-y-2">
@@ -4367,10 +4383,37 @@ function initGoogleOAuth() {
           console.error('Google OAuth error:', e);
           showToast('Gagal memverifikasi profil Google OAuth: ' + (e.message || ''));
         }
+      },
+      error_callback: (err) => {
+        const type = err?.type || '';
+        const box = document.getElementById('iosLoginHelperBox');
+        if (box) box.classList.remove('hidden');
+        if (type === 'popup_failed_to_open') {
+          showToast('Popup Google diblokir. Buka halaman ini di aplikasi Safari (bukan dari dalam WhatsApp) & matikan Block Pop-ups.');
+        } else if (type === 'popup_closed') {
+          showToast('Jendela login Google ditutup sebelum selesai.');
+        } else {
+          showToast('Login Google gagal dibuka. Coba buka di Safari atau Chrome.');
+        }
       }
     });
   }
   return true;
+}
+
+function isIosDevice() {
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+async function copyAppUrlForSafari() {
+  const url = window.location.origin + window.location.pathname;
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast('✓ Link disalin! Buka aplikasi Safari lalu tempel (Paste) link tersebut.');
+  } catch {
+    prompt('Salin link ini lalu buka di Safari:', url);
+  }
 }
 
 function triggerGoogleOAuthLogin() {
@@ -4417,6 +4460,9 @@ function openLoginGateModal(allowClose = false) {
 
   const logo = document.getElementById('loginModalLogo');
   if (logo && !logo.getAttribute('src')) logo.src = 'assets/brand/rp-icon-512.png';
+
+  const iosBox = document.getElementById('iosLoginHelperBox');
+  if (iosBox) iosBox.classList.toggle('hidden', !isIosDevice());
 
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -13234,23 +13280,23 @@ function removeRpmEmail(em) {
 const RP_SOP_STAGES = [
   { key: 'submit', offset: -8, day: 'SABTU', code: 'H-8', icon: '🎤', title: 'WL Submit Songs',
     desc: 'WL menginformasikan daftar lagu melalui WA Group diskusi WL & MD, lalu mengisi lagu di tab SETLIST.',
-    action: 'Mohon kirim daftar lagu ke WA Group diskusi WL & MD dan isi lagunya di tab SETLIST RP Digital Hub.',
+    action: 'Mohon bantuannya untuk kirim daftar lagu ke WA Group diskusi WL & MD dan isi lagunya di menu SETLIST RP Digital Hub ya.',
     recipients: ['WL'], marker: 'setlist' },
   { key: 'finalize', offset: -7, day: 'MINGGU', code: 'H-7', icon: '🤝', title: 'Coordination & Finalization',
     desc: 'WL dan MD melakukan koordinasi serta finalisasi setlist (urutan, key, aransemen).',
-    action: 'Mohon WL & MD berkoordinasi dan memfinalisasi setlist (urutan, key, aransemen) hari ini.',
+    action: 'Mohon WL & MD bisa koordinasi dan memfinalisasi setlist (urutan, key, dan aransemen) hari ini ya.',
     recipients: ['WL', 'MD'], marker: 'setlist' },
   { key: 'publish', offset: -6, day: 'SENIN', code: 'H-6', icon: '📢', title: 'Setlist Published (Release Day)',
     desc: 'Setlist resmi dipublikasikan melalui RP Digital Hub dan menjadi acuan persiapan tim worship.',
-    action: 'Setlist resmi dipublikasikan di RP Digital Hub dan menjadi acuan persiapan seluruh tim.',
+    action: 'Setlist ibadah sudah siap dipublikasikan di RP Digital Hub sebagai acuan latihan dan persiapan seluruh tim.',
     recipients: ['RPM', 'MEDIA', 'EO', 'WL', 'MD'], marker: 'rpm' },
   { key: 'media', offset: -4, day: 'RABU', code: 'H-4', icon: '🎬', title: 'Submit Setlist ke Media',
     desc: 'Setlist final dikirimkan ke tim Media (lirik/slide) & EO sebagai bahan persiapan ibadah.',
-    action: 'Mohon setlist final dikirim ke tim Media & EO (lirik, slide, dan kebutuhan teknis).',
+    action: 'Mohon setlist finalnya dikirimkan ke tim Media & EO ya (lirik, slide, dan kebutuhan teknis ibadah).',
     recipients: ['RPM', 'MEDIA', 'EO', 'WL', 'MD'], marker: 'rpm' },
   { key: 'rehearsal', offset: -3, day: 'KAMIS', code: 'H-3', icon: '🎹', title: 'Latihan Persiapan',
     desc: 'Hari khusus latihan persiapan bersama seluruh tim yang bertugas.',
-    action: 'Hari ini jadwal LATIHAN PERSIAPAN. Mohon seluruh tim yang bertugas hadir & siap.',
+    action: 'Mohon seluruh tim yang bertugas bisa hadir tepat waktu dan mempersiapkan bagiannya masing-masing ya.',
     recipients: ['WL', 'MD', 'TEAM'], marker: 'setlist' }
 ];
 const RP_SOP_REMIND_DAYS_BEFORE = 2;
@@ -13396,24 +13442,28 @@ function getSopRecipients(unit, stage) {
 }
 
 function buildSopReminderText(unit, stage, st, recipientName = '') {
-  const when = st.state === 'overdue' ? `⚠️ *SUDAH LEWAT ${Math.abs(st.diff)} HARI*`
-    : st.diff === 0 ? '⏰ *DEADLINE HARI INI*'
-    : `⏳ Deadline *${st.diff} hari lagi*`;
+  const isRehearsal = stage.key === 'rehearsal';
+  const when = st.state === 'overdue'
+    ? `🙏 *Belum tercatat selesai* (jadwal: ${sopFmtDate(st.deadline)})`
+    : st.diff === 0
+      ? (isRehearsal ? `⏰ *Hari ini* — ${sopFmtDate(st.deadline)}` : `⏰ *Batas waktu hari ini* — ${sopFmtDate(st.deadline)}`)
+      : `🗓️ *${st.diff} hari lagi* — ${sopFmtDate(st.deadline)}`;
   const appUrl = location.origin + location.pathname;
   return [
-    `🔔 *REMINDER SOP SETLIST – RP*`,
-    recipientName ? `Shalom ${recipientName},` : 'Shalom tim RP,',
+    recipientName ? `Shalom ${recipientName} 🙏` : 'Shalom tim RP 🙏',
     '',
-    `${stage.icon} *${stage.title}* (${stage.day} • ${stage.code})`,
-    `${when} — ${sopFmtDate(st.deadline)}`,
+    'Mengingatkan untuk persiapan pelayanan kita:',
+    `📅 *${sopFmtDate(unit.date)}*`,
+    `📍 *${unit.label}*`,
+    `🎤 WL: ${unit.wl.join(', ') || '-'} | 🎹 MD: ${unit.md.join(', ') || '-'}`,
     '',
-    `Untuk ibadah: *${sopFmtDate(unit.date)}*`,
-    `Sesi: ${unit.label}`,
-    `WL: ${unit.wl.join(', ') || '-'} • MD: ${unit.md.join(', ') || '-'}`,
+    `${stage.icon} *${stage.title}*`,
+    when,
     '',
     stage.action,
     '',
-    `Cek RP Digital Hub: ${appUrl}`,
+    `Selengkapnya cek di RP Digital Hub:`,
+    appUrl,
     'Tuhan Yesus memberkati 🙏'
   ].join('\n');
 }
@@ -13503,33 +13553,51 @@ function renderSopStageTrackerHtml(unit, opts = {}) {
     </div>`;
 }
 
-function renderSopReminderCardHtml(item, idx) {
+function renderSopReminderCardHtml(item, idx, showServiceMeta = false) {
   const { unit, stage, st } = item;
   const recips = getSopRecipients(unit, stage);
+  const readyRecips = recips.filter(r => !!r.wa);
+  const noWaRecips = recips.filter(r => !r.wa);
   const groupText = buildSopReminderText(unit, stage, st);
   window.__sopReminderTexts = window.__sopReminderTexts || {};
   window.__sopReminderTexts[idx] = groupText;
   const missing = stage.recipients.filter(r => !recips.some(x => x.role === r));
+
+  const recipPillsHtml = `
+    <div class="flex flex-wrap items-center gap-1.5 pt-2">
+      ${readyRecips.map(r => `<a href="${escapeHtml(buildWaLink(r.wa, buildSopReminderText(unit, stage, st, r.name)))}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-full wa-green-btn text-[11px] font-bold inline-flex items-center gap-1">💬 ${escapeHtml(r.name)} <span class="opacity-75 font-normal text-[10px]">(${RP_SOP_ROLE_LABEL[r.role]})</span></a>`).join('')}
+      ${noWaRecips.map(r => `<span class="px-2.5 py-1 rounded-full bg-white/[0.05] border border-dashed border-white/15 text-[11px] opacity-65" title="Nomor WA belum diisi di profil RP TEAM / pengaturan kontak">📵 ${escapeHtml(r.name)} <span class="text-[10px]">(${RP_SOP_ROLE_LABEL[r.role]})</span></span>`).join('')}
+      ${missing.length ? `<span class="text-[11px] opacity-60 italic">Belum ada kontak: ${missing.map(r => RP_SOP_ROLE_LABEL[r]).join(', ')}</span>` : ''}
+    </div>
+  `;
+
+  const recipSectionHtml = recips.length <= 4
+    ? recipPillsHtml
+    : `
+      <details class="rounded-xl bg-black/20 border border-white/10 px-3 py-2">
+        <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold">
+          <span>📲 Kirim WA Per Orang: <strong class="text-emerald-300">${readyRecips.length} siap</strong>${noWaRecips.length ? ` • <span class="opacity-65">${noWaRecips.length} belum ada no WA</span>` : ''}</span>
+          <span class="text-rpGold text-[10px] font-bold">Lihat daftar ▾</span>
+        </summary>
+        ${recipPillsHtml}
+      </details>
+    `;
+
   return `
-    <div class="apple-card-soft p-4 sm:p-5 space-y-3 border ${st.state === 'overdue' ? 'border-rose-400/35' : st.state === 'today' ? 'border-rpGold/50' : 'border-white/10'}">
+    <div class="rounded-2xl bg-white/[0.03] p-3.5 sm:p-4 space-y-2.5 border ${st.state === 'overdue' ? 'border-rose-400/40' : st.state === 'today' ? 'border-rpGold/50' : 'border-white/10'}">
       <div class="flex flex-wrap items-start justify-between gap-2">
-        <div class="min-w-0">
+        <div class="min-w-0 space-y-1">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[10px] font-extrabold tracking-wider text-rpGold">${stage.day} • ${stage.code}</span>
+            <span class="px-2 py-0.5 rounded-md bg-rpGold/15 text-rpGold text-[10px] font-extrabold tracking-wider">${stage.day} • ${stage.code}</span>
             ${sopStateBadgeHtml(st)}
+            <span class="text-[11px] opacity-75">Deadline: <strong>${sopFmtDate(st.deadline, false)}</strong></span>
           </div>
-          <h4 class="text-sm sm:text-base font-bold mt-1">${stage.icon} ${escapeHtml(stage.title)}</h4>
-          <div class="text-[11px] opacity-75">Deadline ${sopFmtDate(st.deadline)} • Ibadah ${sopFmtDate(unit.date, false)} (${escapeHtml(unit.label)})</div>
+          <h4 class="text-sm sm:text-base font-bold">${stage.icon} ${escapeHtml(stage.title)}</h4>
+          ${showServiceMeta ? `<div class="text-[11px] opacity-80">📅 Ibadah ${sopFmtDate(unit.date, false)} • 📍 ${escapeHtml(unit.label)}</div>` : ''}
         </div>
         ${canMarkSopStage(unit, stage) ? `<button onclick="toggleSopStageDone('${escapeJsArg(unit.primarySchId)}', '${escapeJsArg(unit.dateStr)}', '${stage.key}')" class="px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-bold shrink-0">✓ Tandai Selesai</button>` : ''}
       </div>
-      <div class="flex flex-wrap items-center gap-1.5">
-        ${recips.map(r => r.wa
-          ? `<a href="${escapeHtml(buildWaLink(r.wa, buildSopReminderText(unit, stage, st, r.name)))}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full wa-green-btn text-[11px] font-bold inline-flex items-center gap-1">💬 ${escapeHtml(r.name)} <span class="opacity-75 font-semibold">(${RP_SOP_ROLE_LABEL[r.role]})</span></a>`
-          : `<span class="px-3 py-1.5 rounded-full bg-white/[0.06] border border-dashed border-white/20 text-[11px] opacity-70" title="Nomor WA belum diisi di profil RP TEAM / pengaturan kontak">📵 ${escapeHtml(r.name)} (${RP_SOP_ROLE_LABEL[r.role]}) – no WA kosong</span>`
-        ).join('')}
-        ${missing.length ? `<span class="text-[11px] opacity-60 italic">Belum ada kontak: ${missing.map(r => RP_SOP_ROLE_LABEL[r]).join(', ')}</span>` : ''}
-      </div>
+      ${recipSectionHtml}
       <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
         <a href="${escapeHtml(buildWaLink('', groupText))}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold">👥 Kirim ke Grup WA</a>
         <button onclick="copyTextToClipboard(window.__sopReminderTexts[${idx}], 'Pesan reminder tersalin!')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold">📋 Salin Pesan</button>
@@ -13564,6 +13632,21 @@ function renderSopTab() {
   const nextSunday = units.length ? units[units.length - 1].date : null;
   const s = getSopSettings();
   const fmtContacts = arr => arr.map(c => `${c.name} | ${c.phone || ''}`).join('\n');
+
+  // Group reminders by Ibadah (tanggal + lokasi/cabang) agar jelas ibadah kapan & dimana
+  const groupedReminders = [];
+  const groupMap = new Map();
+  reminders.forEach((it, idx) => {
+    const gKey = `${it.unit.dateStr}|${it.unit.label}`;
+    let grp = groupMap.get(gKey);
+    if (!grp) {
+      grp = { unit: it.unit, items: [] };
+      groupMap.set(gKey, grp);
+      groupedReminders.push(grp);
+    }
+    grp.items.push({ item: it, idx });
+  });
+
   return `
     <div class="space-y-6">
       <div class="apple-card p-5 sm:p-6 space-y-1">
@@ -13577,17 +13660,44 @@ function renderSopTab() {
           <h3 class="text-base sm:text-lg font-bold">🔔 Reminder Aktif Hari Ini (${reminders.length})</h3>
           <span class="text-[11px] opacity-60">${sopFmtDate(sopToday())}</span>
         </div>
-        ${reminders.length ? `<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${reminders.map((it, i) => renderSopReminderCardHtml(it, i)).join('')}</div>`
-          : '<div class="text-xs opacity-70 p-4 rounded-2xl bg-white/[0.04] border border-white/10">🙌 Tidak ada deadline yang perlu diingatkan hari ini. Semua tahap aman.</div>'}
-        <p class="text-[11px] opacity-60 leading-relaxed">Tombol hijau membuka WhatsApp dengan pesan yang sudah terisi otomatis untuk tiap penerima — tinggal tekan <em>Kirim</em>. Nomor WA diambil dari profil anggota di <strong>RP TEAM</strong>; kontak Media & EO diatur RPM di bagian bawah halaman ini.</p>
+        ${groupedReminders.length ? `
+          <div class="space-y-4">
+            ${groupedReminders.map(grp => `
+              <div class="apple-card-soft p-4 sm:p-5 space-y-3 border border-rpGold/25">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm sm:text-base font-extrabold text-white">📅 ${sopFmtDate(grp.unit.date)}</span>
+                      <span class="px-2.5 py-0.5 rounded-full bg-rpGold/20 border border-rpGold/40 text-rpGold text-xs font-bold">📍 ${escapeHtml(grp.unit.label)}</span>
+                    </div>
+                    <div class="text-[11px] opacity-75">
+                      WL: <strong>${escapeHtml(grp.unit.wl.join(', ') || '-')}</strong> • MD: <strong>${escapeHtml(grp.unit.md.join(', ') || '-')}</strong>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold">${grp.items.length} tahap aktif</span>
+                    <button onclick="openSetlistForSchedule('${escapeJsArg(grp.unit.primarySchId)}')" class="px-3 py-1 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">🎵 Buka Setlist</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  ${grp.items.map(({ item, idx }) => renderSopReminderCardHtml(item, idx, false)).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : '<div class="text-xs opacity-70 p-4 rounded-2xl bg-white/[0.04] border border-white/10">🙌 Tidak ada deadline yang perlu diingatkan hari ini. Semua tahap aman.</div>'}
+        <p class="text-[11px] opacity-60 leading-relaxed">Klik <strong>📲 Kirim WA Per Orang</strong> pada kartu untuk membuka daftar tombol WhatsApp per penerima. Nomor WA diambil dari profil anggota di <strong>RP TEAM</strong>; kontak Media & EO diatur RPM di bagian bawah halaman ini.</p>
       </div>
 
       <div class="apple-card p-5 sm:p-6 space-y-4">
         <h3 class="text-base sm:text-lg font-bold">📋 Tracker Tahapan per Ibadah</h3>
         ${units.length ? units.map(u => `
-          <div class="space-y-2">
+          <div class="space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div><strong class="text-sm">${sopFmtDate(u.date)}</strong> <span class="opacity-70">• ${escapeHtml(u.label)}</span></div>
+              <div class="flex flex-wrap items-center gap-2">
+                <strong class="text-sm">📅 ${sopFmtDate(u.date)}</strong>
+                <span class="px-2.5 py-0.5 rounded-full bg-rpGold/15 border border-rpGold/30 text-rpGold text-[11px] font-bold">📍 ${escapeHtml(u.label)}</span>
+              </div>
               <div class="opacity-75">WL: <strong>${escapeHtml(u.wl.join(', ') || '-')}</strong> • MD: <strong>${escapeHtml(u.md.join(', ') || '-')}</strong></div>
             </div>
             ${renderSopStageTrackerHtml(u)}

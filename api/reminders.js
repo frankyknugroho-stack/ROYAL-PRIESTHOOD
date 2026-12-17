@@ -25,19 +25,19 @@ const LAST_RUN_KEY = 'v2/reminders/last-run.json';
 
 const SOP_STAGES = [
   { key: 'submit', offset: -8, day: 'SABTU', code: 'H-8', icon: '🎤', title: 'WL Submit Songs',
-    action: 'Mohon kirim daftar lagu ke WA Group diskusi WL & MD dan isi lagunya di tab SETLIST RP Digital Hub.',
+    action: 'Mohon bantuannya untuk kirim daftar lagu ke WA Group diskusi WL & MD dan isi lagunya di menu SETLIST RP Digital Hub ya.',
     recipients: ['WL'] },
   { key: 'finalize', offset: -7, day: 'MINGGU', code: 'H-7', icon: '🤝', title: 'Coordination & Finalization',
-    action: 'Mohon WL & MD berkoordinasi dan memfinalisasi setlist (urutan, key, aransemen).',
+    action: 'Mohon WL & MD bisa koordinasi dan memfinalisasi setlist (urutan, key, dan aransemen) hari ini ya.',
     recipients: ['WL', 'MD'] },
   { key: 'publish', offset: -6, day: 'SENIN', code: 'H-6', icon: '📢', title: 'Setlist Published (Release Day)',
-    action: 'Setlist resmi dipublikasikan di RP Digital Hub dan menjadi acuan persiapan seluruh tim.',
+    action: 'Setlist ibadah sudah siap dipublikasikan di RP Digital Hub sebagai acuan latihan dan persiapan seluruh tim.',
     recipients: ['RPM', 'MEDIA', 'EO', 'WL', 'MD'] },
   { key: 'media', offset: -4, day: 'RABU', code: 'H-4', icon: '🎬', title: 'Submit Setlist ke Media',
-    action: 'Mohon setlist final dikirim ke tim Media & EO (lirik, slide, dan kebutuhan teknis).',
+    action: 'Mohon setlist finalnya dikirimkan ke tim Media & EO ya (lirik, slide, dan kebutuhan teknis ibadah).',
     recipients: ['RPM', 'MEDIA', 'EO', 'WL', 'MD'] },
   { key: 'rehearsal', offset: -3, day: 'KAMIS', code: 'H-3', icon: '🎹', title: 'Latihan Persiapan',
-    action: 'Jadwal LATIHAN PERSIAPAN. Mohon seluruh tim yang bertugas hadir & siap.',
+    action: 'Mohon seluruh tim yang bertugas bisa hadir tepat waktu dan mempersiapkan bagiannya masing-masing ya.',
     recipients: ['WL', 'MD', 'TEAM'] }
 ];
 const REMIND_DAYS_BEFORE = 2;
@@ -136,10 +136,14 @@ function computeDailyDigests(state, todayIso, appUrl) {
         if (role === 'EO') (settings.eoContacts || []).forEach(c => add(c.name, c.phone, 'EO'));
       });
 
-      const when = diff < 0 ? `⚠️ SUDAH LEWAT ${Math.abs(diff)} HARI` : diff === 0 ? '⏰ DEADLINE HARI INI' : `⏳ ${diff} hari lagi`;
+      const when = diff < 0
+        ? `🙏 Belum tercatat selesai (jadwal: ${fmtDate(deadline)})`
+        : diff === 0
+          ? (stage.key === 'rehearsal' ? `⏰ *Hari ini* — ${fmtDate(deadline)}` : `⏰ *Batas waktu hari ini* — ${fmtDate(deadline)}`)
+          : `🗓️ *${diff} hari lagi* — ${fmtDate(deadline)}`;
       const item = {
         stageKey: stage.key,
-        text: `${stage.icon} *${stage.title}* (${stage.day} • ${stage.code})\n   ${when} — ${fmtDate(deadline)}\n   Ibadah: ${fmtDate(u.date)} • ${label}\n   WL: ${wl.join(', ') || '-'} • MD: ${md.join(', ') || '-'}\n   → ${stage.action}`
+        text: `${stage.icon} *${stage.title}*\n   ${when}\n   📅 Ibadah: ${fmtDate(u.date)} • 📍 ${label}\n   🎤 WL: ${wl.join(', ') || '-'} | 🎹 MD: ${md.join(', ') || '-'}\n   → ${stage.action}`
       };
 
       recips.forEach(r => {
@@ -159,14 +163,14 @@ function computeDailyDigests(state, todayIso, appUrl) {
     roles: Array.from(dg.roles),
     itemCount: dg.items.length,
     message: [
-      '🔔 *REMINDER SOP SETLIST – RP*',
-      `Shalom ${dg.name},`,
+      `Shalom ${dg.name} 🙏`,
       '',
-      `Berikut ${dg.items.length > 1 ? dg.items.length + ' tahap' : 'tahap'} SOP yang perlu diperhatikan hari ini:`,
+      `Mengingatkan untuk persiapan pelayanan kita${dg.items.length > 1 ? ` (${dg.items.length} hal)` : ''}:`,
       '',
       dg.items.map((it, i) => `${i + 1}. ${it.text}`).join('\n\n'),
       '',
-      `Buka & tandai selesai di RP Digital Hub: ${appUrl}`,
+      `Selengkapnya cek di RP Digital Hub:`,
+      appUrl,
       'Tuhan Yesus memberkati 🙏'
     ].join('\n')
   }));
