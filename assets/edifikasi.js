@@ -464,7 +464,7 @@ function ezPickDay(schId, i) {
   if (tab.offsetLeft + tab.offsetWidth > tabs.scrollLeft + tabs.clientWidth || tab.offsetLeft < tabs.scrollLeft) tabs.scrollLeft = tab.offsetLeft - 20;
 }
 
-function renderEdifikasiTeaserHtml(sch, ed, editable) {
+function renderEdifikasiTeaserHtml(sch, ed, editable, opts = {}) {
   const pages = ezWeeklyPages(ed, sch);
   const missing = EZ_SECTIONS.filter(s => !ezSectionDone(ed, s));
   const id = escapeJsArg(sch.id);
@@ -476,7 +476,7 @@ function renderEdifikasiTeaserHtml(sch, ed, editable) {
     'Untuk tim': ezFilled(ed.teamHandout) || ezFilled(ed.teamDiscussion) ? 'Handout, diskusi, dan catatan teknis' : 'Dresscode',
     'Untuk WL': 'Konsep lagu, kerangka, dan contoh narasi'
   };
-  const prayer = ezPrayerPanelHtml(sch, ed);
+  const prayer = opts.prayer === false ? '' : ezPrayerPanelHtml(sch, ed);
   const lead = ezFilled(ed.subthemeDesc) ? ed.subthemeDesc : '';
   return `
     <section class="ez-week no-print">
@@ -491,7 +491,7 @@ function renderEdifikasiTeaserHtml(sch, ed, editable) {
         <nav class="ez-week-toc" aria-label="Isi materi">
           ${pages.filter(p => about[p.tab]).map(p => `<button onclick="openWeeklyEdifikasiReader('${id}','${p.tab}')"><span><strong>${p.tab}</strong><span>${ezE(about[p.tab])}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}
         </nav>
-        ${prayer ? `<div id="ezPrayerPanel" class="ez-week-prayer">${prayer}</div>` : ''}
+        ${prayer ? `<div id="ezPrayerPanel" class="ez-week-prayer">${prayer}</div>` : `<p class="ez-week-note">${(ed.weeklyPrayerGuide || []).length ? 'Tuntunan doa harian ada di tombol <strong>Doa minggu ini</strong>.' : ''}</p>`}
       </div>
       ${editable ? `<div class="ez-week-edit">
         <p>${missing.length ? `<strong>${EZ_SECTIONS.length - missing.length} dari ${EZ_SECTIONS.length} bagian terisi.</strong> Belum ada: ${missing.map(s => s.title.toLowerCase()).join(', ')}.` : '<strong>Semua bagian materi sudah terisi.</strong>'}</p>
