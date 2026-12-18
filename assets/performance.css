@@ -27,3 +27,52 @@ html.light .pf-opts input:checked + span { background: #E5B567; }
   .pf-row .pf-track i { height: 8px; }
   .pf-num { text-align: right; max-width: 190px; }
 }
+
+/* Kalender absensi dan ringkasan pribadi */
+.ab-cal, .ab-strip { --tugas: 229,181,103; --ibadah: 52,168,120; --absen: 229,72,77; }
+.ab-week, .ab-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ab-week span { text-align: center; font-size: 12px; font-weight: 700; color: var(--pf-mute); padding: 4px 0 8px; }
+.ab-day { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 4px 2px; border-radius: 10px; font-size: 16px; font-variant-numeric: tabular-nums; border: 1px solid transparent; }
+.ab-day b { font-weight: 700; }
+.pf .ab-day small { font-size: 11px; line-height: 1.2; text-align: center; color: inherit; }
+.ab-day.is-out { opacity: .35; font-size: 14px; }
+button.ab-day:hover { background-color: rgba(148,163,184,.18); }
+.ab-day.is-tugas, .ab-key.is-tugas { background: rgba(var(--tugas), .34); }
+.ab-day.is-ibadah, .ab-key.is-ibadah { background: rgba(var(--ibadah), .34); }
+.ab-day.is-absen, .ab-key.is-absen { background: rgba(var(--absen), .26); }
+.ab-day.is-isi, .ab-key.is-isi { border: 1.5px dashed var(--pf-bar); }
+.ab-day.is-isi.is-minor { border: 1px dashed var(--pf-line); }
+.ab-day.is-nanti { background: rgba(148,163,184,.1); color: var(--pf-mute); }
+.ab-day.is-today b { background: #E5484D; color: #fff; border-radius: 99px; min-width: 28px; padding: 2px 6px; }
+.ab-day[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--pf-bar); }
+.ab-day:focus-visible { outline: 2px solid var(--pf-bar); outline-offset: 3px; }
+.ab-contact { width: 8px; height: 8px; border-radius: 99px; background: #4C9BE8; display: inline-block; }
+.ab-day .ab-contact { position: absolute; top: 6px; right: 6px; }
+.ab-keys { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 14px; font-size: 12px; }
+.ab-keys span { display: inline-flex; align-items: center; gap: 6px; }
+.ab-key { width: 16px; height: 16px; border-radius: 5px; display: inline-block; }
+.ab-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.ab-strip .ab-day { min-height: 72px; font-size: 20px; }
+.ab-hero { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 28px; align-items: center; }
+.ab-ring { position: relative; width: 150px; height: 150px; }
+.ab-ring circle { fill: none; stroke-width: 11; }
+.ab-ring-bg { stroke: rgba(148,163,184,.2); }
+.ab-ring-on { stroke: var(--pf-bar); stroke-linecap: round; }
+.ab-ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ab-ring b { font-size: 32px; font-weight: 800; line-height: 1.1; }
+.ab-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.ab-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1024px) {
+  .ab-layout { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto 1fr; }
+  .ab-layout > #abPanel { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 767px) {
+  .ab-hero { grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; }
+  .ab-stats { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .ab-grid { gap: 3px; }
+  .ab-day { min-height: 46px; }
+  .pf .ab-grid .ab-day small { display: none; }
+  .ab-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

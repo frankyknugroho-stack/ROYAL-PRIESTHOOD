@@ -17,7 +17,7 @@ export default async function handler(req, res) {
     const cookie = buildSessionCookie(email);
     if (!cookie) return res.status(503).json({ success: false, message: 'Sesi login belum tersedia di server.' });
     res.setHeader('Set-Cookie', cookie);
-    return res.status(200).json({ success: true });
+    return res.status(200).json({ success: true, email });
   } catch {
     return res.status(502).json({ success: false, message: 'Google tidak dapat dihubungi. Coba lagi.' });
   }

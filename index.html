@@ -38,10 +38,10 @@
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
-  <link rel="stylesheet" href="assets/performance.css?v=1" />
-  <script src="assets/performance.js?v=3"></script>
+  <link rel="stylesheet" href="assets/performance.css?v=2" />
+  <script src="assets/performance.js?v=4"></script>
   <script src="assets/events.js?v=1"></script>
-  <script src="assets/absensi.js?v=2"></script>
+  <script src="assets/absensi.js?v=3"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <style>
     :root {
@@ -570,7 +570,8 @@ function ensureBrandBannerSet() {
   <!-- TIER 2: DEDICATED FULL-WIDTH MENU BAR (ALWAYS UNDER LOGO) -->
   <nav id="appMainNavBar" class="w-full border-t border-white/[0.08] bg-black/35 backdrop-blur-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-8 py-1.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
-      <button data-nav="schedule" onclick="navigateTo('schedule')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SCHEDULE</button>
+      <button data-nav="weekly" onclick="navigateTo('weekly')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">MY DASHBOARD</button>
+        <button data-nav="schedule" onclick="navigateTo('schedule')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SCHEDULE</button>
       <button data-nav="setlist" onclick="navigateTo('setlist')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SETLIST</button>
       <button data-nav="rundown" onclick="navigateTo('rundown')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SERVICE RUNDOWN</button>
       <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
@@ -630,6 +631,10 @@ function ensureBrandBannerSet() {
 
       <!-- Nav Links -->
       <div id="mobileDrawerNavLinks" class="space-y-1">
+        <button onclick="navigateTo('weekly'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+          <span>MY DASHBOARD</span>
+          <span class="text-xs opacity-50">→</span>
+        </button>
         <button onclick="navigateTo('schedule'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
           <span>SCHEDULE</span>
           <span class="text-xs opacity-50">→</span>
@@ -3168,7 +3173,7 @@ let __isSendingPresence = false;
 
 function formatPresenceTabLabel(tabName) {
   const map = {
-    weekly: '📖 Edifikasi Mingguan',
+    weekly: 'My Dashboard',
     schedule: '📅 Schedule',
     setlist: '🎵 Setlist',
     rundown: '⏱️ Service Rundown',
@@ -4136,6 +4141,7 @@ function renderNavigationMenu() {
       <div id="navScrollWrap" class="nav-scroll-wrap relative max-w-7xl mx-auto">
       <button type="button" data-nav-arrow="-1" onclick="scrollNavMenu(-1)" class="nav-scroll-arrow left-1.5" aria-label="Geser menu ke kiri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div id="navScroller" onscroll="updateNavScrollHint()" class="px-4 sm:px-8 py-1.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
+        <button data-nav="weekly" onclick="navigateTo('weekly')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">MY DASHBOARD</button>
         <button data-nav="schedule" onclick="navigateTo('schedule')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SCHEDULE</button>
         <button data-nav="setlist" onclick="navigateTo('setlist')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SETLIST</button>
         <button data-nav="rundown" onclick="navigateTo('rundown')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SERVICE RUNDOWN</button>
@@ -4155,6 +4161,10 @@ function renderNavigationMenu() {
 
   if (drawerNav) {
     drawerNav.innerHTML = `
+      <button onclick="navigateTo('weekly'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+        <span>MY DASHBOARD</span>
+        <span class="text-xs opacity-50">→</span>
+      </button>
       <button onclick="navigateTo('schedule'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
         <span>SCHEDULE</span>
         <span class="text-xs opacity-50">→</span>
@@ -5971,6 +5981,8 @@ function renderTopPersonalSection() {
         </div>
       </div>
     </section>
+
+    ${isLogged ? abMySummaryHtml(isoDate(new Date()).slice(0, 7), true) : ''}
 
     ${evInviteSectionHtml(allDuties)}
 

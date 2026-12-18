@@ -4,10 +4,10 @@
  *   - v2/absensi/contacts.json  { contacts: [], memberContacts: { [idAnggota]: idContact } }
  *   - v2/absensi/YYYY-MM.json   { entries: { [idAnggota]: { ibadah: { [tanggal]: {slots, note} }, contact: { [tanggal]: {...} } } } }
  * Tiap permintaan mengubah satu isian saja dan ditulis bersyarat (ETag), jadi isian bersamaan tidak saling menimpa.
- * Wajib sesi yang diverifikasi Google: anggota untuk dirinya, ketua tim untuk timnya, RPM untuk semua.
+ * Wajib sesi yang diverifikasi Google. Mengisi hanya untuk diri sendiri; ketua tim membaca timnya, RPM membaca semua.
  */
 import crypto from 'crypto';
-import { readSessionEmail } from './_session.js';
+import { readSessionEmail, renewSession } from './_session.js';
 
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const CONTACTS_KEY = 'v2/absensi/contacts.json';
@@ -103,27 +103,32 @@ async function run(body, access, email, store) {
   const { op } = body;
   const at = new Date().toISOString();
   const target = () => {
-    const id = String(body.memberId || access.me?.id || '');
-    if (!access.ids.has(id)) throw new Fail(403, 'ROLE', 'Anda hanya bisa mengisi untuk diri sendiri atau anggota tim Anda.');
-    return id;
+    if (!access.me) throw new Fail(403, 'MEMBER', 'Akun ini belum ada di RP TEAM. Minta RPM menambahkan email Anda.');
+    if (body.memberId && body.memberId !== access.me.id) throw new Fail(403, 'ROLE', 'Absensi hanya bisa diisi untuk diri sendiri.');
+    return access.me.id;
   };
 
-  if (op === 'ibadah' || op === 'contact') {
-    const id = target(), date = checkDate(body.date);
-    let rec;
-    if (op === 'ibadah') rec = { slots: cleanSlots(body.slots), by: email, at };
-    else if (!body.remove) {
-      if (!['hadir', 'absen'].includes(body.status)) throw new Fail(400, 'INPUT', 'Pilih hadir atau tidak hadir.');
+  // Satu tanggal sekaligus. slots / contact: null mengosongkan isian, tidak dikirim berarti tidak diubah
+  if (op === 'hari') {
+    const id = target(), date = checkDate(body.date), next = {};
+    if (body.slots !== undefined) next.ibadah = body.slots && { slots: cleanSlots(body.slots), by: email, at };
+    if (body.contact === null) next.contact = null;
+    else if (body.contact !== undefined) {
+      const { status, note } = body.contact;
+      if (!['hadir', 'absen'].includes(status)) throw new Fail(400, 'INPUT', 'Pilih hadir atau tidak hadir.');
       const { data } = await store.read(CONTACTS_KEY);
       const c = data && resolveContact(data, data.memberContacts?.[id]);
       if (!c) throw new Fail(400, 'CONTACT', 'Pilih Contact-nya dulu.');
-      rec = { c: c.id, status: body.status, note: text(body.note, 200), by: email, at };
+      next.contact = { c: c.id, status, note: text(note, 200), by: email, at };
     }
+    if (!Object.keys(next).length) throw new Fail(400, 'INPUT', 'Belum ada yang diisi.');
     const mk = date.slice(0, 7);
     await store.update(monthKeyPath(mk), { monthKey: mk, entries: {} }, d => {
       const e = d.entries[id] = d.entries[id] || {};
-      const box = e[op] = e[op] || {};
-      if (rec) box[date] = rec; else delete box[date];
+      Object.entries(next).forEach(([kind, rec]) => {
+        const box = e[kind] = e[kind] || {};
+        if (rec) box[date] = rec; else delete box[date];
+      });
     });
     return;
   }
@@ -182,7 +187,9 @@ export default async function handler(req, res) {
     if (req.method !== 'GET' && req.method !== 'POST') throw new Fail(405, 'METHOD', 'Method Not Allowed');
     const email = lower(readSessionEmail(req));
     if (!email) throw new Fail(401, 'LOGIN', 'Masuk dengan Google dulu untuk membuka absensi.');
+    renewSession(req, res, email);
     const body = req.method === 'POST' ? (typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {}) : {};
+    if (body.as && lower(body.as) !== email) throw new Fail(401, 'LOGIN', 'Masuk dengan Google dulu untuk membuka absensi.');
     const month = String((req.method === 'GET' ? req.query?.month : body.month) || '');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Fail(400, 'INPUT', 'Bulan tidak valid.');
     const store = await createStore();

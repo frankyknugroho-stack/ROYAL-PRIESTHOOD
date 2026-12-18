@@ -37,6 +37,13 @@ export function readSessionEmail(req, now = Date.now()) {
   } catch { return ''; }
 }
 
+// Sesi diperpanjang selama dipakai, jadi pengguna aktif tidak perlu konfirmasi ulang
+export function renewSession(req, res, email) {
+  const body = new RegExp(`(?:^|;\\s*)${COOKIE}=([^.;]+)`).exec(req.headers?.cookie || '')?.[1];
+  const { exp } = JSON.parse(Buffer.from(body, 'base64url').toString());
+  if (exp - Date.now() / 1000 < MAX_AGE - 86400) res.setHeader('Set-Cookie', buildSessionCookie(email));
+}
+
 // Token harus diterbitkan untuk app ini (aud), bukan sekadar token Google yang sah
 export async function verifyGoogleAccessToken(token) {
   const r = await fetch('https://oauth2.googleapis.com/tokeninfo', {
