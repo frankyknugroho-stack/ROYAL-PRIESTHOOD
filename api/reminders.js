@@ -89,8 +89,11 @@ function computeDailyDigests(state, todayIso, appUrl) {
 
   // Kelompokkan jadwal Minggu dalam jendela H-12..H menjadi unit setlist
   const units = new Map();
+  // Event non-ibadah tidak punya setlist; aturannya sama dengan isGathering di assets/events.js
+  const isGathering = s => s.isService === undefined ? ['EVENT', 'ROYAL PRIESTHOOD GATHERING', 'ROYAL PRIESTHOOD FELLOWSHIP', 'WL MEETING', 'OTHER'].includes(s.weekLabel) : s.isService === false;
   (state.schedules || []).forEach(sch => {
     const d = isoToDate(sch.date);
+    if (isGathering(sch)) return;
     if (!d || d.getUTCDay() !== 0) return;
     const diff = dayDiff(today, d);
     if (diff < -12 || diff > 0) return;

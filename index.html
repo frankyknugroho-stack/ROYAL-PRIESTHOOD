@@ -36,11 +36,12 @@
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=8"></script>
-  <script src="assets/schedule-poster.js?v=2"></script>
+  <script src="assets/edifikasi.js?v=9"></script>
+  <script src="assets/schedule-poster.js?v=3"></script>
   <link rel="stylesheet" href="assets/performance.css?v=1" />
-  <script src="assets/performance.js?v=2"></script>
-  <script src="assets/absensi.js?v=1"></script>
+  <script src="assets/performance.js?v=3"></script>
+  <script src="assets/events.js?v=1"></script>
+  <script src="assets/absensi.js?v=2"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <style>
     :root {
@@ -5861,7 +5862,8 @@ function renderTopPersonalSection() {
   const isLogged = !!(u && u.isLoggedIn && u.email);
   const nick = isLogged ? (u.nickname || (u.name ? u.name.split(' ')[0] : 'Pelayan')) : 'Tamu';
   const roleName = getRoleDisplayName(u.role);
-  const myDuties = isLogged ? getUserAssignments(u) : [];
+  const allDuties = isLogged ? getUserAssignments(u) : [];
+  const myDuties = allDuties.filter(d => !isGathering(d.schedule));
   const theme = APP_STATE.monthlyTheme || {};
   const myMember = (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === (u.email || '').toLowerCase());
   const userPositionsText = (myMember?.positions || []).join(', ') || (u.role === 'RPM' ? 'Royal Priesthood Manager / WL' : roleName);
@@ -5969,6 +5971,8 @@ function renderTopPersonalSection() {
         </div>
       </div>
     </section>
+
+    ${evInviteSectionHtml(allDuties)}
 
     <!-- 2. MY DUTIES SECTION (IMMEDIATELY BELOW GREETING) -->
     <section class="space-y-3.5">
@@ -6527,7 +6531,7 @@ function isAfternoonSession(s) {
 function findScheduleForPlan(plan, sameDay = null) {
   const list = sameDay || (APP_STATE.schedules || []).filter(s => s.date === plan.date);
   return list.find(s => {
-    if (s.date !== plan.date) return false;
+    if (s.date !== plan.date || isGathering(s)) return false;
     if (plan.category === 'PRAYER') return s.branchId === plan.branchId;
     if (plan.category === 'HOLIDAY') return !String(s.branchId).startsWith('doa');
     if (s.branchId !== plan.branchId) return plan.slot === 'cw' && /gabungan/i.test(s.sessionName || '');
@@ -6543,9 +6547,10 @@ function getOpenPlans(mk, { includePast = false, includeSkipped = false } = {}) 
 }
 
 function getScheduleKind(s) {
+  if (isGathering(s)) return 'event';
   if (String(s.branchId).startsWith('doa') || s.category === 'PRAYER') return 'pray';
   if (s.category === 'HOLIDAY' || /NATAL|HARI RAYA|PASKAH/i.test(s.weekLabel || '')) return 'holy';
-  if (/KHUSUS|EVENT/i.test(s.weekLabel || '')) return 'event';
+  if (/KHUSUS/i.test(s.weekLabel || '') || evIsEventType(s.weekLabel)) return 'event';
   return 'sun';
 }
 
@@ -6801,6 +6806,7 @@ function renderMyMonthDutyHtml(mk, today) {
   const mine = (APP_STATE.schedules || []).filter(s => String(s.date || '').startsWith(mk))
     .map(s => ({ s, pos: getMyPositions(s) })).filter(x => x.pos.length)
     .sort((a, b) => (a.s.date + a.s.time).localeCompare(b.s.date + b.s.time));
+  const events = mine.filter(x => isGathering(x.s)).length, duties = mine.length - events;
   const next = mine.find(x => x.s.date >= today);
   const dates = [...new Set(mine.map(x => x.s.date))];
   return `
@@ -6808,8 +6814,8 @@ function renderMyMonthDutyHtml(mk, today) {
       <div class="flex items-center gap-3 min-w-0 flex-1 basis-64">
         ${myAvatarHtml('w-9 h-9 text-xs')}
         <div class="min-w-0">
-          <div class="font-bold">${mine.length ? `Anda melayani ${mine.length} ibadah di ${monthName}` : `Belum ada tugas untuk Anda di ${monthName}`}</div>
-          ${next ? `<div class="opacity-80">Terdekat: ${RP_DAY_NAMES[parseIsoDate(next.s.date).getDay()]}, ${getIndonesianDateLabel(next.s.date).replace(/ \d{4}$/, '')}, ${escapeHtml(getBranchShortName(next.s.branchId))} ${escapeHtml(next.s.time || '')} (${escapeHtml(next.pos.join(', '))})</div>` : ''}
+          <div class="font-bold">${mine.length ? `Anda ${[duties ? `melayani ${duties} ibadah` : '', events ? `diundang ke ${events} event` : ''].filter(Boolean).join(' dan ')} di ${monthName}` : `Belum ada tugas untuk Anda di ${monthName}`}</div>
+          ${next ? `<div class="opacity-80">Terdekat: ${RP_DAY_NAMES[parseIsoDate(next.s.date).getDay()]}, ${getIndonesianDateLabel(next.s.date).replace(/ \d{4}$/, '')}, ${escapeHtml(getBranchShortName(next.s.branchId))} ${escapeHtml(next.s.time || '')} (${escapeHtml(isGathering(next.s) ? next.s.sessionName : next.pos.join(', '))})</div>` : ''}
         </div>
       </div>
       ${dates.length ? `<div class="flex flex-wrap gap-1.5" role="group" aria-label="Tanggal tugas Anda">${dates.map(d => `<button type="button" onclick="selectCalendarDate('${d}')" aria-label="Lihat tugas ${getIndonesianDateLabel(d)}" class="min-w-[36px] h-9 px-2.5 rounded-full text-sm font-bold ${d < today ? 'bg-white/10 opacity-70' : 'bg-rpGold text-[#090C11]'}">${Number(d.slice(8))}</button>`).join('')}</div>` : ''}
@@ -6829,7 +6835,7 @@ function renderScheduleFoldHtml(key, title, summary, body) {
 
 function renderCalendarLegendHtml() {
   const item = (cls, text) => `<span class="inline-flex items-center gap-1.5"><i class="rp-dot ${cls}"></i>${text}</span>`;
-  return `<div class="flex flex-wrap gap-x-4 gap-y-1.5 px-1 pt-3 text-xs opacity-80">${item('', 'Ibadah Minggu')}${item('rp-ev-pray', 'Doa')}${item('rp-ev-holy', 'Hari raya')}${item('rp-ev-event', 'Khusus / event')}${item('is-plan', 'Rutin, belum dibuat')}${getMyAssignedNames().length ? item('is-me', 'Tugas saya') : ''}</div>`;
+  return `<div class="flex flex-wrap gap-x-4 gap-y-1.5 px-1 pt-3 text-xs opacity-80">${item('', 'Ibadah Minggu')}${item('rp-ev-pray', 'Doa')}${item('rp-ev-holy', 'Hari raya')}${item('rp-ev-event', 'Khusus / event')}${item('is-plan', 'Rutin, belum dibuat')}${getMyAssignedNames().length ? item('is-me', 'Tugas / undangan saya') : ''}</div>`;
 }
 
 function renderCalendarMonthHtml(mk, days, selected, today) {
@@ -6844,14 +6850,14 @@ function renderCalendarMonthHtml(mk, days, selected, today) {
     const d = iso.startsWith(mk) ? days[iso] : null;
     const evs = [];
     if (d?.holiday) evs.push({ kind: 'holy', cls: 'is-mark', text: d.holiday.short });
-    d?.sessions.forEach(s => evs.push({ kind: getScheduleKind(s), cls: getMyPositions(s).length ? 'is-mine' : '', id: s.id, text: `${String(s.time || '').split(/[ &]/)[0]} ${getBranchShortName(s.branchId)}` }));
+    d?.sessions.forEach(s => evs.push({ kind: getScheduleKind(s), cls: getMyPositions(s).length ? 'is-mine' : '', id: s.id, text: `${String(s.time || '').split(/[ &]/)[0]} ${isGathering(s) ? s.sessionName : getBranchShortName(s.branchId)}` }));
     d?.plans.forEach(p => evs.push({ kind: getScheduleKind(p), cls: 'is-plan', text: `${p.time.split(' ')[0]} ${getBranchShortName(p.branchId)}` }));
     const shown = evs.length > MAX + 1 ? evs.slice(0, MAX) : evs;
     const dt = parseIsoDate(iso);
     const mine = evs.some(e => e.cls === 'is-mine');
     const count = (d?.sessions.length || 0) + (d?.plans.length || 0);
     cells += `
-      <button type="button" onclick="selectCalendarDate('${iso}', event)" aria-label="${RP_DAY_NAMES[dt.getDay()]}, ${getIndonesianDateLabel(iso)}${d?.holiday ? ', ' + d.holiday.short : ''}${count ? `, ${count} acara` : ''}${mine ? ', Anda bertugas' : ''}" ${iso === selected ? 'aria-current="date"' : ''} class="rp-cal-cell ${d || iso.startsWith(mk) ? '' : 'is-out'} ${iso === selected ? 'is-selected' : ''}">
+      <button type="button" onclick="selectCalendarDate('${iso}', event)" aria-label="${RP_DAY_NAMES[dt.getDay()]}, ${getIndonesianDateLabel(iso)}${d?.holiday ? ', ' + d.holiday.short : ''}${count ? `, ${count} acara` : ''}${mine ? ', ada tugas atau undangan Anda' : ''}" ${iso === selected ? 'aria-current="date"' : ''} class="rp-cal-cell ${d || iso.startsWith(mk) ? '' : 'is-out'} ${iso === selected ? 'is-selected' : ''}">
         <span class="rp-cal-top">${mine ? myAvatarHtml('rp-cal-me') : ''}<span class="rp-cal-num ${iso === today ? 'is-today' : ''}">${dt.getDate()}</span></span>
         ${shown.map(e => `<span class="rp-ev rp-ev-${e.kind} ${e.cls}" ${e.id ? `data-sch="${escapeHtml(e.id)}"` : ''}>${escapeHtml(e.text)}</span>`).join('')}
         ${evs.length > shown.length ? `<span class="rp-ev is-more" style="background:none">+${evs.length - shown.length} lagi</span>` : ''}
@@ -6876,7 +6882,7 @@ function renderCalendarYearHtml(year, today) {
       const ev = day && (day.sessions[0] || day.plans[0]);
       const kind = day?.holiday ? 'holy' : (ev ? getScheduleKind(ev) : '');
       const mine = !!day?.sessions.some(s => getMyPositions(s).length);
-      cells += `<button type="button" onclick="selectCalendarDate('${iso}')" aria-label="${getIndonesianDateLabel(iso)}${mine ? ', Anda bertugas' : ''}" class="${mine ? 'is-mine' : ''} ${kind ? `has-ev rp-ev-${kind}` : ''} ${kind && !day.sessions.length && !day.holiday ? 'is-plan' : ''} ${iso === today ? 'is-today' : ''}">${d}</button>`;
+      cells += `<button type="button" onclick="selectCalendarDate('${iso}')" aria-label="${getIndonesianDateLabel(iso)}${mine ? ', ada tugas atau undangan Anda' : ''}" class="${mine ? 'is-mine' : ''} ${kind ? `has-ev rp-ev-${kind}` : ''} ${kind && !day.sessions.length && !day.holiday ? 'is-plan' : ''} ${iso === today ? 'is-today' : ''}">${d}</button>`;
     }
     const theme = getThemeForMonth(mk);
     return `
@@ -6905,7 +6911,7 @@ function renderCalendarDayHtml(iso, d) {
         <div class="text-sm opacity-75">${RP_DAY_NAMES[dt.getDay()]}</div>
         <h3 class="text-xl font-bold">${getIndonesianDateLabel(iso)}</h3>
         ${d.holiday ? `<div class="mt-1.5 inline-block rp-ev rp-ev-holy is-mark">${escapeHtml(d.holiday.short)}</div>` : ''}
-        ${slide ? `<p class="text-sm mt-1.5 opacity-85">${escapeHtml(slide.subtheme || '')}</p>` : ''}
+        ${slide && !(d.sessions.length && !d.plans.length && d.sessions.every(isGathering)) ? `<p class="text-sm mt-1.5 opacity-85">${escapeHtml(slide.subtheme || '')}</p>` : ''}
       </div>
       <div class="space-y-2">
         ${d.sessions.map(s => renderScheduleRowHtml(s, 'day', d.sessions.length === 1)).join('')}
@@ -6922,7 +6928,7 @@ function renderCalendarDayHtml(iso, d) {
               </div>` : ''}
             </div>
           </div>`).join('')}
-        ${empty ? '<p class="text-sm opacity-75 py-2">Tidak ada ibadah pada tanggal ini.</p>' : ''}
+        ${empty ? '<p class="text-sm opacity-75 py-2">Tidak ada ibadah atau event pada tanggal ini.</p>' : ''}
         ${hidden.map(p => `<div class="flex items-center justify-between gap-2 text-xs"><span class="opacity-75">${escapeHtml(getBranchShortName(p.branchId))} ${escapeHtml(p.time)} ditiadakan</span><button onclick="setPlannedServiceHidden('${p.key}', false)" class="underline font-bold">Pulihkan</button></div>`).join('')}
       </div>
       ${rpm || d.sessions.length ? `<div class="flex flex-wrap gap-2 pt-1">
@@ -6952,10 +6958,12 @@ function renderScheduleRowHtml(sch, scope, defOpen = false) {
       <button type="button" data-sl-toggle onclick="toggleSlSection('${escapeJsArg(key)}', ${defOpen}, event)" class="w-full flex items-center gap-3 p-3 text-left hover:bg-white/[0.06]">
         <span class="rp-bar rp-ev-${getScheduleKind(sch)}"></span>
         <span class="min-w-0 flex-1 text-sm">
-          <span class="block font-bold">${escapeHtml(getBranchShortName(sch.branchId))} <span class="font-semibold opacity-75">${escapeHtml(sch.time || '')}</span></span>
+          ${isGathering(sch) ? `<span class="block font-bold" style="overflow-wrap:anywhere">${escapeHtml(sch.sessionName)}</span>
+          <span class="block opacity-80">${escapeHtml(getBranchShortName(sch.branchId))} ${escapeHtml(sch.time || '')}</span>
+          <span class="block text-xs opacity-75">Event, ${evInvited(sch).length} orang diundang</span>` : `<span class="block font-bold">${escapeHtml(getBranchShortName(sch.branchId))} <span class="font-semibold opacity-75">${escapeHtml(sch.time || '')}</span></span>
           <span class="block opacity-80 truncate">${escapeHtml(String(sch.sessionName || '').replace(/\s*\([\d.& ]+WIB\)$/, ''))}</span>
-          <span class="block text-xs opacity-75 truncate">${wl ? `WL ${escapeHtml(wl)}` : 'Tim belum diplot'}</span>
-          ${myPos.length ? `<span class="flex items-center gap-1.5 mt-1.5 text-xs font-bold text-rpGold">${myAvatarHtml('w-6 h-6 text-xs')}<span>Anda: ${escapeHtml(myPos.join(', '))}</span></span>` : ''}
+          <span class="block text-xs opacity-75 truncate">${wl ? `WL ${escapeHtml(wl)}` : 'Tim belum diplot'}</span>`}
+          ${myPos.length ? `<span class="flex items-center gap-1.5 mt-1.5 text-xs font-bold text-rpGold">${myAvatarHtml('w-6 h-6 text-xs')}<span>${isGathering(sch) ? 'Anda diundang' : `Anda: ${escapeHtml(myPos.join(', '))}`}</span></span>` : ''}
         </span>
         ${slChevronHtml(key, defOpen)}
       </button>
@@ -6964,6 +6972,7 @@ function renderScheduleRowHtml(sch, scope, defOpen = false) {
 }
 
 function renderScheduleSessionBody(sch) {
+  if (isGathering(sch)) return evSessionBody(sch);
   const id = escapeJsArg(sch.id);
   const rpm = isRPM();
   const lines = (APP_STATE.servicePositions || []).filter(p => p !== 'Service Coordinator').map(pos => {
@@ -7139,8 +7148,8 @@ function buildPositionMultiSelectRows(assignmentsObj = {}) {
     }).join('');
 
     return `
-      <div class="apple-card-soft p-3 space-y-1.5">
-        <div class="text-xs font-bold text-rpGold">${pos}</div>
+      <div class="apple-card-soft p-3 space-y-1.5" data-pos="${escapeHtml(pos)}">
+        ${evPosHeadHtml(pos)}
         <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">${pillsHtml}</div>
       </div>`;
   }).join('');
@@ -7166,8 +7175,8 @@ function confirmDeleteScheduleSession(schId) {
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
   const label = `${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})`;
   openConfirmActionModal(
-    '⚠️ Hapus Jadwal Pelayanan',
-    `Apakah Anda yakin ingin menghapus jadwal <strong>${escapeHtml(label)}</strong>?<br><span class="text-xs opacity-80">Setlist dan Rundown yang terkait dengan sesi ini juga akan ikut terhapus.</span>`,
+    isGathering(sch) ? 'Hapus event' : '⚠️ Hapus Jadwal Pelayanan',
+    isGathering(sch) ? `Yakin ingin menghapus event <strong>${escapeHtml(sch.sessionName)}</strong>, ${escapeHtml(label)}?` : `Apakah Anda yakin ingin menghapus jadwal <strong>${escapeHtml(label)}</strong>?<br><span class="text-xs opacity-80">Setlist dan Rundown yang terkait dengan sesi ini juga akan ikut terhapus.</span>`,
     () => {
       APP_STATE.schedules = (APP_STATE.schedules || []).filter(s => s.id !== schId);
       if (APP_STATE.setlists) delete APP_STATE.setlists[schId];
@@ -7182,7 +7191,7 @@ function confirmDeleteScheduleSession(schId) {
       if (APP_STATE.selectedRundownScheduleId === schId) APP_STATE.selectedRundownScheduleId = fallbackId;
       saveState();
       renderCurrentView();
-      showToast('Jadwal pelayanan berhasil dihapus.');
+      showToast(isGathering(sch) ? 'Event berhasil dihapus.' : 'Jadwal pelayanan berhasil dihapus.');
     },
     'Ya, Hapus Jadwal'
   );
@@ -7212,6 +7221,10 @@ function confirmDeleteSwapRequest(swapId) {
 }
 
 function applyPresetSession(type) {
+  const label = document.getElementById('sessWeek');
+  if (type === 'doa-selasa') label.value = 'DOA MALAM';
+  else if (evIsEventType(label.value) || label.value === 'DOA MALAM') label.value = getDefaultWeekLabel(document.getElementById('sessDate').value || isoDate(new Date()));
+  evSetMode(true);
   if (type === 'doa-selasa') {
     const brSel = document.getElementById('sessBranch');
     if (brSel) brSel.value = 'doa-selasa';
@@ -7241,7 +7254,7 @@ async function openNewSessionModal(dateIso) {
   const defDate = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : isoDate(new Date());
   const defLabel = getDefaultWeekLabel(defDate);
   const branchOpts = getScheduleBranches().map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-  openModal('Buat Jadwal / Sesi Ibadah Baru', `
+  openModal('Buat Jadwal Ibadah atau Event', `
     <div class="space-y-4 text-xs sm:text-sm">
       <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
@@ -7261,10 +7274,10 @@ async function openNewSessionModal(dateIso) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Tanggal (Calendar Picker)</label>
-          <input id="sessDate" type="date" value="${defDate}" onchange="if (this.value) document.getElementById('sessWeek').value = getDefaultWeekLabel(this.value)" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="sessDate" type="date" value="${defDate}" onchange="if (this.value && evFormIsService()) document.getElementById('sessWeek').value = getDefaultWeekLabel(this.value)" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Jam Ibadah (Pilih / Manual)</label>
+          <label class="block text-xs font-semibold mb-1">${evBoth('Jam Ibadah (Pilih / Manual)', 'Jam acara')}</label>
           <input id="sessTime" list="presetTimesList" type="text" value="08.00 WIB" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
           <datalist id="presetTimesList">
             <option value="08.00 WIB"></option>
@@ -7281,37 +7294,25 @@ async function openNewSessionModal(dateIso) {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold mb-1">Nama Sesi / Ibadah</label>
-          <input id="sessName" type="text" placeholder="Contoh: Ibadah Raya 1 atau Doa Malam Selasa" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Jenis / Label</label>
-          <select id="sessWeek" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">
-            ${['WEEK 1', 'WEEK 2', 'WEEK 3', 'WEEK 4', 'WEEK 5', 'KHUSUS', 'EVENT', 'HARI RAYA', 'NATAL', 'DOA MALAM', 'DOA PAGI'].map(w => `<option value="${w}" ${w === defLabel ? 'selected' : ''}>${w}</option>`).join('')}
-          </select>
-        </div>
-      </div>
+      ${evTypeFieldsHtml(defLabel, true)}
+      ${evNameAndNoteHtml({}, 'name')}
 
       <div>
-        <label class="block text-xs font-semibold mb-1.5">Pilih Tim yang Bertugas (Satu per Satu dari Database Tim)</label>
+        ${evTeamHeadHtml()}
         <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-          ${buildPositionMultiSelectRows({})}
+          ${buildPositionMultiSelectRows({})}${evOthersRowHtml({})}
         </div>
       </div>
 
-      <div>
-        <label class="block text-xs font-semibold mb-1">Catatan Jadwal Latihan (Rehearsal)</label>
-        <input id="sessRehearsal" type="text" placeholder="Contoh: Kamis 19.00 WIB di Ruang Ibadah Putat" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-      </div>
+      ${evNameAndNoteHtml({}, 'note')}
 
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
-        <button onclick="saveNewSession()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Jadwal Sesi</button>
+        <button onclick="saveNewSession()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan Jadwal</button>
       </div>
     </div>
   `);
+  evInitForm();
 }
 
 function formatIndoDate(isoStr) {
@@ -7330,58 +7331,55 @@ async function saveNewSession() {
   if (!dateVal) return showToast('Tanggal wajib diisi.');
   const timeVal = document.getElementById('sessTime').value.trim() || '08.00 WIB';
   const branchId = document.getElementById('sessBranch').value;
-  const sessName = document.getElementById('sessName').value.trim() || `Ibadah (${timeVal})`;
-  const weekLabel = document.getElementById('sessWeek').value;
-  const rehearsalNote = document.getElementById('sessRehearsal').value.trim();
-  const assignments = collectPositionMultiSelectRows();
+  const form = evReadForm();
+  if (!form) return;
+  const sessName = form.sessionName || `Ibadah (${timeVal})`;
 
   if (!await ensureServiceMonthLoaded(dateVal.slice(0, 7))) return;
-  trackAuditEvent('schedule', 'Buat jadwal ibadah baru', `${sessName} (${dateVal})`);
+  trackAuditEvent('schedule', form.isService ? 'Buat jadwal ibadah baru' : 'Buat event baru', `${sessName} (${dateVal})`);
 
   APP_STATE.schedules.push({
     id: 'sch-' + Date.now(),
     weekId: dateVal,
-    weekLabel,
     date: dateVal,
     dateLabel: formatIndoDate(dateVal),
     branchId,
-    sessionName: sessName,
     time: timeVal,
-    rehearsalNote,
     dresscodePalette: '',
     dresscodeNote: '',
     dresscodeImages: [],
-    assignments
+    ...form,
+    sessionName: sessName
   });
   saveState();
   closeModal();
   goToCalendarMonth(dateVal.slice(0, 7), dateVal);
   renderCurrentView();
-  showToast(`Sesi "${sessName}" berhasil ditambahkan.`);
+  showToast(`"${sessName}" berhasil ditambahkan.`);
 }
 
 function openEditScheduleModal(schId) {
   const sch = APP_STATE.schedules.find(s => s.id === schId);
   if (!sch) return;
-  openModal(`Edit Formasi — ${sch.dateLabel} (${sch.sessionName})`, `
+  openModal(`${isGathering(sch) ? 'Edit Event' : 'Edit Formasi'} — ${sch.dateLabel} (${sch.sessionName})`, `
     <div class="space-y-4 text-xs sm:text-sm">
+      ${evTypeFieldsHtml(sch.weekLabel, !isGathering(sch))}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        ${evNameAndNoteHtml(sch, 'name')}
         <div>
-          <label class="block text-xs font-semibold mb-1">Jam Ibadah</label>
-          <input id="editSessTime" type="text" value="${sch.time}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold mb-1">Catatan Latihan (Rehearsal)</label>
-          <input id="editSessRehearsal" type="text" value="${sch.rehearsalNote || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <label for="editSessTime" class="block text-xs font-semibold mb-1">Jam</label>
+          <input id="editSessTime" type="text" value="${escapeHtml(sch.time || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
       </div>
 
       <div>
-        <label class="block text-xs font-semibold mb-1.5">Formasi Tim (Pilih Satu per Satu)</label>
+        ${evTeamHeadHtml()}
         <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-          ${buildPositionMultiSelectRows(sch.assignments || {})}
+          ${buildPositionMultiSelectRows(sch.assignments || {})}${evOthersRowHtml(sch.assignments)}
         </div>
       </div>
+
+      ${evNameAndNoteHtml(sch, 'note')}
 
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
@@ -7389,18 +7387,20 @@ function openEditScheduleModal(schId) {
       </div>
     </div>
   `);
+  evInitForm();
 }
 
 function saveEditedSchedule(schId) {
   const sch = APP_STATE.schedules.find(s => s.id === schId);
   if (!sch) return;
+  const form = evReadForm();
+  if (!form) return;
   sch.time = document.getElementById('editSessTime').value.trim() || sch.time;
-  sch.rehearsalNote = document.getElementById('editSessRehearsal').value.trim();
-  sch.assignments = collectPositionMultiSelectRows();
+  Object.assign(sch, form, { sessionName: form.sessionName || sch.sessionName });
   saveState();
   closeModal();
   renderCurrentView();
-  showToast('Formasi jadwal berhasil diperbarui.');
+  showToast(isGathering(sch) ? 'Event berhasil diperbarui.' : 'Formasi jadwal berhasil diperbarui.');
 }
 
 const CS_RP_WHATSAPP_NUMBER = '6281340538536';
@@ -7582,7 +7582,7 @@ function openSwapModal(defaultSchId = '') {
 
   const reqOpts = members.map(m => `<option value="${m.nickname}" ${m.nickname === defaultReq ? 'selected' : ''}>${m.nickname} (${m.fullName})</option>`).join('');
   const repOpts = members.map(m => `<option value="${m.nickname}" ${m.nickname === defaultRep ? 'selected' : ''}>${m.nickname} (${m.fullName})</option>`).join('');
-  const schOpts = APP_STATE.schedules.map(s => {
+  const schOpts = getServiceSchedules().map(s => {
     const br = APP_STATE.branches.find(b => b.id === s.branchId);
     const brLabel = br ? `${br.shortName} • ` : '';
     return `<option value="${s.id}" ${s.id === defaultSchId ? 'selected' : ''}>${s.dateLabel} — ${brLabel}${s.sessionName}</option>`;
@@ -7748,8 +7748,9 @@ function verifySwapRequest(swapId, status) {
 }
 
 function shareScheduleWhatsApp(dateIso) {
-  const list = APP_STATE.schedules.filter(s => s.date === dateIso);
-  if (!list.length) return;
+  const day = APP_STATE.schedules.filter(s => s.date === dateIso), events = day.filter(isGathering).map(evShareText).join('\n');
+  const list = day.filter(s => !isGathering(s));
+  if (!list.length) return events && window.open(`https://wa.me/?text=${encodeURIComponent(events)}`, '_blank', 'noopener,noreferrer');
   const dateLabel = list[0].dateLabel;
   let txt = `*ROYAL PRIESTHOOD Digital HUB — JADWAL PELAYANAN (${dateLabel})*\nTema: *${getThemeTitleForSchedule(list[0])}*\n\n`;
   list.forEach(s => {
@@ -7761,6 +7762,7 @@ function shareScheduleWhatsApp(dateIso) {
     if (s.rehearsalNote) txt += `_Latihan: ${s.rehearsalNote}_\n`;
     txt += `\n`;
   });
+  if (events) txt += `${events}\n`;
   txt += `Buka Aplikasi CSMS:\n${window.location.href}`;
   window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener,noreferrer');
 }
@@ -7773,8 +7775,10 @@ function shareFullMonthWhatsApp() {
   const dates = [...new Set(monthList.map(s => s.date))].sort();
   dates.forEach(d => {
     const grp = APP_STATE.schedules.filter(s => s.date === d);
-    txt += `🗓 *${grp[0].dateLabel} (${grp[0].weekLabel})*\n`;
+    const main = grp.find(s => !isGathering(s));
+    txt += `🗓 *${grp[0].dateLabel}${main ? ` (${main.weekLabel})` : ''}*\n`;
     grp.forEach(s => {
+      if (isGathering(s)) { txt += `  - Event: ${s.sessionName}, ${getBranchShortName(s.branchId)} (${s.time})\n`; return; }
       const br = APP_STATE.branches.find(b => b.id === s.branchId);
       const wls = (s.assignments?.['Worship Leader'] || []).join(', ');
       const mds = (s.assignments?.['Music Director'] || []).join(', ');
@@ -9166,6 +9170,7 @@ function getEffectiveSetlistId(schId) {
   if (!schId) return schId;
   const sch = (APP_STATE.schedules || []).find(s => s.id === schId);
   if (!sch) return schId;
+  if (isGathering(sch)) return schId; // event tidak memakai setlist ibadah di tanggal yang sama
   if (sch.linkedSetlistId) return sch.linkedSetlistId;
 
   // Putat morning: Raya 1 (08.00) & Raya 2 (10.30) share the exact same setlist
@@ -9301,13 +9306,14 @@ function setAllSetlistSongsOpen(schId, open) {
 // Jadwal terdekat dari hari ini; bila semua sudah lewat, jadwal terakhir
 function getNearestSchedule() {
   const today = isoDate(new Date());
-  const list = APP_STATE.schedules.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const services = getServiceSchedules();
+  const list = (services.length ? services : APP_STATE.schedules).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return list.find(s => s.date >= today) || list[list.length - 1];
 }
 
 function buildScheduleOptionsHtml(selectedId) {
   const groups = new Map();
-  APP_STATE.schedules.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(s => {
+  getServiceSchedules().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(s => {
     const mk = getScheduleMonthKey(s);
     if (!groups.has(mk)) groups.set(mk, []);
     groups.get(mk).push(s);
@@ -9317,7 +9323,7 @@ function buildScheduleOptionsHtml(selectedId) {
 }
 
 function renderSetlistTab() {
-  const sch = APP_STATE.schedules.find(s => s.id === window.__selectedSetlistSchId) || getNearestSchedule();
+  const sch = getServiceSchedules().find(s => s.id === window.__selectedSetlistSchId) || getNearestSchedule();
   window.__selectedSetlistSchId = sch.id;
   const sl = ensureSetlistRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
@@ -12570,7 +12576,7 @@ function applyCombinedTemplateToRundown(schId) {
 }
 
 function renderRundownTab() {
-  const sch = APP_STATE.schedules.find(s => s.id === window.__selectedRundownSchId) || getNearestSchedule();
+  const sch = getServiceSchedules().find(s => s.id === window.__selectedRundownSchId) || getNearestSchedule();
   window.__selectedRundownSchId = sch.id;
   const rd = ensureRundownRecord(sch.id);
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
@@ -13840,7 +13846,7 @@ function findMemberByAssignedName(name) {
 function getSopUnits({ fromOffset = -10, toOffset = 0 } = {}) {
   const today = sopToday();
   const map = new Map();
-  (APP_STATE.schedules || []).forEach(sch => {
+  getServiceSchedules().forEach(sch => {
     const d = sopParseDate(sch.date);
     if (!d || d.getDay() !== 0) return; // hanya ibadah Minggu
     const diff = sopDayDiff(today, d); // hari ini relatif ke H
@@ -14005,7 +14011,7 @@ function canAccessSopTab() {
   }
   const isWlMdPos = p => /worship\s*leader|music\s*director|^wl$|^md$/i.test(String(p || '').trim());
   if ((member?.positions || []).some(isWlMdPos)) return true;
-  const assigned = (APP_STATE.schedules || []).some(sch => Object.entries(sch.assignments || {})
+  const assigned = getServiceSchedules().some(sch => Object.entries(sch.assignments || {})
     .some(([pos, arr]) => isWlMdPos(pos) && (arr || []).some(n => names.includes(String(n || '').trim().toLowerCase()))));
   if (assigned) return true;
   const s = getSopSettings();

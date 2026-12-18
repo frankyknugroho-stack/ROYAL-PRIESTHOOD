@@ -322,7 +322,7 @@ function downloadMonthlyOutline(mk) {
 }
 
 function ezSchedulesOn(iso) {
-  return (APP_STATE.schedules || []).filter(s => s.date === iso);
+  return getServiceSchedules().filter(s => s.date === iso);
 }
 
 function ezWeeklyLinkHtml(iso) {
@@ -560,7 +560,7 @@ function renderEdifikasiTeaserHtml(sch, ed, editable, opts = {}) {
 function renderMonthMaterialHtml(mk) {
   const theme = getThemeForMonth(mk);
   const slides = theme?.weeklySlides || [];
-  const special = [...new Set((APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk && !/doa/i.test(`${s.id} ${s.sessionName}`)).map(s => s.date))].filter(d => !slides.some(s => s.id === d));
+  const special = [...new Set(getServiceSchedules().filter(s => getScheduleMonthKey(s) === mk && !/doa/i.test(`${s.id} ${s.sessionName}`)).map(s => s.date))].filter(d => !slides.some(s => s.id === d));
   const rows = [...slides.map(s => ({ iso: /^\d{4}-\d{2}-\d{2}$/.test(s.id) ? s.id : '', slide: s })), ...special.map(iso => ({ iso }))].sort((a, b) => a.iso.localeCompare(b.iso));
   const rpm = isRPM();
   return `<div class="ez-month">${rows.map(({ iso, slide }) => {
@@ -626,7 +626,7 @@ function ezClassifyMaterial(name, text) {
 function ezRenderUpload() {
   const up = window.__ezUp;
   const ready = up.items.filter(ezUploadReady).length;
-  const dates = [...new Set((APP_STATE.schedules || []).map(s => s.date).filter(Boolean))].sort();
+  const dates = [...new Set(getServiceSchedules().map(s => s.date).filter(Boolean))].sort();
   const row = (it, i) => {
     let body = '';
     if (it.kind === 'error') body = `<p>${ezE(it.note)}</p>`;
