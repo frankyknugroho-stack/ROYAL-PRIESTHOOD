@@ -1,0 +1,29 @@
+.pf { --pf-bar: #E5B567; --pf-line: rgba(255,255,255,.1); --pf-mute: #B4BECE; }
+html.light .pf { --pf-bar: #A67838; --pf-line: rgba(15,23,42,.12); --pf-mute: #475569; }
+.pf small { display: block; font-size: 12px; line-height: 1.4; color: var(--pf-mute); font-weight: 500; overflow-wrap: anywhere; }
+.pf-row { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr) 176px; align-items: center; gap: 14px; width: 100%; padding: 9px 8px; text-align: left; border-radius: 10px; font-size: 14px; }
+.pf-row:hover, .pf-month[aria-current="true"] { background: rgba(148,163,184,.12); }
+.pf-row:focus-visible { outline: 2px solid var(--pf-bar); }
+.pf-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pf-who b { overflow-wrap: anywhere; }
+.pf-track { display: block; border-left: 1px solid var(--pf-line); }
+.pf-track i { display: block; height: 14px; border-radius: 0 4px 4px 0; background: var(--pf-bar); }
+.pf-num b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.pf small.pf-heavy { color: inherit; font-weight: 700; }
+.pf-duties { margin-top: 8px; }
+.pf-duties li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--pf-line); font-size: 14px; }
+.pf-duties li:first-child { border-top: 0; }
+.pf-duties li > span:last-child:not(:first-child) { text-align: right; }
+.pf-att { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--pf-line); }
+.pf-opts { display: flex; gap: 4px; }
+.pf-opts input { position: absolute; opacity: 0; }
+.pf-opts span { display: block; padding: 8px 12px; border-radius: 99px; background: rgba(148,163,184,.16); font-size: 12px; font-weight: 700; cursor: pointer; }
+.pf-opts input:checked + span { background: var(--pf-bar); color: #090C11; }
+html.light .pf-opts input:checked + span { background: #E5B567; }
+.pf-opts input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .pf-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+  .pf-row .pf-track { grid-column: 1 / -1; grid-row: 2; }
+  .pf-row .pf-track i { height: 8px; }
+  .pf-num { text-align: right; max-width: 190px; }
+}

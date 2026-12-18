@@ -37,7 +37,9 @@
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=6"></script>
-  <script src="assets/schedule-poster.js?v=1"></script>
+  <script src="assets/schedule-poster.js?v=2"></script>
+  <link rel="stylesheet" href="assets/performance.css?v=1" />
+  <script src="assets/performance.js?v=1"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -571,6 +573,7 @@ function ensureBrandBannerSet() {
       <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
       <button data-nav="songbank" onclick="navigateTo('songbank')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SONG BANK</button>
       <button data-nav="team" onclick="navigateTo('team')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">RP TEAM</button>
+      <button data-nav="performance" onclick="navigateTo('performance')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PERFORMANCE</button>
       <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
     </div>
   </nav>
@@ -645,6 +648,10 @@ function ensureBrandBannerSet() {
         </button>
         <button onclick="navigateTo('team'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
           <span>RP TEAM</span>
+          <span class="text-xs opacity-50">→</span>
+        </button>
+        <button onclick="navigateTo('performance'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+          <span>PERFORMANCE</span>
           <span class="text-xs opacity-50">→</span>
         </button>
         <button onclick="navigateTo('guide'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
@@ -2203,7 +2210,12 @@ function mergeStatesThreeWay(base, local, cloud) {
     calendarSkips: (bm, lm, cm) => mergeRecordMapThreeWay(bm || (b ? {} : null), lm, cm, (_b, lv, cv) => lv ?? cv)
   });
 
-  ['schedules', 'songBank', 'teamMembers', 'swapRequests', 'widescreenBanners', 'branches'].forEach(key => {
+  // Kehadiran dan formasi satu jadwal bisa diisi orang berbeda pada waktu yang sama, jadi digabung per kolom
+  out.schedules = mergeIdArrayThreeWay(b ? b.schedules : null, l.schedules, c.schedules, (bs, ls, cs) => bs ? mergeByFieldDiff(bs, ls, cs, {
+    attendance: (ba, la, ca) => la || ca ? mergeByFieldDiff(ba || {}, la || {}, ca || {}) : undefined,
+    assignments: (ba, la, ca) => mergeByFieldDiff(ba, la, ca)
+  }) : structuredClone(ls));
+  ['songBank', 'teamMembers', 'swapRequests', 'widescreenBanners', 'branches'].forEach(key => {
     out[key] = mergeIdArrayThreeWay(b ? b[key] : null, l[key], c[key]);
   });
   out.prayerRequests = mergeIdArrayThreeWay(b ? b.prayerRequests : null, l.prayerRequests, c.prayerRequests, mergePrayerItem);
@@ -3155,6 +3167,7 @@ function formatPresenceTabLabel(tabName) {
     prayer: '🙏 Prayer Wall',
     songbank: '🎼 Song Bank',
     team: '👥 RP TEAM',
+    performance: '📊 Performance',
     guide: '📘 Apps Guide',
     sop: '🔔 SOP & Deadline'
   };
@@ -4120,6 +4133,7 @@ function renderNavigationMenu() {
         <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
         <button data-nav="songbank" onclick="navigateTo('songbank')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SONG BANK</button>
         <button data-nav="team" onclick="navigateTo('team')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">RP TEAM</button>
+      <button data-nav="performance" onclick="navigateTo('performance')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PERFORMANCE</button>
         ${canSop ? `<button data-nav="sop" onclick="navigateTo('sop')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SOP & DEADLINE</button>` : ''}
         <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
       </div>
@@ -4153,6 +4167,10 @@ function renderNavigationMenu() {
       </button>
       <button onclick="navigateTo('team'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
         <span>RP TEAM</span>
+        <span class="text-xs opacity-50">→</span>
+      </button>
+      <button onclick="navigateTo('performance'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+        <span>PERFORMANCE</span>
         <span class="text-xs opacity-50">→</span>
       </button>
       ${canSop ? `<button onclick="navigateTo('sop'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
@@ -5746,6 +5764,9 @@ function renderCurrentView() {
     case 'team':
       container.innerHTML = renderTeamTab();
       break;
+    case 'performance':
+      container.innerHTML = renderPerformanceTab();
+      break;
     case 'prayer':
       container.innerHTML = renderPrayerTab();
       break;
@@ -6940,6 +6961,7 @@ function renderScheduleSessionBody(sch) {
         ${rpm ? btn(`openEditScheduleModal('${id}')`, 'Edit formasi') : ''}
         ${canOpenRundownFlow(sch.id) ? btn(`goToRundownForSchedule('${id}')`, 'Rundown') : ''}
         ${rpm ? btn(`openShareSetlistModal('${id}', 'sound')`, 'Briefing WA') : ''}
+        ${canRecordAttendance(sch) ? btn(`openAttendanceModal('${id}')`, 'Kehadiran') : ''}
         ${btn(`openSwapModal('${id}')`, 'Tukar')}
         ${rpm ? btn(`confirmDeleteScheduleSession('${id}')`, 'Hapus', 'bg-rose-500/20 hover:bg-rose-500/35 text-rose-300') : ''}
       </div>
@@ -14597,6 +14619,8 @@ const RP_GUIDE_SECTIONS = [
     targetTab: 'schedule',
     targetLabel: 'Buka SCHEDULE',
     steps: [
+      '<strong>Gambar Jadwal:</strong> Klik <strong>Gambar jadwal</strong> untuk membuat gambar jadwal satu bulan (Sunday Service dan Ibadah doa terpisah), lalu bagikan ke WhatsApp.',
+      '<strong>Performance:</strong> Tab <strong>PERFORMANCE</strong> menampilkan berapa kali Anda melayani tiap bulan. RPM dapat melihat semua tim dan menunjuk ketua tim; ketua tim melihat timnya dan mengisi kehadiran setelah ibadah.',
       '<strong>Cek Jadwal Cabang &amp; Kalender Tugas Saya:</strong> Filter jadwal berdasarkan cabang (Putat, Ciputra World, GLX, Manukan, Krian, Mojokerto, Kuta Bali, Doa Selasa/Sabtu) atau lihat penanda tanggal pelayanan Anda di kalender bulanan, lalu klik <strong>Setlist</strong> untuk membuka materi ibadah sesi tersebut.',
       '<strong>Pengajuan Tukar Jadwal:</strong> Klik <strong>Tukar</strong> pada kartu jadwal atau tombol <strong>Ajukan Tukar Jadwal</strong>, pilih pengganti dan alasannya. Pengajuan dapat disalin/kirim ke WA Group atau dibatalkan lewat <strong>Batalkan / Hapus</strong>. RPM memverifikasi lewat <strong>Setujui / Tolak</strong>.',
       '<strong>Khusus RPM:</strong> Gunakan <strong>⚡ Smart Calendar Generator</strong> untuk membuat jadwal 1 bulan sekaligus lengkap dengan hari besar gerejawi, <strong>+ Jadwal / Sesi Baru</strong> untuk sesi tambahan, <strong>Edit Formasi</strong> untuk mengganti pelayan, dan <strong>Hapus</strong> jika sesi dibatalkan.',
