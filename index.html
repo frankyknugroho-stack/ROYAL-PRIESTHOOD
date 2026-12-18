@@ -33,10 +33,10 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="assets/edifikasi.css?v=3" />
-  <script src="assets/edifikasi-parser.js?v=1"></script>
+  <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
+  <script src="assets/edifikasi-parser.js?v=2"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=4"></script>
+  <script src="assets/edifikasi.js?v=5"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -5686,7 +5686,7 @@ function buildYouVersionVerseUrl(verseRef) {
   if (!verseRef || verseRef === '-') return '';
   const firstRef = String(verseRef).split(/[;]/)[0].trim();
   const normalized = firstRef.replace(/[–—−]/g, '-').replace(/\s+/g, ' ').trim();
-  const match = normalized.match(/^((?:[1-3]\s*)?[a-zA-Z-]+(?:\s+[a-zA-Z-]+)*)\s+(\d+)(?::(\d+(?:-\d+)?))?/);
+  const match = normalized.match(/^((?:[1-3]\s*)?[a-zA-Z-]+(?:\s+[a-zA-Z-]+)*)\s+(\d+)(?::(\d+(?:-\d+(?![\d:]))?))?/);
   if (!match) {
     return `https://www.bible.com/id/search/bible?q=${encodeURIComponent(firstRef)}&version_id=306`;
   }
@@ -8940,6 +8940,7 @@ function renderSongMetadataSidebarHtml(song, opts = {}) {
         ${meta.songOrder ? `<div><span class="opacity-60 block text-[10px]">Song order</span><span class="text-rpGoldSoft font-medium">${escapeHtml(meta.songOrder)}</span></div>` : ''}
         <div><span class="opacity-60 block text-[10px] mb-1">Keywords</span><div class="flex flex-wrap gap-1">${kwHtml}</div></div>
         ${showPurpose ? `<div class="pt-1 border-t border-white/10"><span class="opacity-60 block text-[10px]">Tujuan Lagu</span><span class="leading-relaxed opacity-90 whitespace-pre-wrap">${escapeHtml(song.purpose || '-')}</span></div>` : ''}
+        ${showPurpose && song.theological ? `<div><span class="opacity-60 block text-[10px]">Penekanan teologis</span><span class="leading-relaxed opacity-90 whitespace-pre-wrap">${escapeHtml(song.theological)}</span></div>` : ''}
         <div class="pt-1.5 border-t border-white/10 space-y-1 text-[11px] opacity-80">
           ${meta.addedBy ? `<div><span class="opacity-65">Added by:</span> <strong>${escapeHtml(meta.addedBy)}</strong>${meta.addedAt ? ` <span class="opacity-65">• ${escapeHtml(meta.addedAt)}</span>` : ''}</div>` : ''}
           ${meta.modifiedBy ? `<div><span class="opacity-65">Last modified by:</span> <strong>${escapeHtml(meta.modifiedBy)}</strong>${meta.modifiedAt ? ` <span class="opacity-65">• ${escapeHtml(meta.modifiedAt)}</span>` : ''}</div>` : ''}
@@ -9418,8 +9419,8 @@ function renderSetlistTab() {
                 ${getDresscodeImages(ed.dresscode).length ? `<span class="px-2 py-0.5 rounded-full bg-rpGold/20 text-rpGold font-bold text-[10px]">${getDresscodeImages(ed.dresscode).length} Foto</span>` : ''}
               </div>
               ${renderDresscodeCollageHtml(sch.id, getDresscodeImages(ed.dresscode))}
-              <div class="text-xs font-bold mt-1">${ed.dresscode?.palette || "Earth tone (cream, beige, cokelat, atau warna natural)"}</div>
-              <div class="text-[11px] opacity-75">${ed.dresscode?.style || "Semi-formal, rapi, dan sederhana"}</div>
+              <div class="text-xs font-bold mt-1">${escapeHtml(ed.dresscode?.palette || 'Dresscode belum diisi')}</div>
+              ${[ed.dresscode?.style, ed.dresscode?.note].filter(Boolean).map(t => `<div class="text-[11px] opacity-75 whitespace-pre-line mt-0.5">${escapeHtml(t)}</div>`).join('')}
             </div>
             ${editable ? `<div class="pt-2"><button onclick="openEditEdifikasiSetlistModal('${sch.id}')" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold flex items-center gap-1.5"><span>✏️</span> <span>Edit & Upload Foto Dresscode</span></button></div>` : ""}
           </div>
@@ -9494,6 +9495,8 @@ function renderSetlistTab() {
             <span>⏱️</span> <span>Teruskan ke Service Rundown</span>
           </button>` : ''}
         </div>
+
+        ${renderSetlistFramePanelHtml(sch, sl, ed, editable)}
 
         <div id="lyricsPrintArea" class="lyrics-print-grid space-y-4">
           ${songsHtml || '<div class="apple-card-soft p-5 text-xs opacity-75">Belum ada lagu pada setlist jadwal ini.</div>'}
@@ -9633,7 +9636,147 @@ function filterPickSongBankModal(query, schId) {
   }
 }
 
-function openPickFromSongBankModal(schId) {
+// ---- Kerangka lagu (edifikasi) <-> lagu di setlist ---------------------------
+const RP_SONG_FRAMES = [['openingWorship', 'Penyembahan Awal'], ['praise', 'Pujian'], ['closingWorship', 'Penyembahan Intim']];
+const RP_FRAME_FIELDS = ['purpose', 'nuance', 'theological'];
+
+function getFrameKeyForSegment(segment) {
+  const s = String(segment || '').toLowerCase();
+  if (/pujian|praise/.test(s)) return 'praise';
+  if (/penyembahan awal|opening/.test(s)) return 'openingWorship';
+  if (/intim|penyembahan akhir|penutup|closing/.test(s)) return 'closingWorship';
+  return '';
+}
+
+function getFrameForSegment(schId, segment) {
+  const key = getFrameKeyForSegment(segment);
+  const f = key && getEdifikasiForView(schId)?.songFramework?.[key];
+  return f && RP_FRAME_FIELDS.some(k => ezFilled(f[k])) ? f : null;
+}
+
+// Lagu yang isinya masih sama dengan kerangka lama ikut berubah; yang sudah diedit sendiri tidak disentuh
+function syncSongsWithFrames(sl, before, after) {
+  (sl?.songs || []).forEach(song => {
+    const key = getFrameKeyForSegment(song.segment);
+    if (!key) return;
+    const old = before?.songFramework?.[key] || {};
+    const next = after?.songFramework?.[key] || {};
+    RP_FRAME_FIELDS.forEach(k => { if (ezFilled(old[k]) && song[k] === old[k] && ezFilled(next[k])) song[k] = next[k]; });
+  });
+}
+
+const splitNuance = text => String(text || '').split(/[,;/•&\n]|\bdan\b/i).map(t => t.replace(/[.\s]+$/, '').trim()).filter(t => t && t !== '-');
+const nuanceKey = t => t.toLowerCase().replace(/^(?:penuh|dengan)\s+/, '').trim();
+
+// Kata nuansa dikumpulkan dari semua materi edifikasi & lagu yang tersimpan, jadi kata baru otomatis ikut muncul
+function getNuanceKeywords(frameKey) {
+  const found = new Map();
+  const seen = new Set();
+  const add = (text, key) => {
+    if (!text || seen.has(`${key}|${text}`)) return;
+    seen.add(`${key}|${text}`);
+    splitNuance(text).forEach(word => {
+      if (word.split(/\s+/).length > 4) return;
+      const id = nuanceKey(word);
+      const it = found.get(id) || { word: word[0].toUpperCase() + word.slice(1), score: 0 };
+      it.score += key && key === frameKey ? 10 : 1;
+      found.set(id, it);
+    });
+  };
+  Object.values(APP_STATE.setlists || {}).forEach(sl => {
+    RP_SONG_FRAMES.forEach(([k]) => add(sl?.edifikasi?.songFramework?.[k]?.nuance, k));
+    (sl?.songs || []).forEach(s => add(s.nuance, getFrameKeyForSegment(s.segment)));
+  });
+  return [...found.entries()].sort((a, b) => b[1].score - a[1].score).map(([id, it]) => ({ id, word: it.word }));
+}
+
+function buildSongDirectionFieldsHtml(prefix, schId, song = {}) {
+  const cls = 'w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed';
+  const val = k => escapeHtml(song[k] === '-' ? '' : (song[k] || ''));
+  return `
+    <div id="${prefix}Direction" data-sch="${escapeHtml(schId)}" class="p-3.5 rounded-2xl bg-rpGold/[0.06] border border-rpGold/25 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-bold text-rpGold">Tujuan, nuansa & penekanan</span>
+        <button type="button" id="${prefix}UseFrame" onclick="fillSongDirection('${prefix}', true)" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold">Pakai isi edifikasi</button>
+      </div>
+      <p id="${prefix}FrameNote" class="text-[11px] opacity-75"></p>
+      <label class="block"><span class="block text-xs font-semibold mb-1">Tujuan</span><textarea id="${prefix}Purpose" rows="2" class="${cls} resize-y">${val('purpose')}</textarea></label>
+      <div>
+        <label class="block"><span class="block text-xs font-semibold mb-1">Nuansa</span><input id="${prefix}Nuance" type="text" value="${val('nuance')}" oninput="renderNuanceChips('${prefix}')" placeholder="Pilih kata di bawah, atau ketik kata baru" class="${cls}" /></label>
+        <div id="${prefix}NuanceChips" class="mt-2"></div>
+      </div>
+      <label class="block"><span class="block text-xs font-semibold mb-1">Penekanan teologis</span><textarea id="${prefix}Theological" rows="2" class="${cls} resize-y">${val('theological')}</textarea></label>
+    </div>`;
+}
+
+const SONG_DIRECTION_INPUTS = { purpose: 'Purpose', nuance: 'Nuance', theological: 'Theological' };
+
+// Mengisi dari kerangka edifikasi sesuai segmen. Tulisan yang sudah diketik sendiri hanya diganti lewat tombol (force).
+function fillSongDirection(prefix, force = false) {
+  const box = document.getElementById(prefix + 'Direction');
+  if (!box) return;
+  const segment = document.getElementById(prefix + 'Seg')?.value || '';
+  const frame = getFrameForSegment(box.dataset.sch, segment);
+  Object.entries(SONG_DIRECTION_INPUTS).forEach(([k, id]) => {
+    const el = document.getElementById(prefix + id);
+    const next = frame && ezFilled(frame[k]) ? frame[k] : '';
+    const auto = el.dataset.auto !== undefined && el.value === el.dataset.auto;
+    if (force ? next : (!el.value.trim() || auto)) { el.value = next; el.dataset.auto = next; }
+  });
+  document.getElementById(prefix + 'UseFrame').classList.toggle('hidden', !frame);
+  document.getElementById(prefix + 'FrameNote').textContent = frame
+    ? `Diambil dari kerangka lagu edifikasi bagian ${RP_SONG_FRAMES.find(f => f[0] === getFrameKeyForSegment(segment))[1]}. Boleh disesuaikan untuk lagu ini.`
+    : `Edifikasi minggu ini tidak punya kerangka untuk segmen ${segment || 'ini'}. Isi sendiri bila perlu.`;
+  renderNuanceChips(prefix);
+}
+
+function renderNuanceChips(prefix) {
+  const box = document.getElementById(prefix + 'NuanceChips');
+  if (!box) return;
+  const open = box.querySelector('details')?.open;
+  const on = new Set(splitNuance(document.getElementById(prefix + 'Nuance').value).map(nuanceKey));
+  const words = getNuanceKeywords(getFrameKeyForSegment(document.getElementById(prefix + 'Seg')?.value));
+  const chip = w => `<button type="button" aria-pressed="${on.has(w.id)}" onclick="toggleNuanceWord('${prefix}', '${escapeJsArg(w.word)}')" class="px-2.5 py-1 rounded-full border text-[11px] font-semibold transition ${on.has(w.id) ? 'bg-rpGold text-black border-rpGold' : 'bg-white/[0.06] border-white/15 hover:border-rpGold/60'}">${escapeHtml(w.word)}</button>`;
+  const rest = words.slice(12);
+  box.innerHTML = `<div class="flex flex-wrap gap-1.5">${words.slice(0, 12).map(chip).join('')}</div>
+    ${rest.length ? `<details class="mt-1.5" ${open ? 'open' : ''}><summary class="text-[11px] font-bold text-rpGold cursor-pointer py-1">${rest.length} kata lainnya</summary><div class="flex flex-wrap gap-1.5 mt-1">${rest.map(chip).join('')}</div></details>` : ''}`;
+}
+
+function toggleNuanceWord(prefix, word) {
+  const el = document.getElementById(prefix + 'Nuance');
+  const list = splitNuance(el.value);
+  const id = nuanceKey(word);
+  const next = list.some(t => nuanceKey(t) === id) ? list.filter(t => nuanceKey(t) !== id) : [...list, list.length ? word[0].toLowerCase() + word.slice(1) : word];
+  el.value = next.join(', ');
+  renderNuanceChips(prefix);
+}
+
+// Kerangka edifikasi langsung di atas daftar lagu: arah tiap bagian, lagu yang sudah mengisinya, dan tombol pilih lagu
+function renderSetlistFramePanelHtml(sch, sl, ed, editable) {
+  const frames = RP_SONG_FRAMES.map(([key, title]) => ({ key, title, f: ed?.songFramework?.[key] || {} })).filter(x => RP_FRAME_FIELDS.some(k => ezFilled(x.f[k])));
+  if (!frames.length) return '';
+  const open = window.__slFrameOpen ?? !(sl.songs || []).length;
+  return `
+    <details class="no-print rounded-2xl border border-rpGold/25 bg-rpGold/[0.05]" ${open ? 'open' : ''} ontoggle="window.__slFrameOpen=this.open">
+      <summary class="px-4 py-3 text-sm font-bold text-rpGold cursor-pointer">Kerangka lagu dari edifikasi</summary>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 px-4 pb-4">
+        ${frames.map(({ key, title, f }) => {
+          const songs = (sl.songs || []).filter(s => getFrameKeyForSegment(s.segment) === key);
+          return `<div class="apple-card-soft p-4 rounded-2xl text-xs flex flex-col gap-2.5">
+            <h4 class="text-sm font-bold">${title}</h4>
+            ${[['Tujuan', f.purpose], ['Nuansa', f.nuance], ['Penekanan teologis', f.theological]].filter(r => ezFilled(r[1])).map(r => `<div><span class="block text-[11px] opacity-70">${r[0]}</span><span class="leading-relaxed whitespace-pre-line">${escapeHtml(r[1])}</span></div>`).join('')}
+            <div class="mt-auto pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <span class="min-w-0">${songs.length ? songs.map(s => escapeHtml(s.title)).join(', ') : '<span class="opacity-70">Belum ada lagu</span>'}</span>
+              ${editable ? `<button type="button" onclick="openPickFromSongBankModal('${escapeJsArg(sch.id)}', '${title}')" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold shrink-0">+ Pilih lagu</button>` : ''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </details>`;
+}
+
+function openPickFromSongBankModal(schId, segment = '') {
+  window.__pickSegment = segment;
   openModal('Pilih Lagu dari Song Bank', `
     <div class="space-y-3 text-xs sm:text-sm">
       <div class="relative">
@@ -9662,7 +9805,7 @@ function selectSongFromBank(schId, songBankId) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Segmen Ibadah</label>
-          <select id="setSeg" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15">
+          <select id="setSeg" onchange="fillSongDirection('set')" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15">
             <option>Penyembahan Awal</option>
             <option>Pujian</option>
             <option>Penyembahan Intim</option>
@@ -9679,17 +9822,10 @@ function selectSongFromBank(schId, songBankId) {
           <input id="setKey" type="text" placeholder="C / G / F - G" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
       </div>
-      <div>
-        <label class="block text-xs font-semibold mb-1">Nuansa Lagu</label>
-        <input id="setNuance" type="text" placeholder="Contoh: Teduh, penuh pengharapan / Sukacita & deklaratif" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-      </div>
+      ${buildSongDirectionFieldsHtml('set', schId)}
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
         <input id="setChords" type="text" value="${sb.chords || ''}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold mb-1">Tujuan Lagu (Konteks Ibadah & Tema Minggu Ini)</label>
-        <textarea id="setPurpose" rows="2" placeholder="Tujuan spesifik lagu ini untuk tema/subtema ibadah minggu ini..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15"></textarea>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
@@ -9697,6 +9833,8 @@ function selectSongFromBank(schId, songBankId) {
       </div>
     </div>
   `);
+  if (window.__pickSegment) document.getElementById('setSeg').value = window.__pickSegment;
+  fillSongDirection('set');
 }
 
 function confirmAddBankSongToSetlist(schId, songBankId) {
@@ -9708,9 +9846,10 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
   const segment = document.getElementById('setSeg').value;
   const leadBy = getLeadWlPickerValue('setLead') || 'WL';
   const key = document.getElementById('setKey').value.trim() || 'C';
-  const nuance = document.getElementById('setNuance').value.trim() || (sb.tempoCategory === 'Lagu Cepat' ? 'Sukacita & penuh semangat' : 'Teduh & reflektif');
+  const nuance = document.getElementById('setNuance').value.trim() || '-';
   const chords = document.getElementById('setChords')?.value.trim() || sb.chords || '';
-  const purpose = document.getElementById('setPurpose').value.trim() || 'Mengarahkan hati jemaat merespons firman dan penyertaan Tuhan.';
+  const purpose = document.getElementById('setPurpose').value.trim() || '-';
+  const theological = document.getElementById('setTheological').value.trim();
 
   const meta = getSongFullMeta(sb);
   const { actor, nowStr } = formatSongAuditStamp();
@@ -9740,6 +9879,7 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
     chords,
     nuance,
     purpose,
+    theological,
     youtubeUrl: sb.youtubeUrl,
     versions: getSongVersions(sb),
     spotifyUrl: sb.spotifyUrl || '',
@@ -9772,7 +9912,7 @@ function openAddCustomSongModal(schId) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Segmen</label>
-          <select id="newSongSeg" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15">
+          <select id="newSongSeg" onchange="fillSongDirection('newSong')" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15">
             <option>Penyembahan Awal</option>
             <option>Pujian</option>
             <option>Penyembahan Intim</option>
@@ -9789,10 +9929,7 @@ function openAddCustomSongModal(schId) {
           <input id="newSongKey" type="text" placeholder="G / D / A / F - G" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
       </div>
-      <div>
-        <label class="block text-xs font-semibold mb-1">Nuansa Lagu</label>
-        <input id="newSongNuance" type="text" placeholder="Teduh, intim, atau penuh sukacita & deklaratif" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-      </div>
+      ${buildSongDirectionFieldsHtml('newSong', schId)}
 
       <!-- MULTI-VERSION YOUTUBE & SPOTIFY BUILDER -->
       ${buildSongMediaInputsSectionHtml('newSong', {})}
@@ -9800,10 +9937,6 @@ function openAddCustomSongModal(schId) {
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
         <input id="newSongChords" type="text" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold mb-1">Tujuan Lagu</label>
-        <textarea id="newSongPurpose" rows="3" placeholder="Tujuan lagu untuk ibadah minggu ini (bisa ditarik/diperpanjang)..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed resize-y"></textarea>
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Lirik Lengkap & Chord (Chord di atas lirik atau pakai kurung [C])</label>
@@ -9815,6 +9948,7 @@ function openAddCustomSongModal(schId) {
       </div>
     </div>
   `);
+  fillSongDirection('newSong');
 }
 
 function saveCustomSongToSetlist(schId) {
@@ -9829,6 +9963,7 @@ function saveCustomSongToSetlist(schId) {
   const nuance = d(document.getElementById('newSongNuance').value.trim() || '-');
   const chords = d(document.getElementById('newSongChords')?.value.trim() || '');
   const purpose = d(document.getElementById('newSongPurpose').value.trim() || '-');
+  const theological = d(document.getElementById('newSongTheological').value.trim());
   const lyrics = d(document.getElementById('newSongLyrics').value);
   const extMeta = collectExtendedSongMetadataValues('newSong');
   const mediaMeta = collectSongMediaValues('newSong');
@@ -9876,6 +10011,7 @@ function saveCustomSongToSetlist(schId) {
     chords,
     nuance,
     purpose,
+    theological,
     ...mediaMeta,
     lyrics,
     addedBy: actor,
@@ -9960,7 +10096,7 @@ function openEditSetlistSongModal(schId, itemId) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Segmen</label>
-          <input id="edSongSeg" type="text" value="${escapeHtml(item.segment)}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="edSongSeg" type="text" onchange="fillSongDirection('edSong')" value="${escapeHtml(item.segment)}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Lead / WL</label>
@@ -9973,18 +10109,11 @@ function openEditSetlistSongModal(schId, itemId) {
       </div>
       ${buildOvertoneEditorHtml(item)}
       ${buildSongPartsEditorHtml(item)}
-      <div>
-        <label class="block text-xs font-semibold mb-1">Nuansa</label>
-        <input id="edSongNuance" type="text" value="${escapeHtml(item.nuance || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-      </div>
+      ${buildSongDirectionFieldsHtml('edSong', schId, item)}
       ${buildSongMediaInputsSectionHtml('edSong', item)}
       <div>
         <label class="block text-xs font-semibold mb-1">Kunci / Progresi Chord (Opsional)</label>
         <input id="edSongChords" type="text" value="${escapeHtml(typeof getSongChords === 'function' ? getSongChords(item) : (item.chords || ''))}" placeholder="Contoh: Verse: C - G/B - Am - F | Chorus: F - G - Em - Am" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 font-mono text-xs" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold mb-1">Tujuan Lagu</label>
-        <textarea id="edSongPurpose" rows="3" placeholder="Tujuan lagu untuk ibadah minggu ini (bisa ditarik/diperpanjang)..." class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-xs leading-relaxed resize-y">${escapeHtml(item.purpose || '')}</textarea>
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1">Lirik & Chord (Chord di atas lirik atau pakai kurung [C])</label>
@@ -9996,6 +10125,7 @@ function openEditSetlistSongModal(schId, itemId) {
       </div>
     </div>
   `);
+  fillSongDirection('edSong');
 }
 
 function saveEditedSetlistSong(schId, itemId) {
@@ -10012,6 +10142,7 @@ function saveEditedSetlistSong(schId, itemId) {
   item.nuance = d(document.getElementById('edSongNuance').value.trim());
   item.chords = d(document.getElementById('edSongChords')?.value.trim() || '');
   item.purpose = d(document.getElementById('edSongPurpose').value.trim());
+  item.theological = d(document.getElementById('edSongTheological').value.trim());
   item.lyrics = d(document.getElementById('edSongLyrics').value);
   item.modulations = collectOvertoneRows();
   item.medleyWithPrev = !!document.getElementById('edSongMedley')?.checked;
@@ -10439,8 +10570,8 @@ function openSetlistDresscodeZoomModal(schId, startIdx = 0) {
       </div>` : ''}
       <div class="apple-card-soft p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <div class="font-bold text-rpGold text-xs sm:text-sm">${ed.dresscode?.palette || 'Rekomendasi Dresscode Ibadah'}</div>
-          <div class="text-xs opacity-75">${ed.dresscode?.style || 'Semi-formal, rapi, dan sederhana'}</div>
+          <div class="font-bold text-rpGold text-xs sm:text-sm">${escapeHtml(ed.dresscode?.palette || 'Rekomendasi Dresscode Ibadah')}</div>
+          <div class="text-xs opacity-75 whitespace-pre-line">${escapeHtml([ed.dresscode?.style, ed.dresscode?.note].filter(Boolean).join('\n'))}</div>
         </div>
         <button onclick="closeModal()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold shrink-0">Tutup</button>
       </div>
@@ -10583,6 +10714,7 @@ function buildSetlistShareText(schId, mode = 'full') {
       if (chords) txt += `   🎼 Kunci / Chord: ${chords}\n`;
       txt += `   Nuansa: ${s.nuance || '-'}\n`;
       txt += `   Tujuan: ${s.purpose || '-'}\n`;
+      if (s.theological) txt += `   Penekanan: ${s.theological}\n`;
       if (vers.length > 0) {
         txt += `   Link: ${vers.map(v => `${v.label}: ${v.url}`).join(' | ')}\n`;
       } else if (s.youtubeUrl) {
@@ -10601,6 +10733,7 @@ function buildSetlistShareText(schId, mode = 'full') {
       txt += `• *Lead Vocal:* ${s.leadBy || '-'}\n`;
       txt += `• *Nuansa:* ${s.nuance || '-'}\n`;
       txt += `• *Tujuan:* ${s.purpose || '-'}\n`;
+      if (s.theological) txt += `• *Penekanan:* ${s.theological}\n`;
       if (vers.length > 0) {
         txt += `• *Referensi:* ${vers.map(v => `${v.label} (${v.url})`).join(' | ')}\n`;
       } else if (s.youtubeUrl) {
@@ -10792,6 +10925,7 @@ async function buildSetlistPdf(schId, mode = 'full') {
       const rows = [];
       if (getSongChords(s)) rows.push(`Kunci / Chord: ${getSongChords(s)}`);
       if (s.purpose) rows.push(`Tujuan: ${s.purpose}`);
+      if (s.theological) rows.push(`Penekanan: ${s.theological}`);
       rows.forEach(r => {
         font(9.5);
         doc.splitTextToSize(pdfSafeText(r), colW).forEach(ln => { need(4.4); font(9.5); doc.text(ln, x(), y); y += 4.4; });
