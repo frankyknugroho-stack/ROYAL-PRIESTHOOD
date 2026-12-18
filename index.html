@@ -37,6 +37,7 @@
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=6"></script>
+  <script src="assets/schedule-poster.js?v=1"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -6683,6 +6684,7 @@ function renderScheduleTab() {
               <option value="ALL">Semua cabang</option>
               ${getScheduleBranches().map(b => `<option value="${escapeHtml(b.id)}" ${APP_STATE.activeBranch === b.id ? 'selected' : ''}>${escapeHtml(b.shortName || b.name)}</option>`).join('')}
             </select>
+            ${v.mode === 'month' ? `<button onclick="openMonthPosterModal('${mk}')" class="h-9 px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Gambar jadwal</button>` : ''}
             <details data-menu class="relative">
               <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer h-9 px-4 rounded-full ${rpm ? 'gold-pill-btn' : 'bg-white/10 hover:bg-white/20'} text-xs font-bold flex items-center gap-1.5">
                 <span>${rpm ? 'Kelola' : 'Lainnya'}</span>
@@ -6693,7 +6695,7 @@ function renderScheduleTab() {
                   + menuItem(`openSmartCalendarGeneratorModal('${mk}')`, 'Plot jadwal rutin otomatis')
                   + menuItem(`openCreateMonthlyThemeModal('${mk}')`, `${theme ? 'Edit' : 'Buat'} tema ${label}`) : ''}
                 ${menuItem('openSwapModal()', 'Ajukan tukar jadwal')}
-                ${menuItem('shareFullMonthWhatsApp()', `Share jadwal ${label} ke WA`)}
+                ${menuItem('shareFullMonthWhatsApp()', `Share teks jadwal ${label} ke WA`)}
                 ${menuItem('openMonthArchiveManagerModal()', 'Arsip bulan')}
               </div>
             </details>
