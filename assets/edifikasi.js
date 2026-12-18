@@ -882,7 +882,7 @@ function ezRenderEditor() {
         <h3>Foto contoh <span id="edDresscodeCount" style="font-weight:500;font-size:14px;color:var(--ez-soft)"></span></h3>
         <div id="edDresscodeGallery" class="grid grid-cols-3 sm:grid-cols-5 gap-2 empty:hidden" style="margin-bottom:14px"></div>
         <label class="ez-btn">Pilih foto<input type="file" accept="image/*" multiple onchange="handleDresscodeImageUpload(this);window.__ezEdit.dirty=true" class="sr-only" /></label>
-        <p style="font-size:14px;color:var(--ez-soft);margin-top:10px">Bisa beberapa sekaligus, maksimal ${RP_DRESSCODE_MAX}. Klik foto untuk menjadikannya yang pertama.</p>${isSuperAdmin() ? `<div id="dcGen" style="margin-top:20px">${dcGenHtml()}</div>` : ''}</div>`;
+        <p style="font-size:14px;color:var(--ez-soft);margin-top:10px">Bisa beberapa sekaligus, maksimal ${RP_DRESSCODE_MAX}. Klik foto untuk menjadikannya yang pertama.</p></div>`;
     }
     body += next ? `<button class="ez-btn" onclick="ezStep('${next.id}')">Lanjut: ${next.title} →</button>` : '';
   }

@@ -1,4 +1,4 @@
-// Dresscode: gambar panduan untuk WhatsApp, dan pembuatan foto contoh dengan Gemini (Super Admin).
+// Dresscode: palet yang berlaku dan gambar panduan untuk WhatsApp.
 
 // Palet yang berlaku untuk sebuah jadwal: edifikasi yang sudah diisi, baru catatan lama di jadwal
 function getScheduleDresscodePalette(sch) {
@@ -92,71 +92,4 @@ async function openDresscodePoster(schId) {
       <button onclick="downloadMonthPoster()" class="${btn} bg-white/10 hover:bg-white/20">Unduh gambar</button>
       <button onclick="shareMonthPoster()" class="${btn} gold-pill-btn">Bagikan ke WhatsApp</button>
     </div></div>`);
-}
-
-// ----- Foto contoh dengan Gemini, di editor materi bagian Dresscode -----
-const DC_USD = 0.034;
-
-function dcGenHtml() {
-  const st = window.__dcGen;
-  if (!isSuperAdmin()) return '';
-  const start = `<button class="ez-btn" onclick="dcStart()">Buat 8 foto dengan AI</button><p style="font-size:14px;color:var(--ez-soft);margin-top:10px">4 pria dan 4 wanita, semuanya model fiktif, mengikuti palet di atas. Perkiraan biaya US$${(8 * DC_USD).toFixed(2).replace('.', ',')} ke akun Gemini Anda.</p>`;
-  if (!st || st.schId !== window.__ezEdit?.schId) return start;
-  const busy = st.items.some(i => i.status === 'wait'), picked = st.items.filter(i => i.pick && i.url).length;
-  const tile = (it, i) => `<div style="min-width:0"><div style="aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:rgba(148,163,184,.16);display:grid;place-items:center;text-align:center;font-size:13px">${it.url ? `<button onclick="dcPick(${i})" aria-pressed="${it.pick}" aria-label="Foto ${it.gender} ${i % 4 + 1}" style="width:100%;height:100%;${it.pick ? 'outline:3px solid var(--ez-accent);outline-offset:-3px;border-radius:10px' : 'opacity:.5'}"><img src="${ezE(it.url)}" alt="" style="width:100%;height:100%;object-fit:cover" /></button>` : `<span style="padding:8px">${it.status === 'wait' ? 'Membuat…' : 'Gagal'}</span>`}</div>
-    <div style="display:flex;justify-content:space-between;gap:6px;font-size:13px;margin-top:6px"><span>${it.url && it.pick ? 'Dipilih' : it.gender === 'pria' ? 'Pria' : 'Wanita'}</span>${it.status === 'wait' ? '' : `<button class="underline" onclick="dcRedo(${i})">Buat ulang</button>`}</div></div>`;
-  return `${st.error ? `<div class="ez-box" role="alert"><p>${ezE(st.error)}</p>${st.code === 'LOGIN' ? '<p><button class="ez-btn" onclick="triggerGoogleOAuthLogin()">Masuk ulang dengan Google</button></p>' : ''}</div>` : ''}
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${st.items.map(tile).join('')}</div>
-    <p style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"><button class="ez-btn is-main" onclick="dcUse()" ${busy || !picked ? 'disabled' : ''}>Pakai ${picked} foto</button>${busy ? '' : '<button class="ez-btn" onclick="dcStart()">Buat 8 foto baru</button>'}</p>`;
-}
-
-function dcRender() { const el = document.getElementById('dcGen'); if (el) el.innerHTML = dcGenHtml(); }
-
-async function dcMake(st, it) {
-  const dc = window.__ezEdit?.ed?.dresscode || {};
-  Object.assign(it, { status: 'wait', url: '', pick: false });
-  dcRender();
-  try {
-    const r = await fetch('/api/dresscode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gender: it.gender, variant: it.variant, palette: dc.palette, style: dc.style, note: dc.note }) });
-    const j = await r.json().catch(() => ({}));
-    if (!j.success) throw Object.assign(new Error(j.message || 'Foto gagal dibuat. Coba lagi.'), { code: j.code });
-    Object.assign(it, { status: 'ok', url: j.url, pick: true });
-  } catch (err) {
-    it.status = 'fail';
-    st.error = err.code ? err.message : (err.message === 'Failed to fetch' ? 'Koneksi terputus. Coba lagi.' : err.message);
-    st.code = err.code || '';
-  }
-  if (window.__dcGen === st) dcRender();
-}
-
-async function dcStart() {
-  if (!isSuperAdmin()) return;
-  if (!String(window.__ezEdit?.ed?.dresscode?.palette || '').trim()) return showToast('Isi palet warna dulu.');
-  const base = Math.floor(Math.random() * 6);
-  const st = window.__dcGen = { schId: window.__ezEdit.schId, error: '', code: '', items: ['pria', 'wanita'].flatMap(gender => [0, 1, 2, 3].map(i => ({ gender, variant: base + i, status: 'wait', url: '', pick: false }))) };
-  // Foto pertama dulu: bila login atau kunci bermasalah, tujuh lainnya tidak ikut dicoba
-  await dcMake(st, st.items[0]);
-  const queue = st.items.slice(1);
-  if (st.error) { queue.forEach(i => { i.status = 'fail'; }); return dcRender(); }
-  await Promise.all([0, 1, 2].map(async () => { while (queue.length && window.__dcGen === st) await dcMake(st, queue.shift()); }));
-}
-
-function dcRedo(i) {
-  const st = window.__dcGen;
-  st.error = ''; st.code = '';
-  st.items[i].variant += 1;
-  dcMake(st, st.items[i]);
-}
-function dcPick(i) { const it = window.__dcGen.items[i]; it.pick = !it.pick; dcRender(); }
-
-function dcUse() {
-  const edit = window.__dresscodeEdit, urls = window.__dcGen.items.filter(i => i.pick && i.url).map(i => i.url).filter(u => !edit.images.includes(u));
-  const room = RP_DRESSCODE_MAX - edit.images.length;
-  if (urls.length > room) return showToast(`Tersisa tempat untuk ${Math.max(0, room)} foto. Hapus foto lama atau kurangi pilihan.`);
-  edit.images.push(...urls);
-  window.__ezEdit.dirty = true;
-  window.__dcGen = null;
-  renderDresscodeEditGallery();
-  dcRender();
-  showToast('Foto ditambahkan. Klik Simpan materi untuk memakainya.');
 }
