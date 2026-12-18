@@ -1,10 +1,9 @@
 /**
- * Sesi login yang diverifikasi server (dipakai endpoint yang memakan biaya).
+ * Sesi login yang diverifikasi server (disiapkan untuk mengunci akses data).
  * Token Google diperiksa ke Google, lalu email pemiliknya disimpan di cookie HttpOnly bertanda tangan.
  */
 import crypto from 'crypto';
 
-export const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const GOOGLE_CLIENT_ID = '1050613430857-dnjfkt1fs1ecd51najfqtmon6cgeahlo.apps.googleusercontent.com';
 const COOKIE = 'rp_session';
 const MAX_AGE = 60 * 60 * 24 * 90;

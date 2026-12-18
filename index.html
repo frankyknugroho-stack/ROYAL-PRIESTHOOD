@@ -36,11 +36,11 @@
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=7"></script>
+  <script src="assets/edifikasi.js?v=8"></script>
   <script src="assets/schedule-poster.js?v=2"></script>
   <link rel="stylesheet" href="assets/performance.css?v=1" />
   <script src="assets/performance.js?v=1"></script>
-  <script src="assets/dresscode.js?v=1"></script>
+  <script src="assets/dresscode.js?v=2"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -4313,7 +4313,6 @@ function initGoogleOAuth() {
 
           // Sesi yang diverifikasi server; bila gagal, login biasa tetap berjalan
           await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: googleAccessToken }), signal: AbortSignal.timeout?.(6000) }).catch(() => {});
-          if (window.__dcGen?.code === 'LOGIN') { window.__dcGen = null; dcRender(); }
 
           let role = 'GENERAL';
           if (isMaster || isRpmConfigured) {
