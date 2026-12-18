@@ -2,6 +2,7 @@
  * Vercel Serverless Function: /api/absensi
  * Kehadiran ibadah dan Contact. Disimpan terpisah dari /api/sync:
  *   - v2/absensi/contacts.json  { contacts: [], memberContacts: { [idAnggota]: idContact } }
+ *   - v2/absensi/profiles.json  { profiles: { [idAnggota]: { address, emergencyName, emergencyPhone, noContact } } }, hanya untuk pemiliknya dan RPM
  *   - v2/absensi/YYYY-MM.json   { entries: { [idAnggota]: { ibadah: { [tanggal]: {slots, note} }, contact: { [tanggal]: {...} } } } }
  * Tiap permintaan mengubah satu isian saja dan ditulis bersyarat (ETag), jadi isian bersamaan tidak saling menimpa.
  * Wajib sesi yang diverifikasi Google. Mengisi hanya untuk diri sendiri; ketua tim membaca timnya, RPM membaca semua.
@@ -11,6 +12,7 @@ import { readSessionEmail, renewSession } from './_session.js';
 
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const CONTACTS_KEY = 'v2/absensi/contacts.json';
+const PROFILES_KEY = 'v2/absensi/profiles.json';
 const monthKeyPath = mk => `v2/absensi/${mk}.json`;
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 // Sama dengan PF_TEAMS di assets/performance.js
@@ -102,7 +104,9 @@ const EMPTY_CONTACTS = { contacts: [], memberContacts: {} };
 async function run(body, access, email, store) {
   const { op } = body;
   const at = new Date().toISOString();
-  const target = () => {
+  // Profil (Contact, alamat) boleh dibantu RPM; absensi hanya oleh orangnya sendiri
+  const target = rpmToo => {
+    if (rpmToo && access.rpm && body.memberId && access.ids.has(body.memberId)) return body.memberId;
     if (!access.me) throw new Fail(403, 'MEMBER', 'Akun ini belum ada di RP TEAM. Minta RPM menambahkan email Anda.');
     if (body.memberId && body.memberId !== access.me.id) throw new Fail(403, 'ROLE', 'Absensi hanya bisa diisi untuk diri sendiri.');
     return access.me.id;
@@ -133,8 +137,20 @@ async function run(body, access, email, store) {
     return;
   }
 
+  if (op === 'profil') {
+    const id = target(true), phone = text(body.emergencyPhone, 20);
+    if (phone && !/^\+?[\d\s-]{8,20}$/.test(phone)) throw new Fail(400, 'INPUT', 'Nomor kontak terdekat tidak valid.');
+    if (body.newContact) await run({ ...body.newContact, op: 'saveContact', id: '', join: true, memberId: id }, access, email, store);
+    else if (body.contactId) await run({ op: 'joinContact', contactId: body.contactId, memberId: id }, access, email, store);
+    else if (body.noContact) await store.update(CONTACTS_KEY, EMPTY_CONTACTS, d => { delete d.memberContacts[id]; });
+    await store.update(PROFILES_KEY, { profiles: {} }, d => {
+      d.profiles[id] = { address: text(body.address, 250), emergencyName: text(body.emergencyName, 80), emergencyPhone: phone, noContact: !!body.noContact, by: email, at };
+    });
+    return;
+  }
+
   if (op === 'joinContact') {
-    const id = target();
+    const id = target(true);
     await store.update(CONTACTS_KEY, EMPTY_CONTACTS, d => {
       const c = resolveContact(d, String(body.contactId || ''));
       if (!c) throw new Fail(404, 'CONTACT', 'Contact tidak ditemukan. Muat ulang halaman.');
@@ -146,7 +162,7 @@ async function run(body, access, email, store) {
   if (op === 'saveContact') {
     const c = { name: text(body.name, 60), leader: text(body.leader, 60), location: text(body.location, 160), day: DAYS.includes(body.day) ? body.day : '', time: /^\d{2}:\d{2}$/.test(body.time || '') ? body.time : '' };
     if (!contactSlug(c.name) || !c.leader || !c.location || !c.day) throw new Fail(400, 'INPUT', 'Isi nama, ketua, lokasi, dan hari Contact.');
-    const joinId = body.join ? target() : '';
+    const joinId = body.join ? target(true) : '';
     await store.update(CONTACTS_KEY, EMPTY_CONTACTS, d => {
       const same = d.contacts.find(x => !x.removed && !x.mergedInto && x.id !== body.id && contactSlug(x.name) === contactSlug(c.name));
       if (same) throw new Fail(409, 'DUPLICATE', `Contact "${same.name}" (ketua ${same.leader}) sudah ada di daftar. Pilih dari daftar, atau bedakan namanya.`);
@@ -198,12 +214,13 @@ export default async function handler(req, res) {
     const access = accessFor(email, core);
     if (req.method === 'POST') await run(body, access, email, store);
 
-    const [c, m] = await Promise.all([store.read(CONTACTS_KEY), store.read(monthKeyPath(month))]);
+    const [c, m, p] = await Promise.all([store.read(CONTACTS_KEY), store.read(monthKeyPath(month)), store.read(PROFILES_KEY)]);
     const contacts = c.data || EMPTY_CONTACTS;
     return res.status(200).json({
       success: true, email, month, me: access.me?.id || '',
       contacts: contacts.contacts.map(({ createdBy, createdAt, updatedAt, ...x }) => ({ ...x, mine: createdBy === email })),
       memberContacts: contacts.memberContacts,
+      profiles: Object.fromEntries(Object.entries(p.data?.profiles || {}).filter(([id]) => access.rpm || id === access.me?.id)),
       entries: Object.fromEntries(Object.entries(m.data?.entries || {}).filter(([id]) => access.ids.has(id)))
     });
   } catch (err) {

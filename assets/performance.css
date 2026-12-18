@@ -76,3 +76,10 @@ button.ab-day:hover { background-color: rgba(148,163,184,.18); }
   .pf .ab-grid .ab-day small { display: none; }
   .ab-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Formulir profil */
+.pm-err { display: block; font-style: normal; font-size: 13px; font-weight: 600; color: #FCA5A5; }
+html.light .pm-err { color: #B91C1C; }
+.pm-err:not(:empty) { margin-top: 5px; }
+[aria-invalid="true"] { border-color: #E5484D !important; }
+html:not(.light) #modalBody input[type="date"] { color-scheme: dark; }

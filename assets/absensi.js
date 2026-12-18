@@ -8,12 +8,12 @@ const AB_INPUT = 'w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-whit
 function abReset() { window.__ab = null; }
 function abState() {
   const email = (APP_STATE.currentUser?.email || '').toLowerCase();
-  if (!window.__ab || window.__ab.email !== email) window.__ab = { email, months: {}, contacts: [], memberContacts: {}, error: null, mk: isoDate(new Date()).slice(0, 7), date: '', draft: null };
+  if (!window.__ab || window.__ab.email !== email) window.__ab = { email, months: {}, contacts: [], memberContacts: {}, profiles: {}, contactsReady: false, error: null, mk: isoDate(new Date()).slice(0, 7), date: '', draft: null };
   return window.__ab;
 }
 
 function abApply(st, j) {
-  Object.assign(st, { contacts: j.contacts, memberContacts: j.memberContacts, error: null });
+  Object.assign(st, { contacts: j.contacts, memberContacts: j.memberContacts, profiles: j.profiles || {}, contactsReady: true, error: null });
   st.months[j.month] = { entries: j.entries, at: Date.now() };
 }
 async function abCall(url, options) {
@@ -56,7 +56,8 @@ function abConfirm() {
           const j = await abCall('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: t.access_token }) });
           if (j.email !== st.email) fetch('/api/session', { method: 'DELETE' }).catch(() => {});
           if (j.email !== st.email) return stop(`Pilih akun ${st.email}, sama dengan akun yang sedang masuk.`);
-          abApply(st, await abCall(`/api/absensi?month=${st.mk}`));
+          // Anggota baru mungkin belum sampai ke server; sesi sudah sah, jadi pemanggil yang memuat ulang
+          try { abApply(st, await abCall(`/api/absensi?month=${st.mk}`)); } catch (err) { if (err.code !== 'MEMBER') throw err; }
           done(true);
         } catch (err) { stop(err.message); }
       }
@@ -412,5 +413,5 @@ function abMemberContactHtml(memberId) {
     return `<span class="opacity-60 block">Contact</span><strong>${st.error || !APP_STATE.currentUser?.isLoggedIn ? 'Buka tab ABSENSI sekali untuk menampilkan' : 'Memuat…'}</strong>`;
   }
   const c = abContactOf(memberId), can = pfMe()?.id === memberId;
-  return `<span class="opacity-60 block">Contact</span><strong>${c ? `${escapeHtml(c.name)}</strong><span class="block">${escapeHtml(abContactInfo(c))}</span>` : 'Belum diisi</strong>'}${can ? `<button onclick="abOpenPick('${escapeJsArg(memberId)}')" class="underline mt-1 font-bold">${c ? 'Ganti Contact' : 'Pilih Contact'}</button>` : ''}`;
+  return `<span class="opacity-60 block">Contact</span><strong>${c ? `${escapeHtml(c.name)}</strong><span class="block">${escapeHtml(abContactInfo(c))}</span>` : `${st.profiles[memberId]?.noContact ? 'Belum ikut Contact' : 'Belum diisi'}</strong>`}${can ? `<button onclick="abOpenPick('${escapeJsArg(memberId)}')" class="underline mt-1 font-bold">${c ? 'Ganti Contact' : 'Pilih Contact'}</button>` : ''}${pmDetailHtml(memberId)}`;
 }
