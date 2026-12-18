@@ -34,9 +34,9 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/edifikasi-parser.js?v=2"></script>
+  <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=5"></script>
+  <script src="assets/edifikasi.js?v=6"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -5998,9 +5998,38 @@ function getActiveThemeMonthKey() {
   return /^\d{4}-\d{2}-\d{2}$/.test(firstId) ? firstId.slice(0, 7) : '';
 }
 
-function getThemeForMonth(mk) {
+function getSavedThemeForMonth(mk) {
   const t = APP_STATE.monthlyTheme || {};
   return mk === getActiveThemeMonthKey() ? t : (t.themesByMonth?.[mk] || null);
+}
+
+// Tema yang belum dibuat lewat form dibaca dari materi mingguan yang sudah diisi pada bulan itu
+function getThemeForMonth(mk) {
+  return getSavedThemeForMonth(mk) || deriveThemeFromMaterials(mk);
+}
+
+function deriveThemeFromMaterials(mk) {
+  const known = v => ezFilled(v) && !/belum ditentukan/i.test(v);
+  const byDate = new Map();
+  (APP_STATE.schedules || []).forEach(sch => {
+    if (getScheduleMonthKey(sch) !== mk || byDate.has(sch.date)) return;
+    const ed = APP_STATE.setlists?.[getEffectiveSetlistId(sch.id)]?.edifikasi;
+    if (ed?.edited && known(ed.themeMonth)) byDate.set(sch.date, ed);
+  });
+  if (!byDate.size) return null;
+  const count = {};
+  byDate.forEach(ed => { count[ed.themeMonth] = (count[ed.themeMonth] || 0) + 1; });
+  return {
+    derived: true,
+    monthLabel: formatMonthKeyLabel(mk),
+    title: Object.keys(count).sort((a, b) => count[b] - count[a])[0],
+    mainVerse: '',
+    summary: '',
+    weeklySlides: getSundaysOfMonth(mk).map((iso, i) => ({ iso, i, ed: byDate.get(iso) })).filter(x => x.ed).map(({ iso, i, ed }) => ({
+      id: iso, weekLabel: `WEEK ${i + 1}`, dateText: getIndonesianDateLabel(iso), subtheme: known(ed.subtheme) ? ed.subtheme : '', mainVerse: ed.mainVerse || '-',
+      highlightQuote: ezFilled(ed.subthemeDesc) ? ed.subthemeDesc : '', supportingVerses: (ed.supportingVerses || []).slice()
+    }))
+  };
 }
 
 function getScheduleMonthKey(sch) {
@@ -6056,7 +6085,7 @@ function saveThemeForMonth(mk, theme) {
   if (mk === getActiveThemeMonthKey() || !t.title) {
     Object.assign(t, theme);
   } else {
-    t.themesByMonth = { ...(t.themesByMonth || {}), [mk]: { ...(t.themesByMonth?.[mk] || {}), ...theme } };
+    t.themesByMonth = { ...(t.themesByMonth || {}), [mk]: { ...pickThemeFields(getThemeForMonth(mk) || {}), ...theme } };
     rolloverActiveTheme();
   }
   refreshAutoEdifikasiForMonth(mk);
@@ -6139,6 +6168,7 @@ function renderThemeSectionHtml(mk) {
         <div class="min-w-0">
           <h3 class="text-lg sm:text-xl font-bold">${escapeHtml(theme.title || '-')}</h3>
           <p class="text-sm opacity-80 mt-1 max-w-2xl leading-relaxed">${escapeHtml(theme.summary || '')}</p>
+          ${theme.derived && rpm ? '<p class="text-xs opacity-70 mt-1">Diambil dari materi mingguan. Pilih Edit tema untuk melengkapinya.</p>' : ''}
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
           ${rpm ? `<button onclick="openCreateMonthlyThemeModal('${mk}')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Edit tema</button>
@@ -6148,6 +6178,28 @@ function renderThemeSectionHtml(mk) {
       </div>
       ${renderMonthMaterialHtml(mk)}
     </div>`;
+}
+
+// Daftar ayat di form tema: satu kolom per ayat, disimpan sebagai "Matius 4:17; Kisah Para Rasul 2:38"
+function themeVerseRowHtml(value, label) {
+  return `<div class="verse-row flex items-center gap-1.5"><input type="text" value="${escapeHtml(value)}" aria-label="${escapeHtml(label)}" placeholder="Contoh: Matius 4:17" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none" /><button type="button" onclick="removeThemeVerse(this)" aria-label="Hapus ayat" class="w-9 h-9 shrink-0 rounded-full bg-white/10 hover:bg-rose-500/30 text-sm font-bold">✕</button></div>`;
+}
+function themeVerseListHtml(key, value, label) {
+  const list = String(value && value !== '-' ? value : '').split(/\s*;\s*/).filter(Boolean);
+  return `<div data-verses="${escapeHtml(key)}" data-label="${escapeHtml(label)}"><div class="space-y-1.5">${(list.length ? list : ['']).map(v => themeVerseRowHtml(v, label)).join('')}</div>
+    <button type="button" onclick="addThemeVerse(this)" class="mt-1.5 py-1 text-xs font-bold text-rpGold hover:underline">+ Tambah ayat</button></div>`;
+}
+function addThemeVerse(btn) {
+  const box = btn.closest('[data-verses]');
+  box.firstElementChild.insertAdjacentHTML('beforeend', themeVerseRowHtml('', box.dataset.label));
+  box.firstElementChild.lastElementChild.querySelector('input').focus();
+}
+function removeThemeVerse(btn) {
+  const row = btn.closest('.verse-row');
+  if (row.parentElement.children.length > 1) row.remove(); else row.querySelector('input').value = '';
+}
+function readThemeVerses(key) {
+  return [...document.querySelectorAll(`[data-verses="${key}"] input`)].map(i => i.value.trim().replace(/;+$/, '')).filter(Boolean).join('; ');
 }
 
 async function openCreateMonthlyThemeModal(mk) {
@@ -6165,8 +6217,8 @@ async function openCreateMonthlyThemeModal(mk) {
           <input id="newThemeMonth" type="month" value="${mk}" onchange="if (this.value) openCreateMonthlyThemeModal(this.value)" class="${inputCls}" />
         </div>
         <div>
-          <label for="newThemeMainVerse" class="block text-xs font-bold mb-1">Ayat dasar</label>
-          <input id="newThemeMainVerse" type="text" value="${escapeHtml(theme?.mainVerse || '')}" placeholder="Contoh: 1 Petrus 2:9" class="${inputCls}" />
+          <div class="block text-xs font-bold mb-1">Ayat dasar</div>
+          ${themeVerseListHtml('theme', theme?.mainVerse, 'Ayat dasar')}
         </div>
       </div>
       <div>
@@ -6184,9 +6236,9 @@ async function openCreateMonthlyThemeModal(mk) {
           return `
           <div class="p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-2">
             <div class="text-xs font-bold text-rpGold">Week ${i + 1} • ${getIndonesianDateLabel(iso)}</div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input data-theme-week="${iso}" data-f="subtheme" type="text" value="${escapeHtml(s.subtheme || '')}" aria-label="Subtema ${getIndonesianDateLabel(iso)}" placeholder="Subtema" class="${inputCls} sm:col-span-2" />
-              <input data-theme-week="${iso}" data-f="mainVerse" type="text" value="${escapeHtml(s.mainVerse || '')}" aria-label="Ayat ${getIndonesianDateLabel(iso)}" placeholder="Ayat utama" class="${inputCls}" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input data-theme-week="${iso}" data-f="subtheme" type="text" value="${escapeHtml(s.subtheme || '')}" aria-label="Subtema ${getIndonesianDateLabel(iso)}" placeholder="Subtema" class="${inputCls} self-start" />
+              ${themeVerseListHtml(iso, s.mainVerse, `Ayat utama ${getIndonesianDateLabel(iso)}`)}
             </div>
           </div>`;
         }).join('')}
@@ -6204,7 +6256,7 @@ function saveNewMonthlyTheme(mk) {
   const val = id => document.getElementById(id)?.value?.trim() || '';
   const title = val('newThemeTitle');
   if (!title) return showToast('Judul tema bulanan wajib diisi.');
-  const mainVerse = val('newThemeMainVerse');
+  const mainVerse = readThemeVerses('theme');
   const summary = val('newThemeSummary');
   const old = getThemeForMonth(mk)?.weeklySlides || [];
   const weeklySlides = getSundaysOfMonth(mk).map((iso, i) => {
@@ -6218,7 +6270,7 @@ function saveNewMonthlyTheme(mk) {
       weekLabel: `WEEK ${i + 1}`,
       dateText: prev.dateText || getIndonesianDateLabel(iso),
       subtheme: f('subtheme') || title,
-      mainVerse: f('mainVerse') || mainVerse || '-'
+      mainVerse: readThemeVerses(iso) || mainVerse || '-'
     };
   });
   weeklySlides.forEach(w => {
@@ -6226,8 +6278,11 @@ function saveNewMonthlyTheme(mk) {
     (APP_STATE.schedules || []).filter(s => s.date === w.id).forEach(s => {
       const ed = APP_STATE.setlists?.[getEffectiveSetlistId(s.id)]?.edifikasi;
       if (!ed?.edited) return;
-      if (w.subtheme !== prev.subtheme) ed.subtheme = w.subtheme;
-      if (w.mainVerse !== prev.mainVerse) ed.mainVerse = w.mainVerse;
+      // Kolom yang dikosongkan tidak boleh menimpa materi mingguan yang sudah terisi
+      const subtheme = document.querySelector(`[data-theme-week="${w.id}"][data-f="subtheme"]`)?.value?.trim();
+      const verses = readThemeVerses(w.id);
+      if (subtheme && subtheme !== prev.subtheme) ed.subtheme = subtheme;
+      if (verses && verses !== prev.mainVerse) ed.mainVerse = verses;
     });
   });
   // Slide lama yang tidak memakai tanggal Minggu (dibuat versi sebelumnya) tetap disimpan
@@ -6306,7 +6361,7 @@ function openEditWeeklyEdifikasiModal(weekId) {
           </div>
           <div>
             <label class="block text-xs font-bold mb-1 text-rpGold">Ayat Firman Utama</label>
-            <input id="editWVerse" type="text" value="${escapeHtml(s.mainVerse || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15" />
+            ${themeVerseListHtml('editW', s.mainVerse, 'Ayat firman utama')}
           </div>
         </div>
 
@@ -6345,7 +6400,7 @@ function saveWeeklyEdifikasi(weekId, andProceedToSetlist = false) {
   const s = findThemeSlideById(weekId)?.slide;
   if (s) {
     s.dateText = document.getElementById('editWDate')?.value?.trim() || s.dateText;
-    s.mainVerse = document.getElementById('editWVerse')?.value?.trim() || s.mainVerse;
+    s.mainVerse = readThemeVerses('editW') || s.mainVerse;
     s.subtheme = document.getElementById('editWSubtheme')?.value?.trim() || s.subtheme;
     s.highlightQuote = document.getElementById('editWQuote')?.value?.trim() || s.highlightQuote;
     const supportStr = document.getElementById('editWSupport')?.value?.trim();
