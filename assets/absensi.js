@@ -136,7 +136,7 @@ function abContact(id) {
 }
 const abContactOf = memberId => { const c = abContact(abState().memberContacts[memberId]); return c && !c.removed ? c : null; };
 const abContactList = () => abState().contacts.filter(c => !c.removed && !c.mergedInto).sort((a, b) => a.name.localeCompare(b.name));
-const abContactInfo = c => `Ketua ${c.leader}, ${c.day}${c.time ? ` ${c.time.replace(':', '.')}` : ''}, ${c.location}`;
+const abContactInfo = c => `Ketua ${c.leader}${c.leaderPhone ? ` (${c.leaderPhone})` : ''}, ${c.day}${c.time ? ` ${c.time.replace(':', '.')}` : ''}, ${c.location}`;
 const abIsGroup = m => /^tim\s/i.test(m.nickname || '');
 
 // Siapa saja yang boleh dilihat: anggota tim yang dipimpin, atau semua untuk RPM
@@ -336,15 +336,16 @@ function abOpenContactEdit(id, joinMemberId) {
   const c = id ? abContact(id) || {} : {};
   const input = (key, label, ph, extra = '') => `<label class="block"><span class="block font-bold mb-1.5">${label}</span><input id="abC_${key}" type="text" value="${escapeHtml(c[key] || '')}" placeholder="${ph}" ${extra} class="${AB_INPUT}" /></label>`;
   openModal(id ? 'Ubah data Contact' : 'Tambah Contact baru', `<div class="pf space-y-3 text-sm">
-    ${input('name', 'Nama Contact', 'Contoh: Agape', 'maxlength="60"')}${input('leader', 'Ketua Contact', 'Nama ketuanya', 'maxlength="60"')}${input('location', 'Lokasi', 'Alamat atau daerahnya', 'maxlength="160"')}
+    ${input('name', 'Nama Contact', 'Contoh: Agape', 'maxlength="60"')}${input('leader', 'Ketua Contact', 'Nama ketuanya', 'maxlength="60"')}${input('leaderPhone', 'Nomor WhatsApp ketua', '08123456789', 'maxlength="20" inputmode="tel"')}${input('location', 'Lokasi', 'Alamat atau daerahnya', 'maxlength="160"')}
     <div class="grid grid-cols-2 gap-3"><label class="block"><span class="block font-bold mb-1.5">Hari rutin</span><select id="abC_day" class="${AB_INPUT}"><option value="">Pilih hari</option>${AB_DAYS.map(d => `<option ${c.day === d ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
       <label class="block"><span class="block font-bold mb-1.5">Jam (boleh kosong)</span><input id="abC_time" type="time" value="${escapeHtml(c.time || '')}" class="${AB_INPUT}" /></label></div>
     ${abErrorBox}
     <div class="flex justify-end gap-2 pt-3 border-t border-white/10"><button onclick="closeModal()" class="${AB_BTN} bg-white/10 hover:bg-white/20">Batal</button><button onclick="abSaveContact('${escapeJsArg(id)}','${escapeJsArg(joinMemberId)}',this)" class="gold-pill-btn ${AB_BTN}">Simpan Contact</button></div></div>`);
 }
 function abSaveContact(id, joinMemberId, btn) {
-  const v = Object.fromEntries(['name', 'leader', 'location', 'day', 'time'].map(k => [k, document.getElementById(`abC_${k}`).value.trim()]));
+  const v = Object.fromEntries(['name', 'leader', 'leaderPhone', 'location', 'day', 'time'].map(k => [k, document.getElementById(`abC_${k}`).value.trim()]));
   if (!v.name || !v.leader || !v.location || !v.day) return showToast('Isi nama, ketua, lokasi, dan hari Contact.');
+  if (!normalizeWaNumber(v.leaderPhone)) return showToast('Isi nomor WhatsApp ketua Contact. Contoh: 08123456789.');
   abSend({ op: 'saveContact', id, ...v, ...(joinMemberId ? { join: true, memberId: joinMemberId } : {}) }, 'Contact tersimpan.', btn);
 }
 function abOpenManage() {
@@ -413,5 +414,5 @@ function abMemberContactHtml(memberId) {
     return `<span class="opacity-60 block">Contact</span><strong>${st.error || !APP_STATE.currentUser?.isLoggedIn ? 'Buka tab ABSENSI sekali untuk menampilkan' : 'Memuat…'}</strong>`;
   }
   const c = abContactOf(memberId), can = pfMe()?.id === memberId;
-  return `<span class="opacity-60 block">Contact</span><strong>${c ? `${escapeHtml(c.name)}</strong><span class="block">${escapeHtml(abContactInfo(c))}</span>` : `${st.profiles[memberId]?.noContact ? 'Belum ikut Contact' : 'Belum diisi'}</strong>`}${can ? `<button onclick="abOpenPick('${escapeJsArg(memberId)}')" class="underline mt-1 font-bold">${c ? 'Ganti Contact' : 'Pilih Contact'}</button>` : ''}${pmDetailHtml(memberId)}`;
+  return `<span class="opacity-60 block">Contact</span><strong>${c ? `${escapeHtml(c.name)}</strong><span class="block">${escapeHtml(abContactInfo(c))}</span>${normalizeWaNumber(c.leaderPhone) ? `<a href="https://wa.me/${normalizeWaNumber(c.leaderPhone)}" target="_blank" rel="noopener" class="underline font-bold mt-1 mr-3 inline-block">WhatsApp ketua</a>` : ''}` : `${st.profiles[memberId]?.noContact ? 'Belum ikut Contact' : 'Belum diisi'}</strong>`}${can ? `<button onclick="abOpenPick('${escapeJsArg(memberId)}')" class="underline mt-1 font-bold">${c ? 'Ganti Contact' : 'Pilih Contact'}</button>` : ''}${pmDetailHtml(memberId)}`;
 }

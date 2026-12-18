@@ -95,3 +95,13 @@ html:not(.light) #modalBody input[type="date"] { color-scheme: dark; }
 .lang-switch button { min-width: 32px; height: 28px; padding: 0 8px; border-radius: 99px; font-size: 12px; font-weight: 700; }
 .lang-switch button[aria-pressed="true"] { background: #E5B56A; color: #14181F; }
 .lang-switch button:focus-visible { outline: 2px solid #E5B56A; outline-offset: 2px; }
+
+/* Contoh foto profil */
+.pm-photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 420px; padding: 4px 0; }
+.pm-photos li { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 12px; line-height: 1.3; }
+.pm-photo { position: relative; width: 60px; height: 60px; }
+.pm-photo svg { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.pm-photos li:not(.is-ok) svg { opacity: .6; }
+.pm-photo b { position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: #C93B40; color: #fff; }
+.is-ok .pm-photo svg { box-shadow: 0 0 0 3px #2F9E6E; }
+.is-ok .pm-photo b { background: #23815A; }

@@ -13,6 +13,11 @@ import { readSessionEmail, renewSession } from './_session.js';
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const CONTACTS_KEY = 'v2/absensi/contacts.json';
 const PROFILES_KEY = 'v2/absensi/profiles.json';
+const phoneText = (v, msg) => {
+  const t = text(v, 20);
+  if (t && !/^\+?[\d\s-]{8,20}$/.test(t)) throw new Fail(400, 'INPUT', msg);
+  return t;
+};
 const monthKeyPath = mk => `v2/absensi/${mk}.json`;
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 // Sama dengan PF_TEAMS di assets/performance.js
@@ -138,10 +143,9 @@ async function run(body, access, email, store) {
   }
 
   if (op === 'profil') {
-    const id = target(true), phone = text(body.emergencyPhone, 20);
-    if (phone && !/^\+?[\d\s-]{8,20}$/.test(phone)) throw new Fail(400, 'INPUT', 'Nomor kontak terdekat tidak valid.');
+    const id = target(true), phone = phoneText(body.emergencyPhone, 'Nomor kontak terdekat tidak valid.');
     if (body.newContact) await run({ ...body.newContact, op: 'saveContact', id: '', join: true, memberId: id }, access, email, store);
-    else if (body.contactId) await run({ op: 'joinContact', contactId: body.contactId, memberId: id }, access, email, store);
+    else if (body.contactId) await run({ op: 'joinContact', contactId: body.contactId, leaderPhone: body.leaderPhone, memberId: id }, access, email, store);
     else if (body.noContact) await store.update(CONTACTS_KEY, EMPTY_CONTACTS, d => { delete d.memberContacts[id]; });
     await store.update(PROFILES_KEY, { profiles: {} }, d => {
       d.profiles[id] = { address: text(body.address, 250), emergencyName: text(body.emergencyName, 80), emergencyPhone: phone, noContact: !!body.noContact, by: email, at };
@@ -150,17 +154,20 @@ async function run(body, access, email, store) {
   }
 
   if (op === 'joinContact') {
-    const id = target(true);
+    const id = target(true), leaderPhone = phoneText(body.leaderPhone, 'Nomor ketua Contact tidak valid.');
     await store.update(CONTACTS_KEY, EMPTY_CONTACTS, d => {
       const c = resolveContact(d, String(body.contactId || ''));
       if (!c) throw new Fail(404, 'CONTACT', 'Contact tidak ditemukan. Muat ulang halaman.');
       d.memberContacts[id] = c.id;
+      // Anggota boleh melengkapi nomor yang masih kosong; menggantinya lewat saveContact
+      if (leaderPhone && !c.leaderPhone) Object.assign(c, { leaderPhone, updatedAt: at });
     });
     return;
   }
 
   if (op === 'saveContact') {
     const c = { name: text(body.name, 60), leader: text(body.leader, 60), location: text(body.location, 160), day: DAYS.includes(body.day) ? body.day : '', time: /^\d{2}:\d{2}$/.test(body.time || '') ? body.time : '' };
+    if (body.leaderPhone !== undefined) c.leaderPhone = phoneText(body.leaderPhone, 'Nomor ketua Contact tidak valid.');
     if (!contactSlug(c.name) || !c.leader || !c.location || !c.day) throw new Fail(400, 'INPUT', 'Isi nama, ketua, lokasi, dan hari Contact.');
     const joinId = body.join ? target(true) : '';
     await store.update(CONTACTS_KEY, EMPTY_CONTACTS, d => {
