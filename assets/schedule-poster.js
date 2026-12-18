@@ -1,38 +1,38 @@
 // Poster jadwal bulanan (gambar) dari formasi di Schedule, untuk dibagikan ke WhatsApp.
-const SP_MONTHS_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+// Dua gambar terpisah: Sunday Service (termasuk ibadah khusus) dan ibadah doa.
 const SP_MUSIC = ['Keyboardist', 'Guitarist', 'Bassist', 'Drummer'];
 const SP_CORE = ['Worship Leader', 'Music Director', 'Singers', ...SP_MUSIC];
 const SP_OFFSTAGE = ['Multimedia', 'Sound System', 'Event Organizer', 'Service Coordinator'];
-const SP_BLUE = '#8FB4E3', SP_TITLE = '#3F82D6', SP_INK = '#111827';
+const SP_LABEL = { 'Worship Leader': 'WL', 'Music Director': 'MD', Keyboardist: 'Keyboard', Guitarist: 'Guitar', Bassist: 'Bass', Drummer: 'Drum', Saxophonist: 'Sax' };
+const SP = { bg: '#070A0F', card: '#131A26', line: 'rgba(255,255,255,.12)', text: '#F5F7FA', mute: '#A3AEC0', gold: '#E5B567', soft: '#F5D499', W: 1200, M: 48, GAP: 16, PAD: 20 };
 const spFont = (size, weight = 500) => `${weight} ${size}px "Plus Jakarta Sans", Arial, sans-serif`;
+const spSerif = size => `700 ${size}px "Cormorant Garamond", Georgia, serif`;
 const spNames = (sch, pos) => (Array.isArray(sch.assignments?.[pos]) ? sch.assignments[pos] : []).map(n => String(n).trim()).filter(Boolean);
-const spTime = t => { const all = String(t || '').match(/\d{1,2}[.:]\d{2}/g); return all ? all.map(x => `${x} WIB`).join(' | ') : String(t || ''); };
+const spTime = t => { const all = String(t || '').match(/\d{1,2}[.:]\d{2}/g); return all ? `${all.join(' & ')} WIB` : String(t || ''); };
 const spFilled = sch => Object.keys(sch.assignments || {}).some(p => !SP_OFFSTAGE.includes(p) && spNames(sch, p).length);
+const spDay = iso => `${RP_DAY_NAMES[parseIsoDate(iso).getDay()]}, ${getIndonesianDateLabel(iso).replace(/ \d{4}$/, '')}`;
+const spBranch = id => getScheduleBranches().find(b => b.id === id)?.name || id;
 
-// Satu baris per hari Minggu, satu kolom per ibadah rutin. Ibadah di luar pola itu menjadi baris penuh.
-function buildMonthPosterData(mk) {
-  const all = (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk && s.date);
+// kind 'sunday': satu baris per Minggu, satu kolom per ibadah rutin; ibadah di luar pola itu (mis. Natal) menjadi kartu lebar.
+// kind 'prayer': satu kolom per jenis doa, berurutan tanggal.
+function buildMonthPosterData(mk, kind) {
+  const all = (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk && s.date && (getScheduleKind(s) === 'pray') === (kind === 'prayer'));
   const order = getScheduleBranches().map(b => b.id);
-  const isSunday = s => parseIsoDate(s.date).getDay() === 0;
-  const keyOf = s => `${s.branchId}|${spTime(s.time)}`;
-  const sort = (a, b) => order.indexOf(a.branchId) - order.indexOf(b.branchId) || spTime(a.time).localeCompare(spTime(b.time));
-  const sundays = [...new Set(all.filter(isSunday).map(s => s.date))].sort();
+  all.sort((a, b) => order.indexOf(a.branchId) - order.indexOf(b.branchId) || spTime(a.time).localeCompare(spTime(b.time)) || a.date.localeCompare(b.date));
   const groups = new Map();
-  all.filter(isSunday).sort(sort).forEach(s => groups.set(keyOf(s), [...(groups.get(keyOf(s)) || []), s]));
-  const regular = [...groups].filter(([, list]) => sundays.length < 3 || new Set(list.map(s => s.date)).size > 1);
-  const columns = regular.map(([key, list]) => {
-    const br = getScheduleBranches().find(b => b.id === list[0].branchId);
-    return { key, branchId: list[0].branchId, title: `${br?.name || list[0].branchId}  ${spTime(list[0].time)}`, notes: [...new Set(list.map(s => String(s.rehearsalNote || '').trim()).filter(Boolean))] };
-  });
+  const inGrid = s => kind === 'prayer' || parseIsoDate(s.date).getDay() === 0;
+  all.filter(inGrid).forEach(s => { const k = `${s.branchId}|${spTime(s.time)}`; groups.set(k, [...(groups.get(k) || []), s]); });
+  const dates = [...new Set(all.filter(inGrid).map(s => s.date))].sort();
+  const columns = [...groups.values()].filter(list => kind === 'prayer' || dates.length < 3 || new Set(list.map(s => s.date)).size > 1)
+    .map(list => ({ title: kind === 'prayer' ? getBranchShortName(list[0].branchId) : spBranch(list[0].branchId), time: spTime(list[0].time), branchId: list[0].branchId, list }));
+  const base = { mk, kind, columns, notes: [...new Set(columns.flatMap(c => c.list.map(s => String(s.rehearsalNote || '').trim())).filter(Boolean))] };
+  const missingOf = list => list.map(s => ({ s, pos: SP_CORE.filter(p => !spNames(s, p).length) })).filter(x => x.pos.length);
+  if (kind === 'prayer') return { ...base, rows: all, missing: missingOf(all) };
   const used = new Set();
-  const rows = sundays.map((date, i) => {
-    const cells = columns.map(c => { const s = groups.get(c.key).find(x => x.date === date); if (s) used.add(s.id); return s || null; });
-    return { date, label: `WEEK ${i + 1}`, cells };
-  }).filter(r => r.cells.some(Boolean));
-  all.filter(s => !used.has(s.id) && spFilled(s)).forEach(s => rows.push({ date: s.date, label: RP_DAY_NAMES[parseIsoDate(s.date).getDay()].toUpperCase(), special: s }));
+  const rows = dates.map(date => ({ date, cells: columns.map(c => { const s = c.list.find(x => x.date === date); if (s) used.add(s.id); return s || null; }) })).filter(r => r.cells.some(Boolean));
+  all.filter(s => !used.has(s.id)).forEach(s => rows.push({ date: s.date, special: s }));
   rows.sort((a, b) => a.date.localeCompare(b.date) || (a.special ? 1 : 0) - (b.special ? 1 : 0));
-  const missing = rows.flatMap(r => r.special ? [r.special] : r.cells.filter(Boolean)).map(s => ({ s, pos: SP_CORE.filter(p => !spNames(s, p).length) })).filter(x => x.pos.length);
-  return { mk, columns, rows, missing };
+  return { ...base, rows, missing: missingOf(all) };
 }
 
 // Memecah daftar nama ke beberapa baris; nama yang lebih lebar dari kolom dipecah per huruf, tidak dipotong
@@ -53,116 +53,147 @@ function spWrap(g, text, width) {
   return lines;
 }
 
-const SP_LINE = 21;
-// Menggambar satu formasi dan mengembalikan tingginya; draw=false hanya mengukur
-function spCell(g, sch, x, y, w, draw, heading) {
-  const pad = 18, gap = 14;
-  const inner = Math.min(w - pad * 2, 620);
-  const put = (text, tx, ty, bold) => { g.font = spFont(15, bold ? 800 : 500); if (draw) { g.fillStyle = SP_INK; g.fillText(text, tx, ty); } };
-  let top = y + 16;
-  if (heading) { if (draw) { g.font = spFont(16, 800); g.fillStyle = SP_TITLE; g.fillText(heading, x + pad, top); } top += 27; }
-  const pairs = (list, px, pw, labelW) => {
-    let ty = top;
-    list.forEach(([label, names]) => {
-      put(label, px, ty, true); put(':', px + labelW, ty);
-      const lines = spWrap(g, names.join(', ') || '-', pw - labelW - 10);
-      lines.forEach((l, i) => put(l, px + labelW + 10, ty + i * SP_LINE));
-      ty += Math.max(1, lines.length) * SP_LINE;
-    });
-    return ty;
-  };
-  const a = inner * 0.28, b = inner * 0.26, c = inner - a - b - gap * 2;
-  const left = pairs([['WL', spNames(sch, 'Worship Leader')], ['MD', spNames(sch, 'Music Director')]], x + pad, a, 32);
-  const sx = x + pad + a + gap;
-  put('Singers:', sx, top, true);
-  g.font = spFont(15);
-  const singers = spWrap(g, spNames(sch, 'Singers').join(', ') || '-', b);
-  singers.forEach((l, i) => put(l, sx, top + (i + 1) * SP_LINE));
-  const extra = Object.keys(sch.assignments || {}).filter(p => !SP_CORE.includes(p) && !SP_OFFSTAGE.includes(p) && spNames(sch, p).length);
-  const music = pairs([...SP_MUSIC, ...extra].map(p => [p, spNames(sch, p)]), sx + b + gap, c, 98);
-  return Math.max(left, top + (singers.length + 1) * SP_LINE, music) - y + 10;
+// Daftar "posisi  nama"; mengembalikan y berikutnya. draw=false hanya mengukur
+function spPairs(g, sch, positions, x, y, w, draw) {
+  const LAB = 98;
+  positions.forEach(pos => {
+    const lead = pos === 'Worship Leader', names = spNames(sch, pos);
+    const size = lead ? 23 : 19, lh = lead ? 31 : 27;
+    g.font = spFont(size, lead ? 700 : 500);
+    const lines = spWrap(g, names.join(', ') || '-', w - LAB);
+    if (draw) {
+      g.fillStyle = !names.length ? SP.mute : lead ? SP.soft : SP.text;
+      lines.forEach((l, i) => g.fillText(l, x + LAB, y + i * lh));
+      g.font = spFont(16, 500); g.fillStyle = SP.mute; g.fillText(SP_LABEL[pos] || pos, x, y + (lead ? 5 : 2));
+    }
+    y += lines.length * lh;
+  });
+  return y;
+}
+
+function spCard(g, sch, x, y, w, draw, title) {
+  const { PAD } = SP, vocal = ['Worship Leader', 'Music Director', 'Singers'];
+  const band = [...SP_MUSIC, ...Object.keys(sch.assignments || {}).filter(p => !SP_CORE.includes(p) && !SP_OFFSTAGE.includes(p) && spNames(sch, p).length)];
+  let top = y + PAD;
+  if (title) { g.font = spFont(20, 700); if (draw) { g.fillStyle = SP.text; g.fillText(title, x + PAD, top); } top += 34; }
+  if (!spFilled(sch)) { if (draw) { g.font = spFont(18); g.fillStyle = SP.mute; g.fillText('Tim belum diisi', x + PAD, top); } return top + 24 + PAD - y; }
+  if (w > 800) {
+    const half = (w - PAD * 2 - 32) / 2;
+    return Math.max(spPairs(g, sch, vocal, x + PAD, top, half, draw), spPairs(g, sch, band, x + PAD + half + 32, top, half, draw)) + PAD - 4 - y;
+  }
+  const mid = spPairs(g, sch, vocal, x + PAD, top, w - PAD * 2, draw) + 8;
+  if (draw) { g.fillStyle = SP.line; g.fillRect(x + PAD, mid, w - PAD * 2, 1); }
+  return spPairs(g, sch, band, x + PAD, mid + 13, w - PAD * 2, draw) + PAD - 4 - y;
+}
+
+function spBox(g, x, y, w, h) {
+  g.fillStyle = SP.card; g.beginPath();
+  if (g.roundRect) g.roundRect(x, y, w, h, 14); else g.rect(x, y, w, h);
+  g.fill();
+}
+
+function spFit(g, text, font, size, min, width) {
+  g.font = font(size);
+  while (size > min && g.measureText(text).width > width) g.font = font(--size);
+  let out = text;
+  while (out.length > 1 && g.measureText(out).width > width) out = `${out.replace(/…$/, '').slice(0, -1).trimEnd()}…`;
+  return out;
 }
 
 function spImage(src) {
   return new Promise(resolve => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
 }
 
+// Satu kali jalan dengan draw=false untuk mengukur tinggi, lalu sekali lagi untuk menggambar
+function spPaint(g, data, logos, draw) {
+  const { W, M, GAP } = SP, inner = W - M * 2;
+  const theme = getThemeForMonth(data.mk);
+  const text = (t, x, y, font, color) => { if (!draw) return; g.font = font; g.fillStyle = color; g.fillText(t, x, y); };
+  let y = M;
+  if (draw) {
+    const [mdc, rp] = logos;
+    if (mdc) { const h = 76; g.drawImage(mdc, M, y, h * mdc.naturalWidth / mdc.naturalHeight, h); }
+    if (rp) { const h = 84, w = h * rp.naturalWidth / rp.naturalHeight; g.drawImage(rp, W - M - w, y - 4, w, h); }
+  }
+  y += 124;
+  text(data.kind === 'prayer' ? 'Jadwal Ibadah Doa' : 'Jadwal Sunday Service', M, y, spFont(26, 600), SP.text);
+  y += 34;
+  text(formatMonthKeyLabel(data.mk), M - 3, y, spSerif(96), SP.text);
+  y += 106;
+  if (theme?.title) {
+    g.font = spFont(24, 600);
+    spWrap(g, theme.title, inner).forEach(l => { text(l, M, y, spFont(24, 600), SP.gold); y += 33; });
+  }
+  y += 22;
+  const n = Math.max(1, data.columns.length), colW = (inner - GAP * (n - 1)) / n;
+  const colX = i => M + i * (colW + GAP);
+  if (data.columns.length) {
+    if (draw) { g.fillStyle = SP.line; g.fillRect(M, y, inner, 1); }
+    y += 20;
+    data.columns.forEach((c, i) => { if (!draw) return; const t = spFit(g, c.title, z => spFont(z, 700), 21, 13, colW - 8); g.fillStyle = SP.text; g.fillText(t, colX(i), y); text(c.time, colX(i), y + 30, spFont(19, 600), SP.gold); });
+    y += 68;
+  }
+  if (data.kind === 'prayer') {
+    y += 4;
+    const ends = data.columns.map((c, i) => {
+      let cy = y;
+      c.list.forEach(s => { const h = spCard(g, s, 0, 0, colW, false, spDay(s.date)); if (draw) { spBox(g, colX(i), cy, colW, h); spCard(g, s, colX(i), cy, colW, true, spDay(s.date)); } cy += h + 12; });
+      return cy;
+    });
+    y = Math.max(y, ...ends);
+  } else data.rows.forEach(r => {
+    y += 8;
+    const head = spDay(r.date);
+    text(head, M, y, spSerif(36), SP.text);
+    const sub = r.special ? `${getBranchShortName(r.special.branchId)}: ${r.special.sessionName || spTime(r.special.time)}` : getThemeSlideForDate(theme, r.date)?.subtheme || '';
+    if (draw && sub && sub !== theme?.title) {
+      g.font = spSerif(36); const used = g.measureText(head).width + 32;
+      const t = spFit(g, sub, z => spFont(z, 500), 19, 14, inner - used);
+      g.fillStyle = SP.mute; g.fillText(t, W - M - g.measureText(t).width, y + 14);
+    }
+    y += 50;
+    const cells = r.special ? [r.special] : r.cells, cw = r.special ? inner : colW;
+    const h = Math.max(...cells.map(s => s ? spCard(g, s, 0, 0, cw, false) : 0));
+    cells.forEach((s, i) => { const x = r.special ? M : colX(i); if (draw && s) { spBox(g, x, y, cw, h); spCard(g, s, x, y, cw, true); } });
+    y += h + 18;
+  });
+  if (data.notes.length) {
+    y += 10;
+    if (draw) { g.fillStyle = SP.line; g.fillRect(M, y, inner, 1); }
+    y += 22;
+    text(data.kind === 'prayer' ? 'Persiapan' : 'Latihan', M, y, spFont(20, 700), SP.gold);
+    y += 34;
+    data.notes.forEach(t => { g.font = spFont(19); spWrap(g, t, inner).forEach(l => { text(l, M, y, spFont(19), SP.text); y += 29; }); });
+  }
+  return y + M - 10;
+}
+
 async function drawMonthPoster(data) {
-  await Promise.all([500, 800].map(w => document.fonts.load(spFont(15, w)).catch(() => {})));
-  await document.fonts.load('italic 800 15px "Plus Jakarta Sans"').catch(() => {});
-  const logo = await spImage('assets/brand/rp-logo-light.png');
-  const M = 14, GAP = 8, DAY = 92, n = Math.max(1, data.columns.length);
-  const colW = n === 1 ? 900 : 610, W = M * 2 + DAY + n * (colW + GAP);
+  await Promise.all([spFont(19), spFont(19, 600), spFont(19, 700), spSerif(36)].map(f => document.fonts.load(f).catch(() => {})));
+  const logos = await Promise.all([spImage('assets/brand/mdc-logo.png'), spImage('assets/brand/rp-logo.png')]);
   const canvas = document.createElement('canvas');
   let g = canvas.getContext('2d');
   g.textBaseline = 'top';
-  const heading = s => `${getBranchShortName(s.branchId)}: ${s.sessionName || spTime(s.time)}`;
-  const bodyW = n * (colW + GAP) - GAP;
-  const heights = data.rows.map(r => Math.max(112, r.special ? spCell(g, r.special, 0, 0, bodyW, false, heading(r.special)) : Math.max(...r.cells.map(s => s ? spCell(g, s, 0, 0, colW, false) : 0))));
-  const branches = [...new Set(data.columns.map(c => c.branchId))].map(id => ({ name: getScheduleBranches().find(b => b.id === id)?.name || id, notes: [...new Set(data.columns.filter(c => c.branchId === id).flatMap(c => c.notes))] })).filter(b => b.notes.length);
-  const LOGO = 150, boxW = branches.length ? (W - M * 2 - LOGO - GAP * 2 * branches.length) / branches.length : 0;
-  g.font = spFont(15);
-  const noteLines = branches.map(b => b.notes.flatMap(t => spWrap(g, t, boxW - 40)));
-  const footH = Math.max(84, ...noteLines.map(l => 54 + l.length * SP_LINE));
-  const titleH = 70, headH = 40;
-  const H = M + titleH + headH + heights.reduce((t, h) => t + h + GAP, 0) + footH + 8 + M;
-  const scale = 2;
-  canvas.width = W * scale; canvas.height = H * scale;
+  const H = Math.ceil(spPaint(g, data, logos, false)), scale = 2;
+  canvas.width = SP.W * scale; canvas.height = H * scale;
   g = canvas.getContext('2d');
   g.scale(scale, scale);
   g.textBaseline = 'top';
-  g.fillStyle = SP_BLUE; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#fff'; g.fillRect(M, M, W - M * 2, titleH);
-  const [year, month] = data.mk.split('-').map(Number);
-  const center = (text, x, y) => { g.textAlign = 'center'; g.fillText(text, x, y); g.textAlign = 'left'; };
-  const title = `PRAISE AND WORSHIP SCHEDULE "${SP_MONTHS_EN[month - 1]} ${year}"`;
-  let ts = 34; g.font = spFont(ts, 800);
-  while (ts > 16 && g.measureText(title).width > W - M * 2 - 40) g.font = spFont(--ts, 800);
-  g.fillStyle = SP_TITLE; center(title, W / 2, M + (titleH - ts) / 2 + 2);
-  let y = M + titleH;
-  g.fillStyle = SP_INK;
-  data.columns.forEach((c, i) => {
-    let s = 18; const font = () => { g.font = `italic ${spFont(s, 800)}`; };
-    font(); while (s > 11 && g.measureText(c.title).width > colW - 16) { s--; font(); }
-    center(c.title, M + DAY + GAP + i * (colW + GAP) + colW / 2, y + (headH - s) / 2 - 1);
-  });
-  y += headH;
-  const right = M + DAY + GAP;
-  data.rows.forEach((r, i) => {
-    const h = heights[i];
-    g.fillStyle = '#fff'; g.fillRect(M, y, DAY, h - 24);
-    g.fillStyle = SP_INK; g.font = spFont(36, 800); center(String(Number(r.date.slice(8))), M + DAY / 2, y + (h - 24) / 2 - 20);
-    g.fillStyle = '#fff'; g.font = spFont(13, 800); center(r.label, M + DAY / 2, y + h - 18);
-    if (r.special) {
-      g.fillStyle = '#fff'; g.fillRect(right, y, W - M - right, h);
-      spCell(g, r.special, right, y, bodyW, true, heading(r.special));
-    } else r.cells.forEach((s, j) => {
-      const x = right + j * (colW + GAP), w = j === n - 1 ? W - M - x : colW;
-      g.fillStyle = '#fff'; g.fillRect(x, y, w, h);
-      if (s) spCell(g, s, x, y, colW, true);
-    });
-    y += h + GAP;
-  });
-  y += 4;
-  branches.forEach((b, i) => {
-    const x = M + i * (boxW + GAP * 2);
-    g.fillStyle = '#fff'; g.beginPath(); if (g.roundRect) g.roundRect(x, y, boxW, footH, 14); else g.rect(x, y, boxW, footH); g.fill();
-    g.fillStyle = SP_INK; g.font = `italic ${spFont(15, 800)}`; center(`REHEARSAL: ${b.name.toUpperCase()}`, x + boxW / 2, y + 14);
-    g.font = spFont(15); noteLines[i].forEach((l, k) => center(l, x + boxW / 2, y + 42 + k * SP_LINE));
-  });
-  if (logo) {
-    const c = document.createElement('canvas'); c.width = logo.naturalWidth; c.height = logo.naturalHeight;
-    const p = c.getContext('2d'); p.drawImage(logo, 0, 0); p.globalCompositeOperation = 'source-in'; p.fillStyle = '#fff'; p.fillRect(0, 0, c.width, c.height);
-    const lh = LOGO * c.height / c.width; g.drawImage(c, W - M - LOGO, y + (footH - lh) / 2, LOGO, lh);
-  }
+  g.fillStyle = SP.bg; g.fillRect(0, 0, SP.W, H);
+  const glow = g.createRadialGradient(SP.W * 0.82, 250, 0, SP.W * 0.82, 250, 620);
+  glow.addColorStop(0, 'rgba(166,120,56,.42)'); glow.addColorStop(1, 'rgba(166,120,56,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, SP.W, 900);
+  spPaint(g, data, logos, true);
   return canvas;
 }
 
-async function openMonthPosterModal(mk) {
+async function openMonthPosterModal(mk, kind = 'sunday') {
   mk = /^\d{4}-\d{2}$/.test(mk || '') ? mk : getCalendarView().month;
   if (!await ensureServiceMonthLoaded(mk)) return;
   const label = formatMonthKeyLabel(mk);
-  const data = buildMonthPosterData(mk);
+  const has = { sunday: buildMonthPosterData(mk, 'sunday'), prayer: buildMonthPosterData(mk, 'prayer') };
+  if (!has[kind].rows.length) kind = kind === 'sunday' ? 'prayer' : 'sunday';
+  const data = has[kind];
   if (!data.rows.length) return showToast(`Belum ada jadwal resmi untuk ${label}.`);
   let blob = null;
   try {
@@ -171,25 +202,23 @@ async function openMonthPosterModal(mk) {
   } catch (err) { console.error(err); }
   if (!blob) return showToast('Gambar jadwal gagal dibuat. Coba lagi.');
   if (window.__spPoster) URL.revokeObjectURL(window.__spPoster.url);
-  const file = new File([blob], `Jadwal Pelayanan ${label}.png`, { type: 'image/png' });
+  const name = kind === 'prayer' ? `Jadwal Ibadah Doa ${label}` : `Jadwal Sunday Service ${label}`;
+  const file = new File([blob], `${name}.png`, { type: 'image/png' });
   const url = URL.createObjectURL(blob);
-  window.__spPoster = { file, url, label };
+  window.__spPoster = { file, url, label: name };
   const btn = 'px-5 py-2.5 rounded-full text-xs font-bold';
-  const gaps = data.missing.map(({ s, pos }) => `<li>${escapeHtml(getIndonesianDateLabel(s.date).replace(/ \d{4}$/, ''))}, ${escapeHtml(getBranchShortName(s.branchId))} ${escapeHtml(s.time || '')}: ${escapeHtml(pos.length === SP_CORE.length ? 'semua posisi' : pos.join(', '))}</li>`).join('');
-  openModal(`Jadwal lengkap ${label}`, `
+  const gaps = data.missing.map(({ s, pos }) => `<li>${escapeHtml(spDay(s.date))}, ${escapeHtml(getBranchShortName(s.branchId))} ${escapeHtml(s.time || '')}: ${escapeHtml(pos.length === SP_CORE.length ? 'semua posisi' : pos.join(', '))}</li>`).join('');
+  openModal(`Gambar jadwal ${label}`, `
     <div class="space-y-4 text-sm">
-      <a href="${url}" target="_blank" rel="noopener" aria-label="Buka gambar ukuran penuh" class="block"><img src="${url}" alt="Jadwal pelayanan ${escapeHtml(label)}" class="w-full rounded-xl" /></a>
-      <p class="text-xs opacity-75">Ketuk gambar untuk memperbesar. Isinya mengikuti formasi di Schedule saat ini.</p>
+      ${has.sunday.rows.length && has.prayer.rows.length ? `<div class="flex gap-1.5" role="group" aria-label="Jenis jadwal">${[['sunday', 'Sunday Service'], ['prayer', 'Ibadah doa']].map(([k, t]) => `<button onclick="openMonthPosterModal('${mk}','${k}')" aria-pressed="${k === kind}" class="px-4 py-2 rounded-full text-xs font-bold ${k === kind ? 'bg-rpGold text-[#090C11]' : 'bg-white/10 hover:bg-white/20'}">${t}</button>`).join('')}</div>` : ''}
+      <a href="${url}" target="_blank" rel="noopener" aria-label="Buka gambar ukuran penuh" class="block"><img src="${url}" alt="${escapeHtml(name)}" class="w-full rounded-xl border border-white/10" /></a>
       ${gaps ? `<details class="px-3 py-2.5 rounded-xl bg-white/[0.06]"><summary class="cursor-pointer font-bold">${data.missing.length} ibadah formasinya belum lengkap</summary><ul class="mt-2 space-y-1 list-disc pl-5">${gaps}</ul></details>` : ''}
-      <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-white/10">
+      <div class="sticky bottom-0 flex flex-wrap justify-end gap-2 py-3 border-t border-white/10" style="background:var(--bg-card)">
         ${navigator.clipboard?.write && window.ClipboardItem ? `<button onclick="copyMonthPoster()" class="${btn} bg-white/10 hover:bg-white/20">Salin gambar</button>` : ''}
         <button onclick="downloadMonthPoster()" class="${btn} bg-white/10 hover:bg-white/20">Unduh gambar</button>
         <button onclick="shareMonthPoster()" class="${btn} gold-pill-btn">Bagikan ke WhatsApp</button>
       </div>
     </div>`);
-  const box = document.getElementById('modalBox');
-  box.classList.remove('max-w-2xl');
-  box.classList.add('max-w-4xl');
 }
 
 function downloadMonthPoster() {
@@ -210,7 +239,7 @@ async function copyMonthPoster() {
 async function shareMonthPoster() {
   const { file, label } = window.__spPoster;
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: `Jadwal Pelayanan ${label}` }); return; } catch (err) { if (err.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: label }); return; } catch (err) { if (err.name === 'AbortError') return; }
   }
   downloadMonthPoster();
   showToast('Gambar terunduh. Lampirkan di chat WhatsApp.');
