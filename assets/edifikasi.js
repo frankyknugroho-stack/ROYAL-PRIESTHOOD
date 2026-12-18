@@ -76,11 +76,59 @@ function getEdifikasiForView(schId) {
 
 // ---------- PEMBACA ----------
 const ezE = s => escapeHtml(String(s ?? ''));
-const ezVerse = ref => {
-  const text = String(ref || '').trim();
-  const url = text && text !== '-' ? buildYouVersionVerseUrl(text) : '';
-  return url ? `<a class="ez-verse" href="${ezE(url)}" target="_blank" rel="noopener noreferrer" aria-label="Baca ${ezE(text)} di YouVersion">${ezE(text)}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>` : '';
-};
+// "Matius 4:17; Kisah Para Rasul 2:38" -> satu entri per rujukan. Rujukan lanjutan tanpa nama kitab ("; 5:3") memakai kitab sebelumnya.
+function ezSplitRefs(text) {
+  const out = [];
+  let book = '';
+  let chapter = '';
+  String(text || '').split(/\s*;\s*|\s*,\s*(?=(?:[1-3]\s?)?[A-Za-z])|\s+(?:dan|&)\s+(?=(?:[1-3]\s?)?[A-Z])/).map(p => p.trim()).filter(p => p && p !== '-').forEach(part => {
+    const m = /^((?:[1-3]\s*)?[A-Za-z][A-Za-z.\s-]*?)\s+(\d.*)$/.exec(part);
+    let label = part;
+    let nums = m ? m[2] : '';
+    if (m) book = m[1];
+    else if (book && /^\d/.test(part)) { nums = /^\d+:/.test(part) || !chapter ? part : `${chapter}:${part}`; label = `${book} ${nums}`; }
+    const key = book.toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
+    const code = nums && (RP_BIBLE_BOOK_CODES[key] || RP_BIBLE_BOOK_CODES[key.replace(/\s/g, '')]);
+    const pass = /^\d+(?::\d+(?:-\d+(?::\d+)?)?(?:,\d+(?::\d+)?(?:-\d+)?)*)?/.exec(nums.replace(/[–—−]/g, '-').replace(/(\d)[a-c](?![a-z])/g, '$1').replace(/\s+/g, ''));
+    chapter = pass && pass[0].includes(':') ? pass[0].split(':')[0] : '';
+    out.push({ label, ref: code && pass ? `${code}.${pass[0]}` : '' });
+  });
+  return out;
+}
+const ezVersePill = label => `<a class="ez-verse" href="${ezE(buildYouVersionVerseUrl(label))}" target="_blank" rel="noopener noreferrer" aria-label="Baca ${ezE(label)} di YouVersion">${ezE(label)}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></a>`;
+const ezVerse = text => ezSplitRefs(text).map(r => ezVersePill(r.label)).join(' ');
+
+// Isi ayat diambil dari Alkitab (Terjemahan Baru) saat ditampilkan dan tidak pernah disimpan ke materi yang diunggah
+const ezBibleCache = new Map();
+const ezBibleWaiting = new Map();
+function ezVerseTextHtml(ref) {
+  const verses = ezBibleCache.get(ref);
+  if (!verses) return '<p class="ez-ayat-note">Memuat isi ayat…</p>';
+  const multi = verses.some(v => v.c !== verses[0].c);
+  const row = list => `<p>${list.map(v => `${verses.length > 1 ? `<sup>${multi ? `${v.c}:` : ''}${v.n}</sup>` : ''}${ezE(v.text)}`).join(' ')}</p>`;
+  if (verses.length <= 5) return row(verses);
+  return `${row(verses.slice(0, 3))}<details><summary>Lanjutkan sampai ayat ${verses[verses.length - 1].n}</summary>${row(verses.slice(3))}</details>`;
+}
+const ezVerseBlock = text => ezSplitRefs(text).map(r => `<div class="ez-ayat">${ezVersePill(r.label)}${r.ref ? ` <small title="Terjemahan Baru (LAI)">TB</small><div class="ez-ayat-text" data-ez-ref="${ezE(r.ref)}"${ezBibleCache.has(r.ref) ? ' data-ez-ready' : ''}>${ezVerseTextHtml(r.ref)}</div>` : ''}</div>`).join('');
+function ezLoadVerse(ref) {
+  if (!ezBibleWaiting.has(ref)) {
+    ezBibleWaiting.set(ref, fetch(`/api/bible?ref=${encodeURIComponent(ref)}`).then(r => r.json()).then(j => {
+      if (!j.success || !j.verses?.length) throw new Error(j.message || 'kosong');
+      ezBibleCache.set(ref, j.verses);
+    }).finally(() => ezBibleWaiting.delete(ref)));
+  }
+  return ezBibleWaiting.get(ref);
+}
+function ezHydrateVerses() {
+  document.querySelectorAll('[data-ez-ref]:not([data-ez-ready])').forEach(el => {
+    el.setAttribute('data-ez-ready', '');
+    ezLoadVerse(el.dataset.ezRef).then(() => { el.innerHTML = ezVerseTextHtml(el.dataset.ezRef); }, () => { el.innerHTML = '<p class="ez-ayat-note">Isi ayat belum bisa dimuat. Buka lewat tombol YouVersion di atas.</p>'; });
+  });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  new MutationObserver(ezHydrateVerses).observe(document.body, { childList: true, subtree: true });
+  ezHydrateVerses();
+});
 const ezParas = (text, cls = '') => String(text || '').split('\n').filter(l => l.trim()).flatMap(l => RPEdifikasiParser.splitLong(l)).map((p, i) => `<p ${i === 0 && cls && p.length > 180 ? `class="${cls}"` : ''}>${ezE(p.replace(/^•\s*/, ''))}</p>`).join('');
 // Data lama memotong "Roma 6:23 — Upah dosa ialah maut; tetapi ..." menjadi dua; potongan tanpa rujukan disambung lagi
 const ezJoinVerses = arr => (arr || []).filter(Boolean).reduce((out, v) => {
@@ -185,7 +233,7 @@ function getMonthlyOutlineText(mk) {
   return t?.outlineText ?? (mk === '2026-12' ? (APP_STATE.MONTHLY_OUTLINE_TEXT || DEFAULT_STATE.MONTHLY_OUTLINE_TEXT || '') : '');
 }
 
-function ezBlocksHtml(blocks, themeTitle) {
+function ezBlocksHtml(blocks) {
   let dropped = false;
   return blocks.map(b => {
     if (b.t === 'p') { const cls = dropped ? '' : 'ez-drop'; dropped = true; return ezParas(b.text, /^[A-Za-z]/.test(b.text) ? cls : ''); }
@@ -194,7 +242,7 @@ function ezBlocksHtml(blocks, themeTitle) {
     if (b.t === 'ask') return `<div class="ez-box"><h3>Pertanyaan pembuka</h3>${b.items.map(x => `<p>${ezE(x)}</p>`).join('')}</div>`;
     if (b.t === 'apply') return b.items.length ? `<div class="ez-box"><h3>Penerapan</h3>${b.items.map(x => `<p>${ezE(x)}</p>`).join('')}</div>` : '';
     if (b.t === 'affirm') return `<h2 class="ez-serif">${ezE(b.title)}</h2><div class="ez-cards">${b.items.map(x => `<div class="ez-box">${x.title ? `<h3 class="ez-serif">${ezE(x.title)}</h3>` : ''}<p>${ezE(x.text)}</p></div>`).join('')}</div>`;
-    if (b.t === 'point') return `<div class="ez-point"><b class="ez-serif">${ezE(b.n)}</b><div><h2 class="ez-serif">${ezE(ezShortTitle(b.title, themeTitle))}</h2>${b.sub ? `<p>${ezE(b.sub)}</p>` : ''}</div></div>`;
+    if (b.t === 'point') return `<div class="ez-point"><b class="ez-serif">${ezE(b.n)}</b><div><h2 class="ez-serif">${ezE(b.title)}</h2>${b.sub && RPEdifikasiParser.refOf(b.sub) !== b.sub ? `<p>${ezE(b.sub)}</p>` : ''}</div></div>${b.sub && RPEdifikasiParser.refOf(b.sub) === b.sub ? ezVerseBlock(b.sub) : ''}`;
     if (b.t === 'scripture') return `<blockquote class="ez-quote"><p class="ez-serif">“${ezE(b.text)}”</p>${b.ref ? ezVerse(b.ref) : ''}</blockquote>`;
     return '';
   }).join('');
@@ -214,7 +262,7 @@ function getMonthlyArticles(mk) {
     const iso = ezArticleDateIso(a.date, mk);
     const slide = getThemeSlideForDate(theme, iso);
     const own = slide?.subtheme && slide.subtheme !== theme?.title ? slide.subtheme : '';
-    return { iso, title: ezShortTitle(own || a.title || formatMonthKeyLabel(mk), theme?.title), verse: a.verse || slide?.mainVerse || '', words: a.words, html: ezBlocksHtml(a.blocks, theme?.title) };
+    return { iso, title: own || a.title || formatMonthKeyLabel(mk), verse: a.verse || slide?.mainVerse || '', words: a.words, html: ezBlocksHtml(a.blocks) };
   });
   window.__ezArticles = { key, list };
   return list;
@@ -233,7 +281,7 @@ function openMonthlyEdifikasiModal(mk) {
   const slides = theme?.weeklySlides || [];
   let articles = getMonthlyArticles(mk);
   if (!articles.length) {
-    articles = slides.map(s => ({ iso: /^\d{4}-\d{2}-\d{2}$/.test(s.id) ? s.id : '', title: ezShortTitle(s.subtheme || s.weekLabel, theme?.title), verse: s.mainVerse, words: 0, html: `${ezParas(s.highlightQuote)}${(s.supportingVerses || []).length ? `<h3>Ayat pendukung</h3><p>${s.supportingVerses.map(ezVerse).join(' ')}</p>` : ''}` }));
+    articles = slides.map(s => ({ iso: /^\d{4}-\d{2}-\d{2}$/.test(s.id) ? s.id : '', title: s.subtheme || s.weekLabel, verse: s.mainVerse, words: 0, html: `${ezParas(s.highlightQuote)}${(s.supportingVerses || []).length ? `<h3>Ayat pendukung</h3>${s.supportingVerses.map(ezVerseBlock).join('')}` : ''}` }));
   }
   const today = isoDate(new Date());
   const now = articles.find(a => a.iso && a.iso >= today) || null;
@@ -259,7 +307,7 @@ function openMonthlyEdifikasiModal(mk) {
     actions: isRPM() ? `<button class="ez-btn" onclick="openMonthlyOutlineEditor('${mk}')">Edit materi</button>` : '',
     pages: [{ tab: 'Sampul', html: cover }, ...articles.map(a => ({
       tab: shortDate(a) || a.title,
-      html: `<article class="ez-art"><header><div class="ez-date">${[a.iso ? `Minggu, ${getIndonesianDateLabel(a.iso)}` : '', a.words ? ezMinutes(a.words) : ''].filter(Boolean).join(', ')}</div><h1 class="ez-serif">${ezE(a.title)}</h1><p style="margin-top:20px">${ezVerse(a.verse)}</p></header>${a.html || '<p>Materi minggu ini belum diisi.</p>'}${ezWeeklyLinkHtml(a.iso)}</article>`
+      html: `<article class="ez-art"><header><div class="ez-date">${[a.iso ? `Minggu, ${getIndonesianDateLabel(a.iso)}` : '', a.words ? ezMinutes(a.words) : ''].filter(Boolean).join(', ')}</div><h1 class="ez-serif">${ezE(a.title)}</h1>${ezVerseBlock(a.verse)}</header>${a.html || '<p>Materi minggu ini belum diisi.</p>'}${ezWeeklyLinkHtml(a.iso)}</article>`
     }))]
   });
 }
@@ -356,12 +404,12 @@ function ezDayLabel(d) {
 }
 
 function ezPrayerDayHtml(d) {
-  return `<h2 class="ez-serif">${ezE(d.title)}</h2>${d.verse ? `<p>${d.verse.split(/;\s*/).map(ezVerse).join(' ')}</p>` : ''}${ezParas(d.instruction)}${ezList(d.points)}`;
+  return `<h2 class="ez-serif">${ezE(d.title)}</h2>${ezVerseBlock(d.verse)}${ezParas(d.instruction)}${ezList(d.points)}`;
 }
 
 function ezWeeklyPages(ed, sch) {
   const pages = [];
-  const head = (title, verse, lead = '') => `<header><div class="ez-date">${ezE(sch.dateLabel)}</div><h1 class="ez-serif">${ezE(title)}</h1>${lead ? `<p class="ez-lead">${ezE(lead)}</p>` : ''}${verse && verse !== '-' ? `<p style="margin-top:20px">${ezVerse(verse)}</p>` : ''}</header>`;
+  const head = (title, verse, lead = '') => `<header><div class="ez-date">${ezE(sch.dateLabel)}</div><h1 class="ez-serif">${ezE(title)}</h1>${lead ? `<p class="ez-lead">${ezE(lead)}</p>` : ''}${ezVerseBlock(verse)}</header>`;
   const h2 = t => `<h2 class="ez-serif">${ezE(t)}</h2>`;
   const sec = (title, body) => body ? h2(title) + body : '';
   const add = (tab, title, verse, body, lead) => { if (body || lead) pages.push({ tab, html: `<article class="ez-art">${head(title, verse, lead)}${body}</article>` }); };
@@ -373,10 +421,10 @@ function ezWeeklyPages(ed, sch) {
   const dc = ed.dresscode || {};
   const pass = ['subthemeDesc', 'mainVerseQuote'].map(k => ed[k] === '-' ? '' : ed[k]);
 
-  add('Firman', ezShortTitle(ed.subtheme, ed.themeMonth) || 'Subtema belum ditentukan', ed.mainVerse, [
+  add('Firman', ed.subtheme || 'Subtema belum ditentukan', ed.mainVerse, [
     pass[1] !== pass[0] ? ezParas(pass[1], /^[A-Za-z]/.test(pass[1] || '') ? 'ez-drop' : '') : '',
     (ed.readingPoints || []).map((p, i) => { const m = /^(.{3,70}?):\s+(.+)$/s.exec(p); return `<div class="ez-point"><b class="ez-serif">${i + 1}</b><div><h2 class="ez-serif">${ezE(m ? m[1] : p)}</h2></div></div>${m ? `<p>${ezE(m[2])}</p>` : ''}`; }).join(''),
-    sec('Ayat pendukung', ezJoinVerses(ed.supportingVerses).map(v => { const ref = RPEdifikasiParser.refOf(v) || v; const rest = v.slice(ref.length).replace(/^\s*[–—:-]\s*/, ''); return `<p>${ezVerse(ref)} ${ezE(rest)}</p>`; }).join('')),
+    sec('Ayat pendukung', ezJoinVerses(ed.supportingVerses).map(v => { const ref = RPEdifikasiParser.refOf(v) || v; const rest = v.slice(ref.length).replace(/^\s*[–—:-]\s*/, ''); return `${ezVerseBlock(ref)}${rest ? `<p>${ezE(rest)}</p>` : ''}`; }).join('')),
     fo.focus ? `<div class="ez-box"><h3>Fokus utama</h3>${ezParas(fo.focus)}</div>` : '',
     sec('Tujuan ibadah', ezList(fo.objectives))
   ].join(''), pass[0]);
@@ -386,7 +434,7 @@ function ezWeeklyPages(ed, sch) {
 
   add('Renungan', wr.theme || 'Renungan mingguan', wr.verse, [
     ezParas(wr.intro, /^[A-Za-z]/.test(wr.intro || '') ? 'ez-drop' : ''),
-    (wr.points || []).map((p, i) => `<div class="ez-point"><b class="ez-serif">${i + 1}</b><div><h2 class="ez-serif">${ezE(p.title)}</h2></div></div>${p.verse ? `<p>${ezVerse(p.verse)}</p>` : ''}${ezParas(p.body)}${p.question ? `<div class="ez-box"><h3>Refleksi</h3><p>${ezE(p.question)}</p></div>` : ''}`).join(''),
+    (wr.points || []).map((p, i) => `<div class="ez-point"><b class="ez-serif">${i + 1}</b><div><h2 class="ez-serif">${ezE(p.title)}</h2></div></div>${ezVerseBlock(p.verse)}${ezParas(p.body)}${p.question ? `<div class="ez-box"><h3>Refleksi</h3><p>${ezE(p.question)}</p></div>` : ''}`).join(''),
     sec('Refleksi pribadi', ezList(wr.questions)),
     (wr.commitment || []).length ? h2('Komitmen minggu ini') + (wr.commitment.length > 1 ? `<div class="ez-cards">${wr.commitment.map(c => { const m = /^(.{3,40}?)(?::|\s[–—])\s+(.+)$/s.exec(c); return `<div class="ez-box">${m ? `<h3 class="ez-serif">${ezE(m[1])}</h3>` : ''}<p>${ezE(m ? m[2] : c)}</p></div>`; }).join('')}</div>` : `<div class="ez-box">${ezParas(wr.commitment[0])}</div>`) : ''
   ].join(''));
@@ -401,19 +449,25 @@ function ezWeeklyPages(ed, sch) {
     sec('Alur pemahaman', ezList(th.learningFlow)),
     sec('Arah sikap hati', ezList(String(th.heartAttitude || '').split(/\n|\s•\s/))),
     sec('Mood musikal', ezParas(th.mood)),
-    th.servantReminder ? `<div class="ez-box"><h3>Pengingat bagi pelayan</h3>${ezParas(th.servantReminder)}</div>` : '',
+    th.servantReminder ? `<div class="ez-box"><h3>Pengingat bagi tim pelayan</h3>${ezParas(th.servantReminder)}</div>` : '',
     sec('Renungan tim', ezParas(td.devotion)), sec('Refleksi tim', ezList(td.reflectionQuestions)), sec('Doa tim', ezParas(td.prayer)),
-    sec('Catatan teknis', ezList(ed.technicalNotes)),
-    dc.palette || getDresscodeImages(dc).length ? `${h2('Dresscode')}${dc.palette ? `<h3 style="margin-top:0">${ezE(dc.palette)}</h3>` : ''}${ezParas(dc.style)}${ezParas(dc.note)}${getDresscodeImages(dc).length ? `<div class="ez-photos">${getDresscodeImages(dc).map((u, i) => `<img src="${ezE(u)}" alt="Contoh dresscode ${i + 1}" loading="lazy" />`).join('')}</div>` : ''}` : ''
+    sec('Catatan teknis', ezList(ed.technicalNotes))
   ].join(''));
 
   const frames = [['openingWorship', 'Penyembahan Awal'], ['praise', 'Pujian'], ['closingWorship', 'Penyembahan Intim / Penutup']].map(([k, t]) => {
     const f = ed.songFramework?.[k] || {};
-    const rows = [['Tujuan', f.purpose], ['Nuansa', f.nuance], ['Penekanan', f.theological]].filter(r => ezFilled(r[1]));
+    const rows = [['Tujuan', f.purpose], ['Nuansa', f.nuance], ['Penekanan teologis', f.theological]].filter(r => ezFilled(r[1]));
     return rows.length ? `<div class="ez-box"><h3 class="ez-serif" style="font-size:26px">${t}</h3><dl class="ez-rows">${rows.map(r => `<div><dt>${r[0]}</dt><dd>${ezE(r[1])}</dd></div>`).join('')}</dl></div>` : '';
   }).join('');
   const narr = [['opening', 'Opening'], ['praiseTransition', 'Transisi praise'], ['intimacyTransition', 'Menuju penyembahan'], ['beforeSermon', 'Sebelum firman'], ['closing', 'Penutup']].filter(([k]) => ezFilled(wl[k])).map(([k, t]) => `<h3>${t}</h3>${ezParas(wl[k])}`).join('');
   add('Untuk WL', 'Panduan worship leader', '', [sec('Konsep lagu', ezList(ed.songConcept)), sec('Kerangka lagu', frames), sec('Contoh narasi', narr)].join(''));
+
+  const photos = getDresscodeImages(dc);
+  add('Dresscode', 'Dresscode', '', [
+    dc.style ? `<h3>Gaya</h3>${ezParas(dc.style)}` : '',
+    dc.note ? `<div class="ez-box">${ezParas(dc.note)}</div>` : '',
+    photos.length ? `<div class="ez-photos">${photos.map((u, i) => `<a href="${ezE(u)}" target="_blank" rel="noopener noreferrer" aria-label="Buka foto dresscode ${i + 1}"><img src="${ezE(u)}" alt="Contoh dresscode ${i + 1}" loading="lazy" /></a>`).join('')}</div>` : '',
+  ].join(''), dc.palette);
   return pages;
 }
 
@@ -473,8 +527,9 @@ function renderEdifikasiTeaserHtml(sch, ed, editable, opts = {}) {
     Firman: ezFilled(ed.mainVerse) ? `Bacaan ${ed.mainVerse}` : 'Bacaan dan pokok firman',
     Outline: outline ? `Outline khotbah, ${ezMinutes(outline.words)}` : '',
     Renungan: ed.weeklyReflection?.theme || 'Renungan pribadi',
-    'Untuk tim': ezFilled(ed.teamHandout) || ezFilled(ed.teamDiscussion) ? 'Handout, diskusi, dan catatan teknis' : 'Dresscode',
-    'Untuk WL': 'Konsep lagu, kerangka, dan contoh narasi'
+    'Untuk tim': 'Handout, diskusi, dan catatan teknis',
+    'Untuk WL': 'Konsep lagu, kerangka, dan contoh narasi',
+    Dresscode: ed.dresscode?.palette || 'Warna, gaya, dan foto contoh'
   };
   const prayer = opts.prayer === false ? '' : ezPrayerPanelHtml(sch, ed);
   const lead = ezFilled(ed.subthemeDesc) ? ed.subthemeDesc : '';
@@ -483,7 +538,7 @@ function renderEdifikasiTeaserHtml(sch, ed, editable, opts = {}) {
       <div class="ez-teaser">
         ${ezCoverImg(getThemeForMonth(getScheduleMonthKey(sch))?.coverUrl)}
         <p class="text-sm font-semibold mb-2" style="color:#F5D499">Materi edifikasi ${ezE(sch.dateLabel)}</p>
-        <h3 class="ez-serif">${ezE(ezShortTitle(ed.subtheme, ed.themeMonth) || 'Subtema belum ditentukan')}</h3>
+        <h3 class="ez-serif">${ezE(ed.subtheme || 'Subtema belum ditentukan')}</h3>
         ${lead ? `<p class="ez-teaser-lead">${ezE(lead)}</p>` : ''}
         ${pages.length ? `<div class="mt-5"><button onclick="openWeeklyEdifikasiReader('${id}')" class="gold-pill-btn px-6 py-2.5 rounded-full text-sm font-bold">Baca materi</button></div>` : ''}
       </div>
@@ -625,10 +680,13 @@ function saveMaterialUpload() {
       if (seen.has(key)) return;
       seen.add(key);
       const ed = structuredClone(getEdifikasiForView(sch.id));
+      const before = getEdifikasiForView(sch.id);
       ezApplyImport(ed, it.parsed.ed);
       delete ed.autoTheme;
       ed.edited = true;
-      ensureSetlistRecord(sch.id).edifikasi = ed;
+      const sl = ensureSetlistRecord(sch.id);
+      sl.edifikasi = ed;
+      syncSongsWithFrames(sl, before, ed);
     });
     ezSyncThemeSlide(it.iso, getEdifikasiForView(ezSchedulesOn(it.iso)[0].id));
   });
@@ -656,9 +714,6 @@ const ezImportedSections = ed => EZ_SECTIONS.filter(s => ezSectionPaths(s).some(
 // Bagian yang ada di dokumen menggantikan isi lama secara utuh; yang tidak ada dibiarkan
 function ezApplyImport(target, ed) {
   const done = ezImportedSections(ed);
-  // Judul di Word sering HURUF BESAR semua; bila isinya sama, pertahankan penulisan yang sudah rapi
-  const same = t => String(t || '').toLowerCase().replace(/[–—-]/g, '-').replace(/\s+/g, ' ').trim();
-  if (same(ed.subtheme) === same(target.subtheme)) ed = { ...ed, subtheme: target.subtheme };
   done.forEach(s => ezSectionPaths(s).forEach(p => {
     const v = ezGet(ed, p);
     if (p !== 'themeMonth' || ezFilled(v)) ezSet(target, p, structuredClone(v ?? ''));
@@ -848,11 +903,13 @@ function saveEditEdifikasiSetlist() {
   const targets = [st.schId, ...(st.shareAll ? ezSiblingSchedules(st.schId).map(s => s.id) : [])];
   targets.forEach((id, i) => {
     const sl = ensureSetlistRecord(id);
+    const before = getEdifikasiForView(id);
     const copy = structuredClone(ed);
     // Sesi lain yang sudah punya foto dresscode sendiri tetap memakai fotonya
     const own = i > 0 ? getDresscodeImages(sl.edifikasi?.dresscode) : [];
     if (own.length) Object.assign(copy.dresscode, { images: own.slice(), imageUrl: own[0] });
     sl.edifikasi = copy;
+    syncSongsWithFrames(sl, before, copy);
   });
   if (st.shareAll) ezSyncThemeSlide(APP_STATE.schedules.find(s => s.id === st.schId)?.date, ed);
   saveState();

@@ -131,7 +131,6 @@
     };
     const text1 = arr => (arr || []).map(l => isBullet(l) ? '• ' + unbullet(l) : l).join('\n');
     const list = arr => (arr || []).map(unbullet).filter(Boolean);
-    const unquote = s => s.replace(/^["“]([\s\S]*)["”]$/, '$1');
 
     ed.themeMonth = get('theme').map(unbullet).join(' ');
     const sub = get('subtheme').slice();
@@ -143,7 +142,7 @@
     const refs = rd._.filter(l => isBullet(l) || refOf(l) === l).map(unbullet);
     ed.mainVerse = unbullet(main.shift() || '') || refs.shift() || '';
     const rest = [...rd._.filter(l => !isBullet(l) && refOf(l) !== l), ...main];
-    ed.mainVerseQuote = unquote(text1(rest.filter(l => !isBullet(l))));
+    ed.mainVerseQuote = text1(rest.filter(l => !isBullet(l)));
     const pts = rest.filter(isBullet).map(unbullet);
     ed.readingPoints = pts.filter(p => !refOf(p));
     ed.supportingVerses = [...list(rd.support), ...pts.filter(p => refOf(p)), ...refs.filter(r => r !== ed.mainVerse)];
@@ -167,15 +166,15 @@
 
     const h = group('handout');
     ed.teamHandout = {
-      focusVerse: text1(h.verse).replace(/\.$/, ''), mainMessage: text1(h.message), learningFlow: list(h.flow), heartAttitude: list(h.heart).join('\n'),
+      focusVerse: text1(h.verse), mainMessage: text1(h.message), learningFlow: list(h.flow), heartAttitude: list(h.heart).join('\n'),
       servantReminder: text1(h.reminder), mood: [text1(h.mood), text1(h.direction)].filter(Boolean).join('\n')
     };
     left.push(...h._);
     ed.technicalNotes = list(get('technical'));
     const dc = group('discussion');
-    ed.teamDiscussion = { devotion: text1([...dc._, ...(dc.devotion || [])]), reflectionQuestions: list(dc.questions), prayer: unquote(text1(dc.prayer)) };
+    ed.teamDiscussion = { devotion: text1([...dc._, ...(dc.devotion || [])]), reflectionQuestions: list(dc.questions), prayer: text1(dc.prayer) };
     const wl = group('wl');
-    ['opening', 'praiseTransition', 'intimacyTransition', 'beforeSermon', 'closing'].forEach(k => { ed.wlNarratives[k] = unquote(text1(wl[k])); });
+    ['opening', 'praiseTransition', 'intimacyTransition', 'beforeSermon', 'closing'].forEach(k => { ed.wlNarratives[k] = text1(wl[k]); });
     left.push(...wl._);
 
     const ds = group('dress');
@@ -229,7 +228,7 @@
       else if (!day.title && isTitleLine(line)) day.title = line;
       else day.instruction = day.instruction ? day.instruction + '\n' + line : line;
     }
-    ed.closingPrayer = unquote(text1(get('closing')));
+    ed.closingPrayer = text1(get('closing'));
     return { ed, dateText, left: left.filter(Boolean), found: Object.keys(buckets).length };
   }
 
