@@ -88,7 +88,7 @@ function pfLoadMonths(mk) {
 
 function pfView() {
   const v = window.__pfView = window.__pfView || { mk: isoDate(new Date()).slice(0, 7), team: '' };
-  const allowed = [...(pfMe() ? ['me'] : []), ...(isRPM() ? ['all'] : []), ...pfLeadTeams().map(t => t.id)];
+  const allowed = [...(isRPM() ? ['all'] : []), ...pfLeadTeams().map(t => t.id), ...(pfMe() ? ['me'] : [])];
   if (!allowed.includes(v.team)) v.team = allowed[0] || '';
   return v;
 }
@@ -158,7 +158,7 @@ function renderPerformanceTab() {
   const me = pfMe();
   const team = pfTeams().find(t => t.id === v.team);
   const st = pfMonthStats(v.mk, team?.pos);
-  const tabs = [...(me ? [['me', 'Saya']] : []), ...(isRPM() ? [['all', 'Semua tim']] : []), ...pfLeadTeams().map(t => [t.id, t.name])];
+  const tabs = [...(isRPM() ? [['all', 'Semua tim']] : []), ...(me ? [['me', 'Saya']] : []), ...pfLeadTeams().map(t => [t.id, t.name])];
   const nav = (d, aria, path) => `<button onclick="pfGo({mk:'${shiftMonthKey(v.mk, d)}'})" aria-label="${aria}" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
   const head = `
     <section class="apple-card p-4 sm:p-5 space-y-4">
