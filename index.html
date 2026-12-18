@@ -39,7 +39,8 @@
   <script src="assets/edifikasi.js?v=8"></script>
   <script src="assets/schedule-poster.js?v=2"></script>
   <link rel="stylesheet" href="assets/performance.css?v=1" />
-  <script src="assets/performance.js?v=1"></script>
+  <script src="assets/performance.js?v=2"></script>
+  <script src="assets/absensi.js?v=1"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <style>
     :root {
@@ -574,6 +575,7 @@ function ensureBrandBannerSet() {
       <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
       <button data-nav="songbank" onclick="navigateTo('songbank')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SONG BANK</button>
       <button data-nav="team" onclick="navigateTo('team')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">RP TEAM</button>
+      <button data-nav="absensi" onclick="navigateTo('absensi')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">ABSENSI</button>
       <button data-nav="performance" onclick="navigateTo('performance')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PERFORMANCE</button>
       <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
     </div>
@@ -649,6 +651,10 @@ function ensureBrandBannerSet() {
         </button>
         <button onclick="navigateTo('team'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
           <span>RP TEAM</span>
+          <span class="text-xs opacity-50">→</span>
+        </button>
+        <button onclick="navigateTo('absensi'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+          <span>ABSENSI</span>
           <span class="text-xs opacity-50">→</span>
         </button>
         <button onclick="navigateTo('performance'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
@@ -3168,6 +3174,7 @@ function formatPresenceTabLabel(tabName) {
     prayer: '🙏 Prayer Wall',
     songbank: '🎼 Song Bank',
     team: '👥 RP TEAM',
+    absensi: 'Absensi',
     performance: '📊 Performance',
     guide: '📘 Apps Guide',
     sop: '🔔 SOP & Deadline'
@@ -4134,6 +4141,7 @@ function renderNavigationMenu() {
         <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
         <button data-nav="songbank" onclick="navigateTo('songbank')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SONG BANK</button>
         <button data-nav="team" onclick="navigateTo('team')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">RP TEAM</button>
+      <button data-nav="absensi" onclick="navigateTo('absensi')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">ABSENSI</button>
       <button data-nav="performance" onclick="navigateTo('performance')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PERFORMANCE</button>
         ${canSop ? `<button data-nav="sop" onclick="navigateTo('sop')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SOP & DEADLINE</button>` : ''}
         <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
@@ -4168,6 +4176,10 @@ function renderNavigationMenu() {
       </button>
       <button onclick="navigateTo('team'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
         <span>RP TEAM</span>
+        <span class="text-xs opacity-50">→</span>
+      </button>
+      <button onclick="navigateTo('absensi'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+        <span>ABSENSI</span>
         <span class="text-xs opacity-50">→</span>
       </button>
       <button onclick="navigateTo('performance'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
@@ -4313,6 +4325,7 @@ function initGoogleOAuth() {
 
           // Sesi yang diverifikasi server; bila gagal, login biasa tetap berjalan
           await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: googleAccessToken }), signal: AbortSignal.timeout?.(6000) }).catch(() => {});
+          abReset();
 
           let role = 'GENERAL';
           if (isMaster || isRpmConfigured) {
@@ -5608,6 +5621,7 @@ function signOutGoogle() {
   }
   googleAccessToken = null;
   fetch('/api/session', { method: 'DELETE' }).catch(() => {});
+  abReset();
   sessionStorage.removeItem('RP_GUEST_DISMISSED');
   clearPersistentAuthUser();
   APP_STATE.currentUser = {
@@ -5768,6 +5782,9 @@ function renderCurrentView() {
       break;
     case 'team':
       container.innerHTML = renderTeamTab();
+      break;
+    case 'absensi':
+      container.innerHTML = renderAbsensiTab();
       break;
     case 'performance':
       container.innerHTML = renderPerformanceTab();
@@ -13300,6 +13317,7 @@ function openMemberDetailModal(memberId) {
           const brObj = (APP_STATE.branches || []).find(x => x.id === b);
           return brObj ? brObj.shortName : b;
         }).join(', ') || '-')}</strong></div>
+        <div id="abMemberContact" data-id="${escapeHtml(m.id)}" class="sm:col-span-2">${abMemberContactHtml(m.id)}</div>
         <div class="sm:col-span-2"><span class="opacity-60 block">Notes</span><strong>${escapeHtml(m.notes || '-')}</strong></div>
       </div>
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
