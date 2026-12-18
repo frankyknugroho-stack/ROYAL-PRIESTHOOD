@@ -38,10 +38,11 @@
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
-  <link rel="stylesheet" href="assets/performance.css?v=2" />
+  <link rel="stylesheet" href="assets/performance.css?v=3" />
   <script src="assets/performance.js?v=4"></script>
   <script src="assets/events.js?v=1"></script>
-  <script src="assets/absensi.js?v=3"></script>
+  <script src="assets/absensi.js?v=4"></script>
+  <script src="assets/profile.js?v=1"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <style>
     :root {
@@ -755,11 +756,11 @@ function ensureBrandBannerSet() {
 
 <!-- MODAL SHELL -->
 <div id="appModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4">
-  <div onclick="closeModal()" class="fixed inset-0 bg-black/70 backdrop-blur-sm"></div>
+  <div onclick="dismissModal()" class="fixed inset-0 bg-black/70 backdrop-blur-sm"></div>
   <div id="modalBox" class="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto apple-card p-5 sm:p-6 shadow-2xl">
     <div class="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
       <h3 id="modalTitle" class="text-base sm:text-lg font-bold"></h3>
-      <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
+      <button id="modalCloseBtn" onclick="dismissModal()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
     </div>
     <div id="modalBody"></div>
   </div>
@@ -4421,11 +4422,7 @@ function initGoogleOAuth() {
           if (typeof sendPresenceHeartbeat === 'function') sendPresenceHeartbeat(true);
           showToast(`Berhasil login Google OAuth sebagai ${APP_STATE.currentUser.nickname}`);
 
-          if (!normalizeWaNumber(member.phone) || !member.profileCompleted) {
-            setTimeout(() => {
-              openMandatoryProfileModal(member);
-            }, 350);
-          }
+          pmAfterLogin(member);
         } catch (e) {
           console.error('Google OAuth error:', e);
           showToast('Gagal memverifikasi profil Google OAuth: ' + (e.message || ''));
@@ -4573,11 +4570,7 @@ function confirmLoginGateSignIn() {
   if (typeof sendPresenceHeartbeat === 'function') sendPresenceHeartbeat(true);
   showToast(`Selamat datang, ${APP_STATE.currentUser.nickname}`);
 
-  if (member && (!normalizeWaNumber(member.phone) || !member.profileCompleted)) {
-    setTimeout(() => {
-      openMandatoryProfileModal(member);
-    }, 350);
-  }
+  pmAfterLogin(member);
 }
 
 function continueAsGuest() {
@@ -5387,173 +5380,6 @@ function openGoogleSignInModal() {
 // ==========================================
 // MANDATORY PROFILE MODAL & SYNC TEAM DATABASE
 // ==========================================
-function openMandatoryProfileModal(member) {
-  if (!member) return;
-  const m = member;
-  const selectedPos = m.positions || ['Singers'];
-  const posCheckboxes = (APP_STATE.servicePositions || ['Worship Leader', 'Singers', 'Music Director', 'Keyboardist', 'Bassist', 'Drummer', 'Guitarist', 'Multimedia', 'Sound System', 'Usher']).map(p => `
-    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs cursor-pointer hover:bg-white/10 transition">
-      <input type="checkbox" name="mandPosBox" value="${p}" ${selectedPos.includes(p) ? 'checked' : ''} class="accent-amber-400" />
-      <span>${p}</span>
-    </label>
-  `).join('');
-
-  const churchBranches = [
-    { id: 'putat', name: 'Putat' },
-    { id: 'cw', name: 'Ciputra World' },
-    { id: 'glx', name: 'GLX' },
-    { id: 'manukan', name: 'Manukan' },
-    { id: 'krian', name: 'Krian' },
-    { id: 'mojokerto', name: 'Mojokerto' },
-    { id: 'bali', name: 'Kuta Bali' }
-  ];
-  const selectedBranches = m.branches || ['putat'];
-  const branchCheckboxes = churchBranches.map(b => `
-    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs cursor-pointer hover:bg-white/10 transition">
-      <input type="checkbox" name="mandBranchBox" value="${b.id}" ${selectedBranches.includes(b.id) ? 'checked' : ''} class="accent-amber-400" />
-      <span>${b.name}</span>
-    </label>
-  `).join('');
-
-  openModal('📋 Lengkapi Profil Pelayanan Anda', `
-    <div class="space-y-4 text-xs sm:text-sm max-h-[80vh] overflow-y-auto pr-1">
-      <div class="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-transparent border border-amber-500/30 flex items-start gap-3">
-        <span class="text-2xl shrink-0 mt-0.5">👑</span>
-        <div>
-          <h4 class="font-bold text-amber-300 text-sm">Selamat Datang di ROYAL PRIESTHOOD Digital HUB!</h4>
-          <p class="text-xs opacity-85 mt-1 leading-relaxed">
-            Akun Google Anda (<strong>${m.email || APP_STATE.currentUser?.email}</strong>) terhubung ke RP TEAM. Mohon lengkapi profil pelayanan Anda di bawah ini agar koordinasi jadwal dan briefing ibadah dapat tersampaikan dengan lancar.
-          </p>
-        </div>
-      </div>
-
-      <div class="space-y-3">
-        ${renderMemberAvatarPickerHtml('mand', m)}
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold mb-1 text-rpGold">Nama Lengkap *</label>
-            <input id="mandFullName" type="text" value="${m.fullName || ''}" placeholder="Nama Lengkap" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1 text-rpGold">Nama Panggilan (Tampil di Jadwal) *</label>
-            <input id="mandNickname" type="text" value="${m.nickname || ''}" placeholder="Nama Panggilan" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold mb-1 text-rpGold">Nomor WhatsApp Aktif *</label>
-            <input id="mandPhone" type="tel" value="${m.phone && m.phone !== '-' ? m.phone : ''}" placeholder="Contoh: 08123456789" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none" />
-            <span class="text-[10px] opacity-65">Wajib • dipakai untuk reminder deadline SOP & briefing WA otomatis</span>
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1 text-rpGold">Tanggal Lahir *</label>
-            <input id="mandBirthday" type="date" value="${m.birthday || ''}" class="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-rpGold focus:outline-none text-white" />
-            <span class="text-[10px] opacity-65">Untuk doa bersama dan ulang tahun tim</span>
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold mb-1.5 text-rpGold">Bidang / Posisi Pelayanan (Tick box) *</label>
-          <div class="flex flex-wrap gap-2 p-3 rounded-2xl bg-black/20 border border-white/10">
-            ${posCheckboxes}
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold mb-1.5 text-rpGold">Cabang Pelayanan Anda (Tick box) *</label>
-          <div class="flex flex-wrap gap-2 p-3 rounded-2xl bg-black/20 border border-white/10">
-            ${branchCheckboxes}
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold mb-1">Lagu Rohani Favorit</label>
-            <input id="mandFavSong" type="text" value="${m.favoriteSong && m.favoriteSong !== '-' ? m.favoriteSong : ''}" placeholder="Contoh: Satu-satunya Pengharapanku" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1">Hobi / Aktivitas</label>
-            <input id="mandHobby" type="text" value="${m.hobby && m.hobby !== '-' ? m.hobby : ''}" placeholder="Contoh: Musik, Olahraga, Baking" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 focus:outline-none" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold mb-1">Akun Instagram</label>
-            <input id="mandIg" type="text" value="${m.instagram && m.instagram !== '-' ? m.instagram : ''}" placeholder="@username" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1">Akun TikTok</label>
-            <input id="mandTiktok" type="text" value="${m.tiktok && m.tiktok !== '-' ? m.tiktok : ''}" placeholder="@username" class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 focus:outline-none" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-bold mb-1">Catatan / Komitmen Pelayanan</label>
-          <textarea id="mandNotes" rows="2" placeholder="Catatan tambahan untuk tim RPM..." class="w-full px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 focus:outline-none">${m.notes && m.notes !== '-' ? m.notes : ''}</textarea>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
-        <button onclick="saveMandatoryProfile('${m.id}')" class="gold-pill-btn px-6 py-2.5 rounded-full text-xs font-extrabold shadow-lg">
-          💾 Simpan Profil Pelayanan
-        </button>
-      </div>
-    </div>
-  `);
-}
-
-function saveMandatoryProfile(memberId) {
-  const fullName = document.getElementById('mandFullName')?.value?.trim();
-  const nickname = document.getElementById('mandNickname')?.value?.trim();
-  const phone = document.getElementById('mandPhone')?.value?.trim();
-  const birthday = document.getElementById('mandBirthday')?.value?.trim();
-  const positions = Array.from(document.querySelectorAll('input[name="mandPosBox"]:checked')).map(x => x.value);
-  const branches = Array.from(document.querySelectorAll('input[name="mandBranchBox"]:checked')).map(x => x.value);
-
-  if (!fullName) return showToast('Nama lengkap wajib diisi.');
-  if (!nickname) return showToast('Nama panggilan wajib diisi.');
-  if (!phone) return showToast('Nomor WhatsApp wajib diisi.');
-  if (!normalizeWaNumber(phone)) return showToast('Nomor WhatsApp tidak valid. Gunakan format 08xxxxxxxxxx atau +62xxxxxxxxxx.');
-
-  const email = (APP_STATE.currentUser?.email || '').toLowerCase();
-  let m = (APP_STATE.teamMembers || []).find(x => x.id === memberId || (x.email && x.email.toLowerCase() === email));
-  if (!m) {
-    m = { id: memberId || ('m-' + Date.now()), email: email, role: 'GENERAL' };
-    APP_STATE.teamMembers.push(m);
-  }
-
-  m.fullName = fullName;
-  m.nickname = nickname;
-  m.phone = phone;
-  m.birthday = birthday || m.birthday || '';
-  m.positions = positions.length ? positions : ['Singers'];
-  m.branches = branches.length ? branches : (m.branches || ['putat']);
-  m.favoriteSong = document.getElementById('mandFavSong')?.value?.trim() || '-';
-  m.hobby = document.getElementById('mandHobby')?.value?.trim() || '-';
-  m.instagram = document.getElementById('mandIg')?.value?.trim() || '-';
-  m.tiktok = document.getElementById('mandTiktok')?.value?.trim() || '-';
-  m.notes = document.getElementById('mandNotes')?.value?.trim() || '-';
-  m.profileCompleted = true;
-  Object.assign(m, collectMemberAvatarValues('mand'));
-
-  if (APP_STATE.currentUser) {
-    APP_STATE.currentUser.name = fullName;
-    APP_STATE.currentUser.nickname = nickname;
-    APP_STATE.currentUser.phone = phone;
-  }
-
-  syncAuthUserFromLoadedState();
-  saveState();
-  syncStateToCloud();
-  renderAuthHeader();
-  if (typeof renderNavigationMenu === 'function') renderNavigationMenu();
-  renderCurrentView();
-  closeModal();
-  showToast('Profil pelayanan berhasil disimpan dan disinkronkan ke Cloud!');
-}
-
 function openProfileModal() {
   const u = APP_STATE.currentUser || {};
   const emailLower = (u.email || '').toLowerCase();
@@ -5973,6 +5799,7 @@ function renderTopPersonalSection() {
             <button onclick="openProfileModal()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold transition flex items-center gap-2">
               <span>👤</span> <span>Profil Pelayanan</span>
             </button>
+            ${pmIncomplete(myMember) ? `<button onclick="openMandatoryProfileModal(pfMe())" class="gold-pill-btn px-4 py-2.5 rounded-full text-xs font-bold">Lengkapi profil</button>` : ''}
           ` : `
             <button onclick="openLoginGateModal(true)" class="gold-pill-btn px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-2">
               <span>🔑</span> <span>Sign In Akun Tim</span>
@@ -13328,7 +13155,7 @@ function openMemberDetailModal(memberId) {
         <div><span class="opacity-60 block">Email Gmail</span><strong>${escapeHtml(m.email || '-')}</strong></div>
         <div><span class="opacity-60 block">Instagram</span><strong>${escapeHtml(m.instagram || '-')}</strong></div>
         <div><span class="opacity-60 block">TikTok</span><strong>${escapeHtml(m.tiktok || '-')}</strong></div>
-        <div><span class="opacity-60 block">Kontak Lain yang Bisa Dihubungi</span><strong>${escapeHtml(m.altContact || '-')}</strong></div>
+        ${m.altContact && m.altContact !== '-' ? `<div><span class="opacity-60 block">Kontak Lain yang Bisa Dihubungi</span><strong>${escapeHtml(m.altContact)}</strong></div>` : ''}
         <div><span class="opacity-60 block">Hobi</span><strong>${escapeHtml(m.hobby || '-')}</strong></div>
         <div class="sm:col-span-2"><span class="opacity-60 block">Lagu Favorit</span><strong>${escapeHtml(m.favoriteSong || '-')}</strong></div>
         <div class="sm:col-span-2"><span class="opacity-60 block">Cabang Pelayanan</span><strong>${escapeHtml((m.branches || ['putat']).map(b => {
@@ -13420,7 +13247,8 @@ function buildMemberFormHtml(m = {}) {
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Nama Panggilan (Tampil di Jadwal) *</label>
-          <input id="mfNickname" type="text" value="${m.nickname || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="mfNickname" type="text" maxlength="20" value="${escapeHtml(m.nickname || '')}" ${pmNicknameLocked(m) ? 'disabled' : ''} class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 disabled:opacity-70" />
+          <span class="block text-xs opacity-75 mt-1">${pmNicknameLocked(m) ? 'Hanya RPM yang bisa mengubah nama panggilan.' : 'Pakai nama yang tetap dan dikenal tim. Jadwal memakai nama ini.'}</span>
         </div>
       </div>
 
@@ -13462,10 +13290,6 @@ function buildMemberFormHtml(m = {}) {
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold mb-1">Nomor Kontak Lain yang Bisa Dihubungi</label>
-          <input id="mfAltContact" type="text" value="${m.altContact || ''}" placeholder="Nama & Nomor darurat/keluarga" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
-        </div>
-        <div>
           <label class="block text-xs font-semibold mb-1">Hobi</label>
           <input id="mfHobby" type="text" value="${m.hobby || ''}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
@@ -13492,6 +13316,7 @@ function buildMemberFormHtml(m = {}) {
         <label class="block text-xs font-semibold mb-1">Notes</label>
         <textarea id="mfNotes" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">${m.notes || ''}</textarea>
       </div>
+      ${m.id ? `<section id="pmPrivate" data-id="${escapeHtml(m.id)}" class="pf pt-3 border-t border-white/10"></section>` : ''}
     </div>
   `;
 }
@@ -13604,7 +13429,6 @@ function collectMemberFormValues() {
     birthday: document.getElementById('mfBirthday')?.value || '',
     instagram: document.getElementById('mfIg').value.trim(),
     tiktok: document.getElementById('mfTiktok').value.trim(),
-    altContact: document.getElementById('mfAltContact').value.trim(),
     hobby: document.getElementById('mfHobby').value.trim(),
     favoriteSong: document.getElementById('mfFavSong').value.trim(),
     role: document.getElementById('mfRole').value,
@@ -13627,6 +13451,8 @@ function openNewMemberModal() {
 function saveNewMember() {
   const vals = collectMemberFormValues();
   if (!vals.fullName || !vals.nickname) return showToast('Nama lengkap dan nama panggilan wajib diisi.');
+  const nickErr = pmNicknameError(vals.nickname, '');
+  if (nickErr) return showToast(nickErr);
   APP_STATE.teamMembers.unshift({
     id: 'm-' + Date.now(),
     ...vals
@@ -13653,6 +13479,7 @@ function openEditMemberModal(memberId) {
       </div>
     </div>
   `);
+  pmLoadPrivate();
 }
 
 function cancelMemberEditModal() {
@@ -13664,11 +13491,20 @@ function cancelMemberEditModal() {
   }
 }
 
-function saveEditedMember(memberId) {
-  const m = APP_STATE.teamMembers.find(x => x.id === memberId);
+async function saveEditedMember(memberId) {
+  let m = APP_STATE.teamMembers.find(x => x.id === memberId);
   if (!m) return;
   const vals = collectMemberFormValues();
   if (!vals.fullName || !vals.nickname) return showToast('Nama lengkap dan nama panggilan wajib diisi.');
+  const nickErr = vals.nickname !== m.nickname && pmNicknameError(vals.nickname, m.id);
+  if (nickErr) return showToast(nickErr);
+  if (document.getElementById('pmContact')) {
+    const priv = pmReadPrivate(false, vals.phone);
+    if (!pmShowErrors(priv.errors)) return;
+    try { await pmSavePrivate(memberId, priv.data); } catch (err) { return showToast(err.message); }
+    m = APP_STATE.teamMembers.find(x => x.id === memberId) || m;
+  }
+  pmRename(m, vals.nickname);
   Object.assign(m, vals);
   if (vals.role === 'RPM' && vals.email && !APP_STATE.rpmEmails.includes(vals.email)) {
     APP_STATE.rpmEmails.push(vals.email);
@@ -14329,17 +14165,6 @@ async function runSopServerAction(action) {
   }
 }
 
-// No WA wajib: user yang sudah login (termasuk sesi tersimpan) tapi belum punya no WA valid diminta melengkapi profil
-function ensureMandatoryWaProfile() {
-  const u = APP_STATE.currentUser;
-  if (!u?.isLoggedIn || !u.email || window.__waProfilePrompted) return;
-  const m = (APP_STATE.teamMembers || []).find(x => (x.email || '').toLowerCase() === u.email.toLowerCase());
-  if (!m || normalizeWaNumber(m.phone)) return;
-  if (!document.getElementById('appModal')?.classList.contains('hidden')) return; // jangan timpa modal lain
-  window.__waProfilePrompted = true;
-  openMandatoryProfileModal(m);
-  showToast('📱 Mohon lengkapi Nomor WhatsApp aktif Anda untuk menerima reminder pelayanan.');
-}
 
 function saveSopContacts() {
   if (!isRPM()) return showToast('Hanya RPM yang dapat mengatur kontak reminder.');
@@ -15085,6 +14910,7 @@ function confirmActionCancel() {
 }
 
 function openModal(title, bodyHtml) {
+  pmLock(false);
   document.getElementById('modalTitle').textContent = title;
   document.getElementById('modalBody').innerHTML = bodyHtml;
   const m = document.getElementById('appModal');
