@@ -5,7 +5,7 @@ const EZ_SECTIONS = [
   { id: 'tema', title: 'Tema & subtema', hint: 'Tema bulan ini dan subtema khusus minggu ini.', fields: [
     ['themeMonth', 'Tema bulanan', 'text'], ['subtheme', 'Subtema minggu ini', 'text'], ['subthemeDesc', 'Penjelasan subtema', 'area']] },
   { id: 'firman', title: 'Bacaan firman', hint: 'Ayat utama, penjelasan singkat, dan pokok-pokok firman.', fields: [
-    ['mainVerse', 'Ayat utama', 'text', 'Contoh: Matius 2:1–12'], ['mainVerseQuote', 'Penjelasan bacaan', 'area'], ['readingPoints', 'Pokok firman', 'list'], ['supportingVerses', 'Ayat pendukung', 'list']] },
+    ['mainVerse', 'Ayat utama', 'text', 'Beberapa ayat dipisah titik koma: Matius 4:17; Kisah Para Rasul 2:38'], ['mainVerseQuote', 'Penjelasan bacaan', 'area'], ['readingPoints', 'Pokok firman', 'list'], ['supportingVerses', 'Ayat pendukung', 'list']] },
   { id: 'konsep', title: 'Konsep lagu & tujuan', hint: 'Arah pemilihan lagu dan apa yang ingin dicapai lewat ibadah ini.', fields: [
     ['songConcept', 'Konsep lagu', 'list'], ['focusObjectives.focus', 'Fokus utama', 'area'], ['focusObjectives.objectives', 'Tujuan', 'list']] },
   { id: 'kerangka', title: 'Kerangka lagu', hint: 'Tujuan, nuansa, dan penekanan teologis tiap bagian.', groups: [['openingWorship', 'Penyembahan Awal'], ['praise', 'Pujian'], ['closingWorship', 'Penyembahan Intim / Penutup']].map(([k, title]) => ({
@@ -262,6 +262,7 @@ function getMonthlyArticles(mk) {
     const iso = ezArticleDateIso(a.date, mk);
     const slide = getThemeSlideForDate(theme, iso);
     const own = slide?.subtheme && slide.subtheme !== theme?.title ? slide.subtheme : '';
+    if (!iso) return { iso, title: a.title, verse: a.verse, words: a.words, html: ezBlocksHtml(a.blocks), tab: a.closing ? 'Kesimpulan' : 'Pengantar' };
     return { iso, title: own || a.title || formatMonthKeyLabel(mk), verse: a.verse || slide?.mainVerse || '', words: a.words, html: ezBlocksHtml(a.blocks) };
   });
   window.__ezArticles = { key, list };
@@ -296,7 +297,7 @@ function openMonthlyEdifikasiModal(mk) {
     </section>
     <div class="ez-toc">${articles.map((a, i) => `
       <button onclick="ezGo(${i + 1})">
-        <span class="ez-day ez-serif">${a.iso ? Number(a.iso.slice(8)) : i + 1}</span>
+        <span class="ez-day ez-serif">${a.iso ? Number(a.iso.slice(8)) : a.tab ? '' : i + 1}</span>
         <span class="min-w-0"><h2 class="ez-serif">${ezE(a.title)}</h2><span class="ez-meta block">${a === now ? '<span class="ez-now">Minggu ini</span>' : ''}${[a.verse, a.words ? ezMinutes(a.words) : ''].filter(Boolean).map(ezE).join(', ')}</span></span>
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       </button>`).join('') || `<p style="padding:32px 0">Materi ${ezE(label)} belum diisi.</p>`}
@@ -306,7 +307,7 @@ function openMonthlyEdifikasiModal(mk) {
     title: `Edifikasi ${label}`, idx: 0, cover: true,
     actions: isRPM() ? `<button class="ez-btn" onclick="openMonthlyOutlineEditor('${mk}')">Edit materi</button>` : '',
     pages: [{ tab: 'Sampul', html: cover }, ...articles.map(a => ({
-      tab: shortDate(a) || a.title,
+      tab: shortDate(a) || a.tab || a.title,
       html: `<article class="ez-art"><header><div class="ez-date">${[a.iso ? `Minggu, ${getIndonesianDateLabel(a.iso)}` : '', a.words ? ezMinutes(a.words) : ''].filter(Boolean).join(', ')}</div><h1 class="ez-serif">${ezE(a.title)}</h1>${ezVerseBlock(a.verse)}</header>${a.html || '<p>Materi minggu ini belum diisi.</p>'}${ezWeeklyLinkHtml(a.iso)}</article>`
     }))]
   });
@@ -613,7 +614,10 @@ function ezClassifyMaterial(name, text) {
   const dated = RPEdifikasiParser.parseOutline(text).filter(a => a.date);
   if (weekly.found < 4 && dated.length >= 2) {
     const mk = ezDateIn(dated[0].date).slice(0, 7);
-    if (mk) return up.items.push({ name, kind: 'monthly', mk, text: text.replace(/\n{3,}/g, '\n\n').trim(), articles: dated });
+    if (mk) {
+      const meta = RPEdifikasiParser.parseOutlineTheme(text);
+      return up.items.push({ name, kind: 'monthly', mk, text: text.replace(/\n{3,}/g, '\n\n').trim(), articles: dated, title: meta.title || getThemeForMonth(mk)?.title || '', summary: meta.summary });
+    }
   }
   if (weekly.found < 3) return up.items.push({ name, kind: 'error', note: 'Isi file tidak dikenali sebagai outline bulanan atau setlist mingguan.' });
   up.items.push({ name, kind: 'weekly', parsed: weekly, iso: ezDateIn(weekly.dateText) || ezDateIn(name, year) });
@@ -628,7 +632,8 @@ function ezRenderUpload() {
     if (it.kind === 'error') body = `<p>${ezE(it.note)}</p>`;
     if (it.kind === 'monthly') {
       body = `<p>Outline bulanan ${ezE(formatMonthKeyLabel(it.mk))}, ${it.articles.length} artikel: ${it.articles.map(a => ezE(a.date.replace(/\s+\d{4}$/, ''))).join(', ')}.</p>`
-        + (getThemeForMonth(it.mk) ? '' : `<label class="ez-field" style="margin-top:12px"><span>Judul tema ${ezE(formatMonthKeyLabel(it.mk))}</span><input type="text" value="${ezE(it.title || '')}" oninput="window.__ezUp.items[${i}].title=this.value;ezUploadButton()" /><small>Bulan ini belum punya tema, jadi judulnya perlu diisi.</small></label>`);
+        + (getMonthlyOutlineText(it.mk) ? `<p>Outline ${ezE(formatMonthKeyLabel(it.mk))} yang sekarang akan diganti.</p>` : '')
+        + (getSavedThemeForMonth(it.mk)?.title ? '' : `<label class="ez-field" style="margin-top:12px"><span>Judul tema ${ezE(formatMonthKeyLabel(it.mk))}</span><input type="text" value="${ezE(it.title || '')}" oninput="window.__ezUp.items[${i}].title=this.value;ezUploadButton()" /><small>Periksa judulnya sebelum disimpan.</small></label>`);
     }
     if (it.kind === 'weekly') {
       const list = ezSchedulesOn(it.iso);
@@ -653,8 +658,21 @@ function ezRenderUpload() {
   window.__ezDropHandler = ezUploadFiles;
 }
 
-const ezUploadReady = it => it.kind === 'weekly' ? ezSchedulesOn(it.iso).length > 0 : it.kind === 'monthly' && !!(getThemeForMonth(it.mk) || (it.title || '').trim());
+const ezUploadReady = it => it.kind === 'weekly' ? ezSchedulesOn(it.iso).length > 0 : it.kind === 'monthly' && !!(getSavedThemeForMonth(it.mk)?.title || (it.title || '').trim());
 function ezUploadButton() { document.getElementById('ezUpSave').disabled = !window.__ezUp.items.some(ezUploadReady); }
+
+// Pakai daftar ayat baru bila memuat semua ayat yang lama; selain itu pertahankan yang lama
+function ezFullerVerses(old, next) {
+  if (!ezFilled(next)) return old;
+  const refs = new Set(ezSplitRefs(next).map(r => r.ref));
+  return !ezFilled(old) || ezSplitRefs(old).every(r => refs.has(r.ref)) ? next : old;
+}
+
+// Ayat yang sudah menjadi ayat utama tidak ditampilkan dua kali
+function ezWithoutMain(list, mainVerse) {
+  const main = new Set(ezSplitRefs(mainVerse).map(r => r.ref));
+  return list.filter(v => !(RPEdifikasiParser.isRefs(v) && ezSplitRefs(v).every(r => main.has(r.ref))));
+}
 
 function saveMaterialUpload() {
   if (!isRPM()) return;
@@ -663,15 +681,28 @@ function saveMaterialUpload() {
   // Outline dulu, supaya subtema dari file mingguan yang lebih rinci menjadi yang terakhir
   ready.filter(it => it.kind === 'monthly').forEach(it => {
     const theme = getThemeForMonth(it.mk);
-    const title = theme?.title || it.title.trim();
+    const title = getSavedThemeForMonth(it.mk)?.title || it.title.trim();
     const slides = theme?.weeklySlides?.length ? structuredClone(theme.weeklySlides) : getSundaysOfMonth(it.mk).map((iso, i) => ({ id: iso, weekLabel: `WEEK ${i + 1}`, dateText: getIndonesianDateLabel(iso), subtheme: title, mainVerse: '-', highlightQuote: '', supportingVerses: [] }));
     it.articles.forEach(a => {
-      const s = slides.find(x => x.id === ezDateIn(a.date));
+      const iso = ezDateIn(a.date);
+      let s = slides.find(x => x.id === iso);
+      if (!s && getSundaysOfMonth(it.mk).includes(iso)) { s = { id: iso, weekLabel: `WEEK ${getSundaysOfMonth(it.mk).indexOf(iso) + 1}`, dateText: getIndonesianDateLabel(iso), subtheme: '', mainVerse: '-', highlightQuote: '', supportingVerses: [] }; slides.push(s); }
       if (!s) return;
       if (a.title && (!s.subtheme || s.subtheme === title)) s.subtheme = a.title;
-      if (a.verse && (!s.mainVerse || s.mainVerse === '-')) s.mainVerse = a.verse;
+      s.mainVerse = ezFullerVerses(s.mainVerse, a.verse);
+      s.supportingVerses = ezWithoutMain(s.supportingVerses || [], s.mainVerse);
+      if (a.message && !ezFilled(s.highlightQuote)) s.highlightQuote = a.message;
+      // Ayat utama yang lebih lengkap juga dipakai di materi mingguan yang sudah terisi
+      ezSchedulesOn(iso).forEach(sch => {
+        const ed = APP_STATE.setlists?.[getEffectiveSetlistId(sch.id)]?.edifikasi;
+        if (!ed?.edited) return;
+        ed.mainVerse = ezFullerVerses(ed.mainVerse, a.verse);
+        if (Array.isArray(ed.supportingVerses)) ed.supportingVerses = ezWithoutMain(ed.supportingVerses, ed.mainVerse);
+        if (Array.isArray(ed.readingPoints)) ed.readingPoints = ezWithoutMain(ed.readingPoints, ed.mainVerse);
+      });
     });
-    saveThemeForMonth(it.mk, theme ? { outlineText: it.text, weeklySlides: slides } : { monthLabel: formatMonthKeyLabel(it.mk), title, mainVerse: '', summary: '', weeklySlides: slides, outlineText: it.text });
+    slides.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    saveThemeForMonth(it.mk, { monthLabel: formatMonthKeyLabel(it.mk), title, mainVerse: theme?.mainVerse || '', summary: theme?.summary || it.summary || '', weeklySlides: slides, outlineText: it.text });
   });
   ready.filter(it => it.kind === 'weekly').forEach(it => {
     const seen = new Set();

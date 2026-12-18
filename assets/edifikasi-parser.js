@@ -1,6 +1,6 @@
 // Membaca materi edifikasi dari Word (.docx) atau teks tempel. Dipakai juga oleh Node untuk pengujian.
 (function (root) {
-  const REF = /^(?:[1-3]\s?)?[A-Z][a-zA-Z-]+(?:\s[A-Z][a-z]+)?\s\d+(?::\d+[a-z]?(?:\s?[–—-]\s?\d+(?::\d+)?)?(?:[,;]\s?\d+(?:[–—-]\d+)?)*)?/;
+  const REF = /^(?:Kisah Para Rasul|KISAH PARA RASUL|(?:[1-3]\s?)?[A-Z][a-zA-Z-]+(?:\s[A-Z][a-zA-Z]+)?)\s\d+(?::\d+[a-z]?(?:\s?[–—-]\s?\d+(?::\d+)?)?(?:[,;]\s?\d+(?:[–—-]\d+)?)*)?/;
   const clean = s => String(s || '').replace(/\*+/g, '').replace(/[⁠​﻿]/g, '').replace(/\s+/g, ' ').trim();
 
   // ---------- DOCX ----------
@@ -85,6 +85,8 @@
   const isBullet = s => /^\s*[•\-▪◦·]\s*/.test(s);
   const unbullet = s => clean(s.replace(/^\s*[•\-▪◦·]\s*/, ''));
   const refOf = s => (REF.exec(s) || [''])[0];
+  // "Matius 4:17; Kisah Para Rasul 2:38": seluruh baris berisi satu atau beberapa rujukan
+  const isRefs = s => { const p = String(s || '').replace(/\.$/, '').split(/\s*;\s*/).filter(Boolean); return p.length > 0 && p.every(x => refOf(x) === x); };
   const isTitleLine = s => s.length < 90 && !/[.?!:;,”"…]$/.test(s) && !/^["“]/.test(s);
 
   function matchLabel(line, labels) {
@@ -139,9 +141,11 @@
 
     const rd = group('reading');
     const main = (rd.main || []).slice();
-    const refs = rd._.filter(l => isBullet(l) || refOf(l) === l).map(unbullet);
-    ed.mainVerse = unbullet(main.shift() || '') || refs.shift() || '';
-    const rest = [...rd._.filter(l => !isBullet(l) && refOf(l) !== l), ...main];
+    const refs = rd._.filter(l => isBullet(l) || isRefs(l)).map(unbullet);
+    const mains = [unbullet(main.shift() || '') || refs.shift() || ''];
+    while (main.length && isRefs(unbullet(main[0]))) mains.push(unbullet(main.shift()));
+    ed.mainVerse = mains.filter(Boolean).join('; ');
+    const rest = [...rd._.filter(l => !isBullet(l) && !isRefs(l)), ...main];
     ed.mainVerseQuote = text1(rest.filter(l => !isBullet(l)));
     const pts = rest.filter(isBullet).map(unbullet);
     ed.readingPoints = pts.filter(p => !refOf(p));
@@ -248,17 +252,26 @@
     const articles = [];
     let art = null;
     let mode = '';
-    const start = (date, title) => { art = { date, title: title || '', verse: '', blocks: [], words: 0 }; articles.push(art); mode = 'head'; };
+    const start = (date, title) => { art = { date, title: title || '', verse: '', message: '', blocks: [], words: 0 }; articles.push(art); mode = 'head'; };
     const push = b => art.blocks.push(b);
     for (const raw of String(text || '').split(/\r?\n/)) {
       const line = clean(raw);
       if (!line) continue;
-      const d = /^(\d{1,2}\s+[A-Za-z]{3,10}\s+\d{4})\s*(?:[–—:-]\s*(.+))?$/.exec(line);
+      // "6 Desember 2026" atau "1. Minggu, 3 Januari 2027"
+      const d = /^(?:\d+\.\s*)?(?:(?:Minggu|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu)\s*,?\s*)?(\d{1,2}\s+[A-Za-z]{3,10}\s+\d{4})\s*(?:[–—:-]\s*(.+))?$/i.exec(line);
       if (d) { start(d[1], d[2]); if (d[2]) mode = 'body'; continue; }
+      if (/^kesimpulan bulan\b/i.test(line)) { start('', line); art.closing = true; mode = 'body'; continue; }
       if (!art) start('', '');
       art.words += line.split(' ').length;
       const bullet = isBullet(raw);
       const last = art.blocks[art.blocks.length - 1];
+      const lead = /^(tema|subtema|ayat utama|ayat fokus|pesan utama)\s*[:：]\s*(.+)$/i.exec(line);
+      if (art.date && lead) {
+        const key = lead[1].toLowerCase();
+        if (/tema/.test(key) && !art.title) { art.title = lead[2]; continue; }
+        if (/ayat/.test(key) && !art.verse) { art.verse = lead[2]; continue; }
+        if (/pesan/.test(key) && !art.message) { art.message = lead[2]; mode = 'body'; push({ t: 'h', text: lead[1] }); push({ t: 'p', text: lead[2] }); continue; }
+      }
       if (mode === 'head') {
         if (!art.title) {
           const v = /^(.*?)\s*\(([^)]+)\)$/.exec(line);
@@ -267,13 +280,16 @@
           continue;
         }
         mode = 'body';
-        if (refOf(line) === line) { art.verse = line; continue; }
+        if (isRefs(line)) { art.verse = line; continue; }
       }
       const label = norm(line);
       if (/^pertanyaan pembuka$/.test(label)) { mode = 'opening'; continue; }
       if (/^(penerapan|aplikasi)$/.test(label)) { mode = 'apply'; push({ t: 'apply', items: [] }); continue; }
       if (/^(peneguhan|kesimpulan)$/.test(label)) { mode = 'affirm'; push({ t: 'affirm', title: line.replace(/:$/, ''), items: [] }); continue; }
       if (/^garis besar$/.test(label)) continue;
+      if (/^(?:\d+\s+poin utama|pesan penutup|fokus utama\b.*)\s*:$/i.test(line)) { mode = 'body'; push({ t: 'h', text: line }); continue; }
+      const use = /^penerapan\s*[:：]\s*(.+)$/i.exec(line);
+      if (use) { push({ t: 'apply', items: [use[1]] }); mode = 'body'; continue; }
       const num = /^(\d+)\.\s*(.+)$/.exec(line);
       if (mode === 'affirm') {
         const body = num ? num[2] : unbullet(line);
@@ -284,7 +300,7 @@
       }
       if (num && num[2].length <= 130 && !/\?$/.test(num[2])) {
         const m = /^(.*?)\s*\(([^)]+)\)\.?$/.exec(num[2]);
-        push({ t: 'point', n: num[1], title: (m ? m[1] : num[2]).replace(/\.$/, ''), sub: m ? m[2] : '' });
+        push({ t: 'point', n: num[1], title: m ? m[1] : num[2], sub: m ? m[2] : '' });
         mode = 'point';
         continue;
       }
@@ -310,6 +326,17 @@
     return articles.filter(a => a.title || a.blocks.length);
   }
 
-  root.RPEdifikasiParser = { docxToText, docxXmlToText, parseWeekly, parseOutline, splitLong, refOf };
+  // Judul tema & fokus bulan dari bagian pembuka ringkasan bulanan
+  function parseOutlineTheme(text) {
+    const lines = String(text || '').split(/\r?\n/).map(clean).filter(Boolean).slice(0, 12);
+    const value = re => (lines.map(l => re.exec(l)).find(Boolean) || [])[1] || '';
+    const year = value(/^tema tahun(?:\s+\d{4})?\s*:\s*(.+)$/i);
+    const month = value(/^tema (?:bulan(?:an)?(?:\s+[a-z]+)?|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)(?:\s+\d{4})?\s*:\s*(.+)$/i);
+    const at = lines.findIndex(l => /^fokus utama\b.*:/i.test(l));
+    const focus = at < 0 ? '' : lines[at].replace(/^[^:]*:\s*/, '') || lines[at + 1] || '';
+    return { title: month ? [year, month].filter(Boolean).join(' - ') : '', summary: focus };
+  }
+
+  root.RPEdifikasiParser = { parseOutlineTheme, isRefs, docxToText, docxXmlToText, parseWeekly, parseOutline, splitLong, refOf };
   if (typeof module !== 'undefined') module.exports = root.RPEdifikasiParser;
 })(typeof window !== 'undefined' ? window : globalThis);
