@@ -170,6 +170,7 @@ function renderPerformanceTab() {
         ${pfTile('Ibadah doa', `${r.prayer}×`, `dari ${st.prayerTotal} ibadah doa`)}${pfTile('Kehadiran', att ? att.pct : '-', att ? `${r.telat ? `${r.telat} kali terlambat, ` : ''}${att.n} tercatat` : 'Belum ada catatan')}
       </div>
       <section class="apple-card p-4 sm:p-5"><h3 class="text-lg font-bold">Jadwal Anda ${label}</h3>${r.duties.length ? pfDutyListHtml(r.duties) : '<p class="text-sm opacity-75 mt-2">Anda belum dijadwalkan bulan ini.</p>'}</section>
+      ${abPerformanceHtml(v.mk, null, me.id)}
       ${pfTrendHtml(v.mk, null, me.id)}${note}</div>`;
   }
 
@@ -193,6 +194,7 @@ function renderPerformanceTab() {
         <section class="apple-card p-4 sm:p-5"><h3 class="text-lg font-bold">Berapa kali melayani</h3><p class="text-sm opacity-75">Pilih nama untuk melihat tanggal dan posisinya.</p>
           ${st.serving.length ? pfListHtml(st.serving, 'allCount', st.total, st.avg, 'count') : `<p class="text-sm opacity-75 mt-3">Formasi ${label} belum diisi untuk tim ini.</p>`}</section>
         ${prayer.length ? `<section class="apple-card p-4 sm:p-5"><h3 class="text-lg font-bold">Ibadah doa</h3><p class="text-sm opacity-75">Persentase dari ${st.prayerTotal} ibadah doa bulan ini.</p>${pfListHtml(prayer, 'allPrayer', st.prayerTotal, 0, 'prayer')}</section>` : ''}
+        ${abPerformanceHtml(v.mk, team?.pos)}
         ${pfTrendHtml(v.mk, team?.pos)}
       </div>
       <div class="space-y-4 min-w-0">
@@ -215,7 +217,7 @@ function openPerformancePerson(key) {
   const months = pfMonths(v.mk).map(m => { const s = pfMonthStats(m, positions); return `${formatMonthKeyLabel(m)}: ${s.rows.find(x => x.key === key)?.count || 0}×`; });
   openModal(`${r.name}, ${formatMonthKeyLabel(v.mk)}`, `<div class="pf space-y-3 text-sm">
     <p><b>${r.count}×</b> melayani (${pfPct(r.count, st.total)} dari ${st.total} ibadah)${r.prayer ? ` dan <b>${r.prayer}×</b> di ibadah doa` : ''}.${att ? ` Kehadiran ${att.pct}, ${r.telat} kali terlambat, ${r.absen} kali tidak hadir.` : ''}</p>
-    ${pfDutyListHtml(r.duties)}${months.length > 1 ? `<p class="opacity-75">${months.join(' · ')}</p>` : ''}</div>`);
+    ${pfDutyListHtml(r.duties)}${months.length > 1 ? `<p class="opacity-75">${months.join(' · ')}</p>` : ''}${r.member ? abPersonHtml(r.member.id, v.mk) : ''}</div>`);
 }
 
 // ----- Kehadiran -----
