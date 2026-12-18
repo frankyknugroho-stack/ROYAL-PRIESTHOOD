@@ -42,7 +42,7 @@ function pfPeople(sch, positions) {
 }
 
 function pfMonthStats(mk, positions) {
-  const list = (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const list = getServiceSchedules().filter(s => getScheduleMonthKey(s) === mk).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const people = new Map();
   let total = 0, prayerTotal = 0;
   list.forEach(s => {
@@ -64,7 +64,7 @@ function pfMonthStats(mk, positions) {
 }
 
 function pfMonths(mk) {
-  return Array.from({ length: 6 }, (_, i) => shiftMonthKey(mk, i - 5)).filter(m => (APP_STATE.schedules || []).some(s => getScheduleMonthKey(s) === m));
+  return Array.from({ length: 6 }, (_, i) => shiftMonthKey(mk, i - 5)).filter(m => getServiceSchedules().some(s => getScheduleMonthKey(s) === m));
 }
 
 // Bulan terpilih dan lima bulan sebelumnya diambil dari arsip bila perlu
@@ -132,7 +132,7 @@ function pfDutyListHtml(duties) {
 function pfPendingAttendance(mk) {
   const today = isoDate(new Date());
   const positions = pfLeadTeams().flatMap(t => t.pos);
-  return (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk && s.date <= today)
+  return getServiceSchedules().filter(s => getScheduleMonthKey(s) === mk && s.date <= today)
     .map(s => { const people = pfPeople(s, positions); return { s, n: people.length, open: people.filter(p => !PF_STATUS[s.attendance?.[p.key]]).length }; })
     .filter(x => x.n).sort((a, b) => b.s.date.localeCompare(a.s.date) || String(a.s.time).localeCompare(String(b.s.time)));
 }
@@ -222,7 +222,7 @@ function openPerformancePerson(key) {
 
 // ----- Kehadiran -----
 function canRecordAttendance(sch) {
-  return !!sch && sch.date <= isoDate(new Date()) && pfPeople(sch, pfLeadTeams().flatMap(t => t.pos)).length > 0;
+  return !!sch && !isGathering(sch) && sch.date <= isoDate(new Date()) && pfPeople(sch, pfLeadTeams().flatMap(t => t.pos)).length > 0;
 }
 
 function openAttendanceModal(schId) {

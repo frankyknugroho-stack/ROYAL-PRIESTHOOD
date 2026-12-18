@@ -69,7 +69,7 @@ const abSlotName = s => `${s.b === 'lain' ? s.p : getBranchShortName(s.b)}${s.t 
 // Ibadah per tanggal yang sudah berjalan, beserta siapa yang bertugas
 function abDates(mk) {
   const today = isoDate(new Date()), map = new Map();
-  (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk && s.date <= today).forEach(s => {
+  getServiceSchedules().filter(s => getScheduleMonthKey(s) === mk && s.date <= today).forEach(s => {
     if (!map.has(s.date)) map.set(s.date, { date: s.date, main: false, list: [] });
     const d = map.get(s.date), prayer = pfIsPrayer(s);
     if (!prayer) d.main = true;

@@ -16,7 +16,7 @@ const spBranch = id => getScheduleBranches().find(b => b.id === id)?.name || id;
 // kind 'sunday': satu baris per Minggu, satu kolom per ibadah rutin; ibadah di luar pola itu (mis. Natal) menjadi kartu lebar.
 // kind 'prayer': satu kolom per jenis doa, berurutan tanggal.
 function buildMonthPosterData(mk, kind) {
-  const all = (APP_STATE.schedules || []).filter(s => getScheduleMonthKey(s) === mk && s.date && (getScheduleKind(s) === 'pray') === (kind === 'prayer'));
+  const all = getServiceSchedules().filter(s => getScheduleMonthKey(s) === mk && s.date && (getScheduleKind(s) === 'pray') === (kind === 'prayer'));
   const order = getScheduleBranches().map(b => b.id);
   all.sort((a, b) => order.indexOf(a.branchId) - order.indexOf(b.branchId) || spTime(a.time).localeCompare(spTime(b.time)) || a.date.localeCompare(b.date));
   const groups = new Map();
