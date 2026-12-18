@@ -26,6 +26,16 @@ const pfIsPrayer = s => getScheduleKind(s) === 'pray';
 const pfWeight = s => Math.max(1, (String(s.time || '').match(/\d{1,2}[.:]\d{2}/g) || []).length);
 const pfPct = (n, total) => total ? `${Math.round(n / total * 100)}%` : '-';
 
+// Status kehadiran tugas: catatan ketua tim, atau absensi yang diisi orangnya sendiri
+function pfStatusOf(s, key) {
+  if (PF_STATUS[s.attendance?.[key]]) return s.attendance[key];
+  const rec = abState().months[getScheduleMonthKey(s)]?.entries[key]?.ibadah?.[s.date];
+  if (!rec) return undefined;
+  if (!rec.slots.length) return 'absen';
+  const times = abTimes(s);
+  return rec.slots.some(x => x.b === s.branchId && times.includes(x.t)) ? 'hadir' : undefined;
+}
+
 // Orang yang bertugas di satu jadwal, masing-masing sekali walau memegang beberapa posisi
 function pfPeople(sch, positions) {
   const map = new Map();
@@ -52,7 +62,7 @@ function pfMonthStats(mk, positions) {
       const r = people.get(p.key) || { ...p, positions: new Set(), count: 0, prayer: 0, hadir: 0, telat: 0, absen: 0, duties: [] };
       p.positions.forEach(x => r.positions.add(x));
       if (prayer) r.prayer += w; else r.count += w;
-      const st = s.attendance?.[p.key];
+      const st = pfStatusOf(s, p.key);
       if (PF_STATUS[st]) r[st] += w;
       r.duties.push({ s, positions: p.positions, status: st, w });
       people.set(p.key, r);
@@ -78,7 +88,7 @@ function pfLoadMonths(mk) {
 
 function pfView() {
   const v = window.__pfView = window.__pfView || { mk: isoDate(new Date()).slice(0, 7), team: '' };
-  const allowed = [...(isRPM() ? ['all'] : []), ...pfLeadTeams().map(t => t.id), ...(pfMe() ? ['me'] : [])];
+  const allowed = [...(pfMe() ? ['me'] : []), ...(isRPM() ? ['all'] : []), ...pfLeadTeams().map(t => t.id)];
   if (!allowed.includes(v.team)) v.team = allowed[0] || '';
   return v;
 }
@@ -125,15 +135,15 @@ function pfTrendHtml(mk, positions, key) {
     </section>`;
 }
 
-function pfDutyListHtml(duties) {
-  return `<ul class="pf-duties">${duties.map(d => `<li><span><b>${pfDate(d.s.date)}</b><small>${escapeHtml(pfPlace(d.s))}${d.w > 1 ? ` (${d.w} ibadah)` : ''}</small></span><span>${escapeHtml(d.positions.join(', '))}<small>${PF_STATUS[d.status] || (d.s.date > isoDate(new Date()) ? 'Akan datang' : 'Kehadiran belum dicatat')}</small></span></li>`).join('')}</ul>`;
+function pfDutyListHtml(duties, mine) {
+  return `<ul class="pf-duties">${duties.map(d => `<li><span><b>${pfDate(d.s.date)}</b><small>${escapeHtml(pfPlace(d.s))}${d.w > 1 ? ` (${d.w} ibadah)` : ''}</small></span><span>${escapeHtml(d.positions.join(', '))}<small>${PF_STATUS[d.status] || (d.s.date > isoDate(new Date()) ? 'Akan datang' : mine ? 'Belum absen' : 'Kehadiran belum dicatat')}</small></span>${mine && !d.status && d.s.date <= isoDate(new Date()) ? `<button onclick="abOpenDate('${d.s.date}')" class="px-3.5 py-2 rounded-full bg-rpGold text-[#090C11] text-xs font-bold shrink-0">Isi absen</button>` : ''}</li>`).join('')}</ul>`;
 }
 
 function pfPendingAttendance(mk) {
   const today = isoDate(new Date());
   const positions = pfLeadTeams().flatMap(t => t.pos);
   return getServiceSchedules().filter(s => getScheduleMonthKey(s) === mk && s.date <= today)
-    .map(s => { const people = pfPeople(s, positions); return { s, n: people.length, open: people.filter(p => !PF_STATUS[s.attendance?.[p.key]]).length }; })
+    .map(s => { const people = pfPeople(s, positions); return { s, n: people.length, open: people.filter(p => !pfStatusOf(s, p.key)).length }; })
     .filter(x => x.n).sort((a, b) => b.s.date.localeCompare(a.s.date) || String(a.s.time).localeCompare(String(b.s.time)));
 }
 
@@ -148,7 +158,7 @@ function renderPerformanceTab() {
   const me = pfMe();
   const team = pfTeams().find(t => t.id === v.team);
   const st = pfMonthStats(v.mk, team?.pos);
-  const tabs = [...(isRPM() ? [['all', 'Semua tim']] : []), ...pfLeadTeams().map(t => [t.id, t.name]), ...(me ? [['me', 'Saya']] : [])];
+  const tabs = [...(me ? [['me', 'Saya']] : []), ...(isRPM() ? [['all', 'Semua tim']] : []), ...pfLeadTeams().map(t => [t.id, t.name])];
   const nav = (d, aria, path) => `<button onclick="pfGo({mk:'${shiftMonthKey(v.mk, d)}'})" aria-label="${aria}" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
   const head = `
     <section class="apple-card p-4 sm:p-5 space-y-4">
@@ -163,15 +173,14 @@ function renderPerformanceTab() {
 
   if (mine) {
     const r = st.rows.find(x => x.key === me.id) || { count: 0, prayer: 0, hadir: 0, telat: 0, absen: 0, positions: new Set(), duties: [] };
-    const att = pfAttendance(r);
-    return `<div class="pf space-y-4">${head}
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        ${pfTile('Pelayanan Anda', `${r.count}×`, `dari ${st.total} ibadah`)}${pfTile('Porsi pelayanan', pfPct(r.count, st.total), 'dari semua ibadah')}
-        ${pfTile('Ibadah doa', `${r.prayer}×`, `dari ${st.prayerTotal} ibadah doa`)}${pfTile('Kehadiran', att ? att.pct : '-', att ? `${r.telat ? `${r.telat} kali terlambat, ` : ''}${att.n} tercatat` : 'Belum ada catatan')}
-      </div>
-      <section class="apple-card p-4 sm:p-5"><h3 class="text-lg font-bold">Jadwal Anda ${label}</h3>${r.duties.length ? pfDutyListHtml(r.duties) : '<p class="text-sm opacity-75 mt-2">Anda belum dijadwalkan bulan ini.</p>'}</section>
-      ${abPerformanceHtml(v.mk, null, me.id)}
-      ${pfTrendHtml(v.mk, null, me.id)}${note}</div>`;
+    const ready = !!abState().months[v.mk], days = ready ? abPerson(me.id, v.mk).days.filter(d => d.main || d.slots.length) : [];
+    return `<div class="pf space-y-4">${head}${abMySummaryHtml(v.mk)}
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <section class="apple-card p-4 sm:p-5 min-w-0"><h3 class="text-lg font-bold">Jadwal pelayanan</h3>${r.duties.length ? pfDutyListHtml(r.duties, true) : '<p class="text-sm opacity-75 mt-2">Anda belum dijadwalkan bulan ini.</p>'}</section>
+        ${ready ? `<section class="apple-card p-4 sm:p-5 min-w-0"><h3 class="text-lg font-bold">Kehadiran di gereja</h3>${days.length ? `<ul class="pf-duties">${days.map(d => abDayHtml(d, true)).join('')}</ul>` : '<p class="text-sm opacity-75 mt-2">Belum ada ibadah yang berjalan bulan ini.</p>'}</section>
+        <section class="apple-card p-4 sm:p-5 min-w-0"><h3 class="text-lg font-bold">Contact</h3>${abMyContactHtml(me, abContactOf(me.id), abPerson(me.id, v.mk), true)}</section>` : ''}
+        ${pfTrendHtml(v.mk, null, me.id)}
+      </div>${note}</div>`;
   }
 
   const sum = st.rows.reduce((t, r) => ({ hadir: t.hadir + r.hadir, telat: t.telat + r.telat, absen: t.absen + r.absen }), { hadir: 0, telat: 0, absen: 0 });
@@ -233,7 +242,7 @@ function openAttendanceModal(schId) {
     <div class="flex flex-wrap items-center justify-between gap-2"><p><b>${pfDate(sch.date)}</b>, ${escapeHtml(pfPlace(sch))}</p>
       <button type="button" onclick="document.querySelectorAll('.pf-att').forEach(f=>{if(!f.querySelector(':checked'))f.querySelector('[value=hadir]').checked=true})" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Sisanya hadir</button></div>
     <div>${people.map((p, i) => `<fieldset class="pf-att" data-key="${escapeHtml(p.key)}"><legend class="sr-only">Kehadiran ${escapeHtml(p.name)}</legend><span class="pf-who">${getMemberAvatarHtml(p.name, 'w-8 h-8 text-xs')}<span class="min-w-0"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.positions.join(', '))}</small></span></span>
-      <span class="pf-opts">${Object.entries(PF_STATUS).map(([k, t]) => `<label><input type="radio" name="att${i}" value="${k}" ${sch.attendance?.[p.key] === k ? 'checked' : ''} /><span>${t}</span></label>`).join('')}</span></fieldset>`).join('')}</div>
+      <span class="pf-opts">${Object.entries(PF_STATUS).map(([k, t]) => `<label><input type="radio" name="att${i}" value="${k}" ${pfStatusOf(sch, p.key) === k ? 'checked' : ''} /><span>${t}</span></label>`).join('')}</span></fieldset>`).join('')}</div>
     <div class="flex justify-end gap-2 pt-3 border-t border-white/10"><button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button><button onclick="saveAttendance('${escapeJsArg(schId)}')" class="gold-pill-btn px-5 py-2.5 rounded-full text-xs font-bold">Simpan kehadiran</button></div></div>`);
 }
 
