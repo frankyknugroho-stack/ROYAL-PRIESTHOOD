@@ -8231,6 +8231,86 @@ function getTargetKeyButtonSemitoneOffset(baseKey, targetGridKey) {
   return ((targetIdx - baseIdx) % 12 + 12) % 12;
 }
 
+// ---- Overtone / modulasi -----------------------------------------------------
+// A setlist song may change key mid-song (e.g. C → D at the last chorus).
+// Stored per setlist song as modulations: [{ toKey: 'D', at: 'Chorus #terakhir' }].
+const RP_SECTION_LINE_RE = /^(?:\[([^\]]+)\]|((?:Intro|Verse|Bait|Pre-Chorus|Chorus|Reff|Refrein|Bridge|Interlude|Outro|Ending|Tag|Coda)(?:\s*\d*[A-Za-z]*)?):?)$/i;
+
+function getSongModulations(song) {
+  return (Array.isArray(song?.modulations) ? song.modulations : []).filter(m => m && String(m.toKey || '').trim());
+}
+
+function getModulationSemitones(fromKey, toKey) {
+  return ((normalizeKeyRoot(toKey).index - normalizeKeyRoot(fromKey).index) % 12 + 12) % 12;
+}
+
+function formatSongKeyLabel(song, arrow = ' → ') {
+  const base = song?.key || '-';
+  const mods = getSongModulations(song);
+  return mods.length ? [base, ...mods.map(m => m.toKey)].join(arrow) : base;
+}
+
+function normalizeSectionLabel(label) {
+  return String(label || '').toLowerCase().replace(/[\[\]:]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function parseModulationAt(at) {
+  const raw = String(at || '').trim();
+  const m = /^(.*?)\s*#\s*(\d+|terakhir|akhir|last)\s*$/i.exec(raw);
+  return {
+    label: normalizeSectionLabel(m ? m[1] : raw),
+    occ: m ? (/^\d+$/.test(m[2]) ? parseInt(m[2], 10) : 'last') : 1
+  };
+}
+
+// Every section header in the lyrics, with its occurrence number (Chorus #1, #2, ...).
+function getLyricsSections(lyricsText) {
+  const lines = decodeHtmlTextEntities(lyricsText || '').split(/\r?\n/);
+  const counts = {};
+  const sections = [];
+  lines.forEach((line, lineIdx) => {
+    const sm = RP_SECTION_LINE_RE.exec(line.trim());
+    if (!sm) return;
+    const label = (sm[1] || sm[2] || '').trim();
+    const norm = normalizeSectionLabel(label);
+    counts[norm] = (counts[norm] || 0) + 1;
+    sections.push({ label, norm, occ: counts[norm], lineIdx });
+  });
+  sections.forEach(sec => { sec.total = counts[sec.norm]; });
+  return sections;
+}
+
+// Map each modulation to the lyrics line where it starts (or -1 when not found).
+function resolveModulationLines(lyricsText, modulations) {
+  const sections = getLyricsSections(lyricsText);
+  return (modulations || []).map(mod => {
+    const { label, occ } = parseModulationAt(mod.at);
+    const hit = label && sections.find(sec => sec.norm === label && (occ === 'last' ? sec.occ === sec.total : sec.occ === occ));
+    return { ...mod, lineIdx: hit ? hit.lineIdx : -1 };
+  });
+}
+
+function buildModulationAtOptions(lyricsText) {
+  const opts = [];
+  getLyricsSections(lyricsText).forEach(sec => {
+    opts.push(`${sec.label} #${sec.occ}`);
+    if (sec.total > 1 && sec.occ === sec.total) opts.push(`${sec.label} #terakhir`);
+  });
+  return [...new Set(opts)];
+}
+
+function buildModulationKeyOptionsHtml(fromKey, selected) {
+  const sel = String(selected || '').trim();
+  let html = '';
+  for (let step = 1; step <= 11; step++) {
+    const name = getEffectiveKeyName(fromKey || 'C', step);
+    const label = step <= 6 ? `${name} (naik ${step})` : `${name} (turun ${12 - step})`;
+    html += `<option value="${escapeHtml(name)}" ${sel && normalizeKeyRoot(sel).index === normalizeKeyRoot(name).index ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+  }
+  if (sel && !html.includes('selected')) html = `<option value="${escapeHtml(sel)}" selected>${escapeHtml(sel)}</option>` + html;
+  return html;
+}
+
 function transposeChordToken(token, semitones = 0, targetKeyName = 'C', numberNotation = false, baseKeyIdx = 0) {
   const m = RP_CHORD_TOKEN_RE.exec(String(token || '').trim());
   if (!m) return token;
@@ -8442,17 +8522,28 @@ function normalizeAllSongTextData(state) {
   return state;
 }
 
-function formatSongLyricsAndChordsHtml(lyricsText, baseKey, prefs) {
+function formatSongLyricsAndChordsHtml(lyricsText, baseKey, prefs, opts = {}) {
   const { semitones = 0, showChords = true, showLyrics = true, numberNotation = false } = prefs || {};
   const raw = decodeHtmlTextEntities(lyricsText || '');
   if (!raw.trim()) return '<div class="text-xs opacity-50 italic">Lirik / chord belum ditambahkan.</div>';
 
   const baseKeyIdx = normalizeKeyRoot(baseKey).index;
-  const targetKey = getEffectiveKeyName(baseKey, semitones);
-  const sectionLineRe = /^(?:\[([^\]]+)\]|((?:Intro|Verse|Bait|Pre-Chorus|Chorus|Reff|Refrein|Bridge|Interlude|Outro|Ending|Tag|Coda)(?:\s*\d*[A-Za-z]*)?):?)$/i;
+  let targetKey = getEffectiveKeyName(baseKey, semitones);
+  let curSemis = semitones;
+  const sectionLineRe = RP_SECTION_LINE_RE;
 
   const lines = raw.split(/\r?\n/);
   const blocks = [];
+
+  // Overtone / modulasi: from the matched section onward, chords shift to the new key.
+  const shownKeyName = (k) => semitones === 0 ? k : getEffectiveKeyName(k, semitones);
+  const mods = resolveModulationLines(raw, getSongModulations({ modulations: opts.modulations }));
+  const modsByLine = {};
+  mods.forEach(m => { if (m.lineIdx >= 0) modsByLine[m.lineIdx] = m; });
+  const unplaced = mods.filter(m => m.lineIdx < 0);
+  if (unplaced.length) {
+    blocks.push(`<div class="mb-2 px-3 py-1.5 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/30 text-fuchsia-200 text-[11px] font-bold">⤴ Overtone: ${unplaced.map(m => `ke Key ${escapeHtml(shownKeyName(m.toKey))}${m.at ? ` di ${escapeHtml(m.at)}` : ''}`).join(' • ')}</div>`);
+  }
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -8460,6 +8551,13 @@ function formatSongLyricsAndChordsHtml(lyricsText, baseKey, prefs) {
     if (!trimmed) {
       blocks.push('<div class="h-2"></div>');
       continue;
+    }
+
+    if (modsByLine[i]) {
+      const mod = modsByLine[i];
+      curSemis = semitones + getModulationSemitones(baseKey, mod.toKey);
+      targetKey = getEffectiveKeyName(baseKey, curSemis);
+      blocks.push(`<div class="pt-2 pb-0.5"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-fuchsia-600/85 text-white text-[11px] font-extrabold tracking-wide shadow-sm">⤴ Overtone → Key ${escapeHtml(shownKeyName(mod.toKey))}</span></div>`);
     }
 
     const secMatch = sectionLineRe.exec(trimmed);
@@ -8471,8 +8569,8 @@ function formatSongLyricsAndChordsHtml(lyricsText, baseKey, prefs) {
 
     if (isChordOnlyLine(line)) {
       if (!showChords) continue;
-      const transposed = (semitones !== 0 || numberNotation)
-        ? transposeChordLinePreservingSpacing(line, semitones, targetKey, numberNotation, baseKeyIdx)
+      const transposed = (curSemis !== 0 || numberNotation)
+        ? transposeChordLinePreservingSpacing(line, curSemis, targetKey, numberNotation, baseKeyIdx)
         : line;
       blocks.push(`<div class="font-mono font-bold text-rpGold text-[0.95em] whitespace-pre leading-snug tracking-tight overflow-x-auto no-scrollbar">${escapeHtml(transposed)}</div>`);
       continue;
@@ -8485,7 +8583,7 @@ function formatSongLyricsAndChordsHtml(lyricsText, baseKey, prefs) {
       const cTok = inner.trim();
       if (!RP_CHORD_TOKEN_RE.test(cTok)) return full;
       if (!showChords) return '';
-      const tr = transposeChordToken(cTok, semitones, targetKey, numberNotation, baseKeyIdx);
+      const tr = transposeChordToken(cTok, curSemis, targetKey, numberNotation, baseKeyIdx);
       return `<span class="inline-block px-1 mx-0.5 rounded bg-rpGold/15 text-rpGold font-mono font-bold text-[0.88em]">${escapeHtml(tr)}</span>`;
     });
 
@@ -8839,6 +8937,9 @@ function applyTransposedKeyToSetlistSong(viewId, schId, songId) {
       }).join('\n');
     }
     song.key = nextKey;
+    if (getSongModulations(song).length) {
+      song.modulations = getSongModulations(song).map(m => ({ ...m, toKey: getEffectiveKeyName(m.toKey, p.semitones) }));
+    }
     const { actor, nowStr } = formatSongAuditStamp();
     trackAuditEvent('setlist', 'Simpan transpose key lagu', `${song.title || ''} (${nextKey})`);
     song.modifiedBy = actor;
@@ -8869,9 +8970,11 @@ function openSongPresenterModal(viewId, schId, songId) {
   const baseKey = song.key || 'C';
   const effKey = getEffectiveKeyName(baseKey, prefs.semitones);
   const customRef = `presenter:${schId || ''}:${songId || ''}`;
-  const lyricsHtml = formatSongLyricsAndChordsHtml(song.lyrics || '', baseKey, prefs);
+  const lyricsHtml = formatSongLyricsAndChordsHtml(song.lyrics || '', baseKey, prefs, { modulations: schId ? song.modulations : [] });
+  const presenterMods = schId ? getSongModulations(song) : [];
+  const presenterKeyLabel = [effKey, ...presenterMods.map(m => prefs.semitones ? getEffectiveKeyName(m.toKey, prefs.semitones) : m.toKey)].join(' → ');
 
-  openModal(`🖥️ Presenter View — ${song.title} (Key: ${effKey})`, `
+  openModal(`🖥️ Presenter View — ${song.title} (Key: ${presenterKeyLabel})`, `
     <div class="space-y-4">
       ${renderSongTransposeToolbarHtml(viewId, baseKey, { schId, songId, editable: false, onRefreshExpr: customRef })}
       <div class="p-5 sm:p-7 rounded-2xl bg-black/50 border border-white/10 max-h-[65vh] overflow-y-auto ${prefs.splitCols ? 'md:columns-2 md:gap-8' : ''}" style="font-size: ${Math.round((prefs.lyricScale || 1) * 16)}px;">
@@ -9059,7 +9162,9 @@ function renderSetlistTab() {
     const effKey = getEffectiveKeyName(baseKey, prefs.semitones);
     const baseChords = typeof getSongChords === 'function' ? getSongChords(song) : (song.chords || '');
     const effChords = baseChords ? transposeInlineTextOrProgression(baseChords, baseKey, prefs) : '';
-    const lyricsRenderedHtml = formatSongLyricsAndChordsHtml(song.lyrics || '', baseKey, prefs);
+    const lyricsRenderedHtml = formatSongLyricsAndChordsHtml(song.lyrics || '', baseKey, prefs, { modulations: song.modulations });
+    const songMods = getSongModulations(song);
+    const effModKeys = songMods.map(m => prefs.semitones ? getEffectiveKeyName(m.toKey, prefs.semitones) : m.toKey);
 
     const commentsHtml = (song.comments || []).map((c, cIdx) => {
       const canDelCmt = isRPM()
@@ -9086,6 +9191,7 @@ function renderSetlistTab() {
             <div class="basis-full sm:basis-0 sm:flex-1 min-w-0 flex flex-col justify-center gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rpGold text-black leading-none whitespace-nowrap" title="Nada dasar: ${escapeHtml(effKey)}"><span class="text-[10px] font-bold tracking-wider">KEY</span><span class="text-lg font-black leading-none">${escapeHtml(effKey)}</span></span>
+                ${songMods.length ? `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 leading-none whitespace-nowrap" title="Overtone / modulasi: ${escapeHtml(songMods.map((m, mi) => `Key ${effModKeys[mi]}${m.at ? ' di ' + m.at : ''}`).join(', '))}"><span class="text-[10px] font-bold tracking-wider">OVERTONE</span>${effModKeys.map(k => `<span class="text-sm font-black">⤴ ${escapeHtml(k)}</span>`).join('')}</span>` : ''}
                 ${prefs.semitones !== 0 ? `<span class="text-[11px] opacity-75 whitespace-nowrap">Asli: <strong>${escapeHtml(baseKey)}</strong></span>` : ''}
                 <span class="px-2.5 py-1 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-bold uppercase whitespace-nowrap">${escapeHtml(song.segment || "Pujian")}</span>
                 <span class="text-xs opacity-75 whitespace-nowrap">Lead: <strong>${escapeHtml(song.leadBy || "-")}</strong></span>
@@ -9698,6 +9804,60 @@ function saveCustomSongToSetlist(schId) {
   if (newBankRec) ensureSpotifyPrimaryCover(newBankRec, () => syncSongBankMediaToSetlists(newBankRec));
 }
 
+function buildOvertoneRowHtml(fromKey, mod = {}, atOptionsId = 'edSongOvertoneAtOpts') {
+  return `
+    <div class="overtone-row grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2 items-center">
+      <select class="ot-key px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs">${buildModulationKeyOptionsHtml(fromKey, mod.toKey || getEffectiveKeyName(fromKey || 'C', 2))}</select>
+      <input type="text" class="ot-at px-3 py-1.5 rounded-xl bg-black/25 border border-white/15 text-xs" list="${atOptionsId}" value="${escapeHtml(mod.at || '')}" placeholder="Mulai di bagian… (mis. Chorus #terakhir)" />
+      <button type="button" onclick="this.closest('.overtone-row').remove()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-xs" title="Hapus overtone">✕</button>
+    </div>`;
+}
+
+function buildOvertoneEditorHtml(item) {
+  const mods = getSongModulations(item);
+  const atOpts = buildModulationAtOptions(item.lyrics || '');
+  return `
+    <div class="p-3.5 rounded-2xl bg-fuchsia-500/[0.07] border border-fuchsia-400/25 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <label class="text-xs font-bold text-fuchsia-200">⤴ Overtone / Modulasi (naik key di tengah lagu)</label>
+        <button type="button" onclick="addOvertoneRow()" class="text-[11px] text-fuchsia-200 font-bold hover:underline shrink-0">+ Tambah Overtone</button>
+      </div>
+      <datalist id="edSongOvertoneAtOpts">${atOpts.map(o => `<option value="${escapeHtml(o)}"></option>`).join('')}</datalist>
+      <div id="edSongOvertoneList" class="space-y-2">${mods.map((m, i) => buildOvertoneRowHtml(i === 0 ? item.key : mods[i - 1].toKey, m)).join('')}</div>
+      <p class="text-[10px] opacity-65">Pilih key tujuan & bagian lagu tempat overtone dimulai (misal <strong>Chorus #terakhir</strong> atau <strong>Chorus #3</strong>). Chord di lirik otomatis pindah ke key baru mulai bagian itu. Kosongkan bila tidak ada overtone.</p>
+    </div>`;
+}
+
+function addOvertoneRow() {
+  const list = document.getElementById('edSongOvertoneList');
+  if (!list) return;
+  const keys = [...list.querySelectorAll('.ot-key')].map(x => x.value);
+  const fromKey = keys.length ? keys[keys.length - 1] : (document.getElementById('edSongKey')?.value.trim() || 'C');
+  const atOpts = buildModulationAtOptions(document.getElementById('edSongLyrics')?.value || '');
+  const lastAt = atOpts.find(o => /#terakhir$/i.test(o)) || '';
+  list.insertAdjacentHTML('beforeend', buildOvertoneRowHtml(fromKey, { at: keys.length ? '' : lastAt }));
+}
+
+// Keep the "naik 1 / naik 2" labels relative to the key just before each overtone.
+function refreshOvertoneKeyOptions() {
+  let fromKey = document.getElementById('edSongKey')?.value.trim() || 'C';
+  document.querySelectorAll('#edSongOvertoneList .ot-key').forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = buildModulationKeyOptionsHtml(fromKey, cur);
+    fromKey = sel.value || fromKey;
+  });
+}
+
+function collectOvertoneRows() {
+  const out = [];
+  document.querySelectorAll('#edSongOvertoneList .overtone-row').forEach(row => {
+    const toKey = row.querySelector('.ot-key')?.value.trim() || '';
+    const at = decodeSongTextValue(row.querySelector('.ot-at')?.value.trim() || '');
+    if (toKey) out.push({ toKey, at });
+  });
+  return out;
+}
+
 function openEditSetlistSongModal(schId, itemId) {
   const sl = ensureSetlistRecord(schId);
   const item = (sl.songs || []).find(s => s.id === itemId);
@@ -9719,9 +9879,10 @@ function openEditSetlistSongModal(schId, itemId) {
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Key Sesi Ini</label>
-          <input id="edSongKey" type="text" value="${escapeHtml(item.key)}" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="edSongKey" type="text" value="${escapeHtml(item.key)}" onchange="refreshOvertoneKeyOptions()" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
       </div>
+      ${buildOvertoneEditorHtml(item)}
       <div>
         <label class="block text-xs font-semibold mb-1">Nuansa</label>
         <input id="edSongNuance" type="text" value="${escapeHtml(item.nuance || '')}" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15" />
@@ -9762,6 +9923,7 @@ function saveEditedSetlistSong(schId, itemId) {
   item.chords = d(document.getElementById('edSongChords')?.value.trim() || '');
   item.purpose = d(document.getElementById('edSongPurpose').value.trim());
   item.lyrics = d(document.getElementById('edSongLyrics').value);
+  item.modulations = collectOvertoneRows();
   Object.assign(item, collectExtendedSongMetadataValues('edSong'), collectSongMediaValues('edSong'));
   const { actor, nowStr } = formatSongAuditStamp();
   trackAuditEvent('setlist', 'Edit lagu di Setlist', item.title || '');
@@ -10323,7 +10485,7 @@ function buildSetlistShareText(schId, mode = 'full') {
       const chords = getSongChords(s);
       const vers = getSongVersions(s);
       txt += `${i + 1}. *${s.title}* [${s.segment || 'Pujian'}]\n`;
-      txt += `   🎹 Nada Dasar (Key): *${s.key || '-'}* | Lead: *${s.leadBy || '-'}*\n`;
+      txt += `   🎹 Nada Dasar (Key): *${formatSongKeyLabel(s)}* | Lead: *${s.leadBy || '-'}*\n`;
       if (chords) txt += `   🎼 Kunci / Chord: ${chords}\n`;
       txt += `   Nuansa: ${s.nuance || '-'}\n`;
       txt += `   Tujuan: ${s.purpose || '-'}\n`;
@@ -10340,7 +10502,7 @@ function buildSetlistShareText(schId, mode = 'full') {
       const vers = getSongVersions(s);
       txt += `━━━━━━━━━━━━━━━━━━\n`;
       txt += `*${i + 1}. ${s.title.toUpperCase()}* [${s.segment || 'Pujian'}]\n`;
-      txt += `• *Nada Dasar (Key):* *${s.key || '-'}*\n`;
+      txt += `• *Nada Dasar (Key):* *${formatSongKeyLabel(s)}*\n`;
       txt += `• *Lead Vocal:* ${s.leadBy || '-'}\n`;
       txt += `• *Nuansa:* ${s.nuance || '-'}\n`;
       txt += `• *Tujuan:* ${s.purpose || '-'}\n`;
@@ -10495,7 +10657,7 @@ async function buildSetlistPdf(schId, mode = 'full') {
   }
 
   songs.forEach((s, i) => {
-    const key = pdfSafeText(s.key || '-');
+    const key = pdfSafeText(formatSongKeyLabel(s, ' -> '));
     font(13, 'bold');
     const badgeW = Math.max(15, doc.getTextWidth(key) + 6);
     const titleLines = doc.splitTextToSize(`${i + 1}. ${pdfSafeText(s.title)}`, colW - badgeW - 4);
@@ -10795,7 +10957,7 @@ function buildSoundBriefingText(schId) {
   } else {
     sl.songs.forEach((s, idx) => {
       txt += `${idx + 1}. *${s.title}* [${s.segment || 'P&W'}]\n`;
-      txt += `   • Nada Dasar (Key): *${s.key || '-'}*\n`;
+      txt += `   • Nada Dasar (Key): *${formatSongKeyLabel(s)}*\n`;
       txt += `   • Lead Vocal Mic: *${s.leadBy || wls}*\n`;
       txt += `   • Karakter/Nuansa: ${s.nuance || '-'}\n`;
       const vers = getSongVersions(s);
@@ -10917,7 +11079,7 @@ function buildTeamBriefingText(schId) {
 
   txt += `🎵 *RINGKASAN LAGU IBADAH:*\n`;
   (sl.songs || []).forEach((s, idx) => {
-    txt += `${idx + 1}. *${s.title}* [Key: ${s.key}] — Lead: ${s.leadBy}\n`;
+    txt += `${idx + 1}. *${s.title}* [Key: ${formatSongKeyLabel(s)}] — Lead: ${s.leadBy}\n`;
   });
   if (sl.youtubePlaylist) {
     txt += `▶️ *YouTube Playlist Setlist:* ${sl.youtubePlaylist}\n`;
@@ -11918,7 +12080,7 @@ function importSetlistIntoRundown(schId) {
           time: `09.${String(5 + idx * 7).padStart(2, '0')}-09.${String(5 + (idx + 1) * 7).padStart(2, '0')}`,
           duration: '6-8m',
           segment: `P&W: ${song.segment || 'Pujian'} — ${song.title}`,
-          detail: `Key: ${song.key || '-'} • Lead: ${song.leadBy || wls} • Nuansa: ${song.nuance || '-'} • Tujuan: ${song.purpose || '-'}`,
+          detail: `Key: ${formatSongKeyLabel(song)} • Lead: ${song.leadBy || wls} • Nuansa: ${song.nuance || '-'} • Tujuan: ${song.purpose || '-'}`,
           equipment: 'Sound system, instruments, monitors, LED screen, ProPresenter',
           location: 'Main Hall',
           pic: `${song.leadBy || wls}, ${mds}, PW Team`,
@@ -14131,7 +14293,9 @@ const RP_GUIDE_SECTIONS = [
     targetTab: 'team',
     targetLabel: 'Buka RP TEAM',
     steps: [
-      '<strong>Sign in Google:</strong> Klik tombol <em>Sign in with Google</em> dan pilih alamat Gmail yang sudah didaftarkan admin RPM di Cloud Whitelist.',
+      '<strong>Sign in Google (Desktop &amp; Mobile/iPhone):</strong> Klik tombol <em>Sign in with Google</em> dan pilih alamat Gmail yang sudah didaftarkan admin RPM di Cloud Whitelist. <em>Khusus pengguna iPhone/HP yang membuka link dari WhatsApp:</em> jika layar Google tampil putih kosong, buka halaman lewat aplikasi <strong>Safari</strong> (ketuk <code>⋯ / Share → Buka di Safari</code> atau gunakan tombol <strong>📋 Salin Link untuk Dibuka di Safari</strong> pada popup login) dan pastikan <em>Settings → Safari → Block Pop-ups</em> dalam posisi OFF.',
+      '<strong>Tampilan Desktop vs Mobile (HP):</strong> Di <strong>Desktop</strong>, seluruh kontrol cepat (<code>A-/A+</code>, <code>📊 Tracing</code> khusus Super Admin, <code>🛡️ Whitelist</code> khusus RPM, <code>💡 Kirim Feedback</code>, dan tema <code>☀️/🌙</code>) tampil langsung di header atas. Di <strong>Mobile / HP</strong>, kontrol cepat dan navigasi lengkap tersimpan rapi di dalam menu <strong>☰</strong> di pojok kanan atas.',
+      '<strong>Kirim Feedback ke Super Admin:</strong> Punya saran fitur atau menemukan kendala? Di <strong>Desktop</strong> klik ikon <strong>💡</strong> di header kanan atas; di <strong>HP / Mobile</strong> buka menu <strong>☰ → 💡 Feedback</strong>. Pilih kategori, beri rating bintang, tulis pesan, dan kirim langsung ke Super Admin.',
       '<strong>Lengkapi Profil Awal & Foto Profil Bebas:</strong> Klik ikon profil di kanan atas (→ <strong>📷 Ganti Foto &amp; Edit Profil Pelayanan</strong>) atau tombol <strong>Edit</strong> di tab <strong>RP TEAM</strong> untuk mengisi data dan mengunggah foto profil Anda sendiri (auto-crop <code>320×320 px</code> WebP <code>&lt; 45 KB</code> ke Cloud R2, tidak tertimpa saat login Google). Anda juga tetap bisa memilih foto akun Google atau inisial nama.',
       '<strong>Mode Terang / Gelap & Ukuran Huruf:</strong> Klik ikon <strong>☀️ / 🌙</strong> di pojok kanan atas untuk mengganti Dark/Light Mode, dan tekan <strong>A- / A+</strong> untuk memperkecil/memperbesar ukuran huruf. Pada layar HP/tablet, menu utama otomatis tersusun rapi anti-tumpuk.',
       '<strong>Slide Show Banner & Tombol CS WA Geser Bebas:</strong> Slide banner di bagian atas otomatis terkompresi (<em>WebP/JPEG</em> hingga <code>1440×540 px</code>) agar ringan saat dibuka. Ikon hijau <strong>CS Pelayanan</strong> di kanan bawah kini berukuran ringkas (<em>compact</em>) dan bisa <strong>digeser/drag bebas</strong> ke mana saja jika terasa menutupi tombol Edit/Hapus (posisi otomatis tersimpan).'
@@ -14144,7 +14308,7 @@ const RP_GUIDE_SECTIONS = [
     targetTab: 'schedule',
     targetLabel: 'Buka SCHEDULE',
     steps: [
-      '<strong>Cek Jadwal Cabang:</strong> Filter jadwal berdasarkan cabang (Putat, Ciputra World, GLX, Manukan, Krian, Mojokerto, Kuta Bali, Doa Selasa/Sabtu) lalu klik <strong>Setlist</strong> untuk membuka materi ibadah sesi tersebut.',
+      '<strong>Cek Jadwal Cabang &amp; Kalender Tugas Saya:</strong> Filter jadwal berdasarkan cabang (Putat, Ciputra World, GLX, Manukan, Krian, Mojokerto, Kuta Bali, Doa Selasa/Sabtu) atau lihat penanda tanggal pelayanan Anda di kalender bulanan, lalu klik <strong>Setlist</strong> untuk membuka materi ibadah sesi tersebut.',
       '<strong>Pengajuan Tukar Jadwal:</strong> Klik <strong>Tukar</strong> pada kartu jadwal atau tombol <strong>Ajukan Tukar Jadwal</strong>, pilih pengganti dan alasannya. Pengajuan dapat disalin/kirim ke WA Group atau dibatalkan lewat <strong>Batalkan / Hapus</strong>. RPM memverifikasi lewat <strong>Setujui / Tolak</strong>.',
       '<strong>Khusus RPM:</strong> Gunakan <strong>⚡ Smart Calendar Generator</strong> untuk membuat jadwal 1 bulan sekaligus lengkap dengan hari besar gerejawi, <strong>+ Jadwal / Sesi Baru</strong> untuk sesi tambahan, <strong>Edit Formasi</strong> untuk mengganti pelayan, dan <strong>Hapus</strong> jika sesi dibatalkan.',
       '<strong>📦 Arsip Bulan:</strong> Klik tombol <strong>📦 Arsip Bulan</strong> untuk melihat daftar bulan aktif & arsip di Cloudflare R2. RPM dapat mengarsipkan bulan lama agar loading aplikasi tetap cepat, sementara anggota tetap bisa klik <strong>👁️ Muat & Lihat</strong> kapan pun diperlukan.'
@@ -14160,7 +14324,8 @@ const RP_GUIDE_SECTIONS = [
       '<strong>Edifikasi & Ayat YouVersion:</strong> Baca subtema, sikap hati, dan ayat pendukung mingguan. Setiap pil ayat (mis. <em>Roma 3:23</em>) bisa langsung diklik untuk membuka pasal lengkapnya di <strong>YouVersion Alkitab (TB)</strong>.',
       '<strong>Impor Otomatis dari PsalmNote (psalmnote.com):</strong> Di form Tambah/Edit Lagu, tempelkan link lagu dari <code>psalmnote.com/song/...</code> lalu klik <strong>⚡ Ambil Chord & Data</strong> untuk mengisi otomatis <em>Title</em>, <em>Artist</em>, <em>Album</em>, <em>Cover Art</em>, <em>Song Type</em>, <em>Language</em>, <em>Key</em>, <em>Song Order</em>, <em>Keywords</em>, <em>Lirik + Chord</em>, serta link versi <em>YouTube / Spotify</em>.',
       '<strong>Live Transpose, Number Notation & Presenter View:</strong> Setiap lagu memiliki toolbar interaktif (<em>↑ Higher / ↓ Lower</em>, pilihan langsung grid nada <em>A–Ab</em>, toggle <em>Show chords</em> / <em>Show lyrics</em>, <em>Number notation</em> / Notasi Angka Nashville, <em>◫ Split</em> 2 kolom, zoom <em>A− / A+</em>, dan layar penuh <strong>🖥️ Presenter</strong>). WL/MD/RPM bisa menekan <strong>💾 Simpan Key</strong> untuk menyimpan kunci baru.',
-      '<strong>Keterangan Lagu (Sidebar Kanan) & Inline YouTube / Spotify Player:</strong> Di sebelah kanan lirik tampil info lengkap ala PsalmNote (<em>Cover, Tempo, Title, Artist, Album, Song type, Language, Song order, Keywords, Tujuan Lagu, Added/Modified by</em>). Di bawah lirik tersedia accordion 2 kolom <strong>YouTube</strong> & <strong>Spotify</strong> multi-versi yang bisa langsung diputar inline tanpa pindah tab (termasuk tombol <strong>▶ Putar di Sini</strong> untuk YouTube Playlist sesi).'
+      '<strong>Daftar Lagu Utama &amp; Info Ringkas (Toggle):</strong> Pada tab <strong>SETLIST</strong>, info pendukung (Edifikasi, Narasi, Dresscode) diringkas ke dalam tombol toggle agar daftar lagu langsung tampil paling atas baik di Desktop maupun HP.',
+      '<strong>Keterangan Lagu, Pilih Versi Utama &amp; Inline Media Player:</strong> Tampil info lengkap lagu (<em>Cover, Tempo, Title, Artist, Album, Song type, Language, Song order, Keywords, Tujuan Lagu, Added/Modified by</em>) serta accordion <strong>YouTube</strong> &amp; <strong>Spotify</strong> multi-versi yang bisa diputar langsung di dalam app. Anggota juga dapat memilih <strong>Versi Utama</strong> lagu (cover lagu otomatis mengikuti versi yang dipilih).'
     ]
   },
   {
@@ -14200,7 +14365,7 @@ const RP_GUIDE_SECTIONS = [
       '<strong>RABU (H-4) – Submit Setlist ke Media:</strong> Setlist final dikirim ke tim Media &amp; EO.',
       '<strong>KAMIS (H-3) – Latihan Persiapan:</strong> Hari khusus latihan persiapan bersama seluruh tim yang bertugas.',
       '<strong>Reminder Otomatis Terjadwal:</strong> Setiap tahap muncul di <strong>🔔 Reminder Aktif</strong> (tab <strong>SOP &amp; DEADLINE</strong>) mulai <strong>H-2 sebelum deadline</strong> hingga <strong>hari deadline</strong> (dan tetap tampil merah bila terlewat). Penerima: Submit → WL; Finalisasi → WL &amp; MD; Publish &amp; Media → RPM, Media, EO, WL &amp; MD; Latihan → seluruh tim bertugas.',
-      '<strong>Kirim WA Sekali Klik:</strong> Klik tombol hijau nama penerima — WhatsApp terbuka dengan pesan reminder yang sudah terisi (tanggal, sesi, WL/MD, tugas), tinggal tekan Kirim. Ada juga <strong>👥 Kirim ke Grup WA</strong> dan <strong>📋 Salin Pesan</strong>. Nomor diambil dari kolom <em>No HP / WA</em> di profil RP TEAM; kontak Media &amp; EO diatur RPM di halaman SOP.',
+      '<strong>Dikelompokkan per Ibadah &amp; Kirim WA Sekali Klik:</strong> Reminder aktif kini dikelompokkan jelas per <strong>📅 Tanggal &amp; 📍 Cabang Ibadah</strong> (lengkap dengan nama WL/MD dan tombol <em>🎵 Buka Setlist</em>). Klik <strong>📲 Kirim WA Per Orang</strong> untuk membuka daftar tombol hijau penerima — WhatsApp terbuka dengan pesan komunikatif yang sudah terisi otomatis, tinggal tekan Kirim. Tersedia juga <strong>👥 Kirim ke Grup WA</strong> dan <strong>📋 Salin Pesan</strong>.',
       '<strong>🤖 Kirim Otomatis (Fonnte):</strong> RPM dapat mengaktifkan kirim WA otomatis — tiap pagi ±07.00 WIB server mengirim 1 pesan ringkasan per penerima. Tersedia tombol <strong>👀 Pratinjau</strong>, <strong>🧪 Kirim Tes</strong>, dan <strong>🚀 Kirim Sekarang</strong>. Nomor WhatsApp wajib diisi setiap anggota saat melengkapi profil pertama kali.',
       '<strong>Tandai Selesai:</strong> Klik <strong>✓ Tandai Selesai</strong> pada tiap tahap (Submit/Finalisasi/Latihan oleh WL/MD bertugas atau RPM; Publish &amp; Media oleh RPM) agar reminder tahap itu berhenti. Status juga terlihat di kartu <strong>🔔 Status SOP Setlist</strong> pada tab SETLIST dan sebagai pengingat di Beranda bagi yang bertugas.'
     ]
@@ -14312,9 +14477,19 @@ const RP_APPS_FAQ_ITEMS = [
     a: 'Bisa. Pada kartu Prayer Wall yang Anda buat (atau bila Anda RPM), tersedia tombol <strong>Edit</strong>, <strong>Hapus</strong>, dan <strong>✅ Terjawab</strong>. Untuk komentar pada lagu Setlist, penulis komentar atau RPM dapat menghapusnya lewat tombol <strong>✕</strong> di sebelah kanan komentar.'
   },
   {
+    id: 'faq-iphone-login',
+    q: 'Kenapa saat login Google dari link WhatsApp di iPhone layarnya hanya putih kosong?',
+    a: 'Di iPhone, membuka link langsung dari dalam WhatsApp memakai browser internal yang sering membatasi popup login Google. Ketuk menu <strong>⋯ / Share → Buka di Safari</strong> (atau tekan tombol <strong>📋 Salin Link untuk Dibuka di Safari</strong> di popup login lalu tempel di aplikasi Safari), dan pastikan <em>Settings → Safari → Block Pop-ups</em> dalam keadaan <strong>OFF</strong>.'
+  },
+  {
+    id: 'faq-feedback-mobile-desktop',
+    q: 'Bagaimana cara mengirim saran, feedback, atau laporan error ke Super Admin dari HP maupun Laptop?',
+    a: 'Setelah login: di <strong>Laptop / Desktop</strong> klik ikon <strong>💡</strong> di pojok kanan atas header; di <strong>HP / Mobile</strong> buka menu <strong>☰</strong> di pojok kanan atas lalu pilih <strong>💡 Feedback</strong>. Pilih kategori, beri rating bintang, dan tulis pesan Anda — laporan langsung masuk ke dashboard Super Admin.'
+  },
+  {
     id: 'faq-display',
     q: 'Layar terasa silau/kurang kontras saat dipakai di tempat terang atau tulisannya terlalu kecil di HP, bagaimana mengaturnya?',
-    a: 'Klik ikon tema <strong>☀️ / 🌙</strong> di pojok kanan atas (atau di dalam menu garis tiga pada HP) untuk beralih antara Dark Mode dan Light Mode, serta tekan <strong>A- / A+</strong> untuk menyesuaikan ukuran huruf.'
+    a: 'Di <strong>Desktop</strong>, klik ikon tema <strong>☀️ / 🌙</strong> atau <strong>A- / A+</strong> di pojok kanan atas header. Di <strong>HP / Mobile</strong>, buka menu <strong>☰</strong> di pojok kanan atas untuk mengatur tema maupun <em>Ukuran Font</em>.'
   }
 ];
 
