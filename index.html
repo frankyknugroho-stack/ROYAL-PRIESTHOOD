@@ -36,10 +36,11 @@
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=6"></script>
+  <script src="assets/edifikasi.js?v=7"></script>
   <script src="assets/schedule-poster.js?v=2"></script>
   <link rel="stylesheet" href="assets/performance.css?v=1" />
   <script src="assets/performance.js?v=1"></script>
+  <script src="assets/dresscode.js?v=1"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -4310,6 +4311,10 @@ function initGoogleOAuth() {
             return;
           }
 
+          // Sesi yang diverifikasi server; bila gagal, login biasa tetap berjalan
+          await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: googleAccessToken }), signal: AbortSignal.timeout?.(6000) }).catch(() => {});
+          if (window.__dcGen?.code === 'LOGIN') { window.__dcGen = null; dcRender(); }
+
           let role = 'GENERAL';
           if (isMaster || isRpmConfigured) {
             role = 'RPM';
@@ -5603,6 +5608,7 @@ function signOutGoogle() {
     } catch(e) {}
   }
   googleAccessToken = null;
+  fetch('/api/session', { method: 'DELETE' }).catch(() => {});
   sessionStorage.removeItem('RP_GUEST_DISMISSED');
   clearPersistentAuthUser();
   APP_STATE.currentUser = {
@@ -6955,7 +6961,7 @@ function renderScheduleSessionBody(sch) {
     <div class="space-y-3 pt-1">
       <div class="space-y-1.5">${lines || '<p class="text-sm opacity-75">Belum ada tim yang diplot.</p>'}</div>
       ${sch.rehearsalNote ? `<p class="text-xs"><strong>Latihan:</strong> ${escapeHtml(sch.rehearsalNote)}</p>` : ''}
-      ${rpm && sch.dresscodePalette ? `<p class="text-xs"><strong>Dresscode:</strong> ${escapeHtml(sch.dresscodePalette)}</p>` : ''}
+      ${rpm && getScheduleDresscodePalette(sch) ? `<p class="text-xs"><strong>Dresscode:</strong> ${escapeHtml(getScheduleDresscodePalette(sch))}</p>` : ''}
       <div class="flex flex-wrap gap-1.5">
         ${btn(`openSetlistForSchedule('${id}')`, songs ? `Setlist (${songs} lagu)` : 'Setlist', 'bg-rpGold text-[#090C11]')}
         ${rpm ? btn(`openEditScheduleModal('${id}')`, 'Edit formasi') : ''}
@@ -9501,7 +9507,10 @@ function renderSetlistTab() {
               <div class="text-xs font-bold mt-1">${escapeHtml(ed.dresscode?.palette || 'Dresscode belum diisi')}</div>
               ${[ed.dresscode?.style, ed.dresscode?.note].filter(Boolean).map(t => `<div class="text-[11px] opacity-75 whitespace-pre-line mt-0.5">${escapeHtml(t)}</div>`).join('')}
             </div>
-            ${editable ? `<div class="pt-2"><button onclick="openEditEdifikasiSetlistModal('${sch.id}')" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold flex items-center gap-1.5"><span>✏️</span> <span>Edit & Upload Foto Dresscode</span></button></div>` : ""}
+            <div class="pt-2 flex flex-wrap gap-2">
+              <button onclick="openDresscodePoster('${escapeJsArg(sch.id)}')" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Gambar untuk WhatsApp</button>
+              ${editable ? `<button onclick="openEditEdifikasiSetlistModal('${sch.id}')" class="px-3.5 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold flex items-center gap-1.5"><span>✏️</span> <span>Edit & Upload Foto Dresscode</span></button>` : ""}
+            </div>
           </div>
         </div>
         <div ${slPanelAttrs(sch, 'edifikasi')}>${renderEdifikasiTeaserHtml(sch, ed, editable, { prayer: false })}</div>
