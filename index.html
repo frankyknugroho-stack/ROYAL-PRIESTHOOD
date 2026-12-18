@@ -34,16 +34,16 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=1"></script>
+  <script src="assets/i18n.js?v=2"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
-  <link rel="stylesheet" href="assets/performance.css?v=4" />
+  <link rel="stylesheet" href="assets/performance.css?v=5" />
   <script src="assets/performance.js?v=5"></script>
   <script src="assets/events.js?v=1"></script>
-  <script src="assets/absensi.js?v=5"></script>
-  <script src="assets/profile.js?v=1"></script>
+  <script src="assets/absensi.js?v=6"></script>
+  <script src="assets/profile.js?v=2"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <style>
     :root {
@@ -13196,18 +13196,21 @@ function renderMemberAvatarPickerHtml(prefix = 'mf', m = {}) {
   const googlePic = m.googlePicture || ((m.email && APP_STATE.currentUser?.email && m.email.toLowerCase() === APP_STATE.currentUser.email.toLowerCase() && !m.hasCustomAvatar && APP_STATE.currentUser?.photo && APP_STATE.currentUser.photo !== APP_ASSETS.FAVICON_LOGO) ? APP_STATE.currentUser.photo : '');
 
   return `
-    <div class="p-3.5 rounded-2xl bg-black/25 border border-white/15 flex flex-col sm:flex-row sm:items-center gap-3.5">
-      <img id="${prefix}AvatarPreview" src="${escapeHtml(currentAvatarUrl)}" alt="${escapeHtml(previewName)}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(previewName))}';" class="w-16 h-16 rounded-full object-cover border-2 border-rpGold/60 shadow shrink-0 self-center sm:self-auto" />
+    <div class="p-3.5 rounded-2xl bg-black/25 border border-white/15 flex flex-col sm:flex-row gap-4">
+      <img id="${prefix}AvatarPreview" src="${escapeHtml(currentAvatarUrl)}" alt="${escapeHtml(previewName)}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(previewName))}';" class="w-20 h-20 rounded-full object-cover border-2 border-rpGold/60 shadow shrink-0 self-center sm:self-start" />
       <div class="flex-1 min-w-0 space-y-2">
         <div>
-          <div class="text-xs font-bold text-rpGold">Foto Profil Tim</div>
-          <p class="text-[11px] opacity-70">Otomatis auto-crop <code>320×320 px</code> WebP (&lt; 45 KB) ke Cloud R2 — bebas ganti tanpa wajib pakai foto akun Google.</p>
+          <div class="text-sm font-bold text-rpGold">Foto Profil Tim</div>
+          <p class="text-sm mt-0.5">Pakai foto yang wajahnya terlihat jelas, supaya anggota lain mudah mengenali Anda.</p>
         </div>
+        ${pmPhotoGuideHtml()}
         <div class="flex flex-wrap items-center gap-1.5">
           <input id="${prefix}AvatarFileInput" type="file" accept="image/*" class="hidden" onchange="handleMemberAvatarUpload(this, '${escapeJsArg(prefix)}')" />
-          <button type="button" id="${prefix}AvatarUploadBtn" onclick="document.getElementById('${prefix}AvatarFileInput')?.click()" class="px-3 py-1.5 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-[11px] font-bold border border-rpGold/35 transition">📷 Upload Foto</button>
-          ${googlePic ? `<button type="button" onclick="setMemberFormGoogleAvatar('${escapeJsArg(prefix)}', '${escapeJsArg(googlePic)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold transition">Pakai Foto Google</button>` : ''}
-          <button type="button" onclick="resetMemberFormAvatarToInitials('${escapeJsArg(prefix)}')" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold opacity-80 transition">Inisial Nama</button>
+          ${pmIsPhone() ? `<input id="${prefix}AvatarSelfieInput" type="file" accept="image/*" capture="user" class="hidden" onchange="handleMemberAvatarUpload(this, '${escapeJsArg(prefix)}')" />
+          <button type="button" onclick="document.getElementById('${prefix}AvatarSelfieInput')?.click()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">Ambil selfie</button>` : ''}
+          <button type="button" id="${prefix}AvatarUploadBtn" onclick="document.getElementById('${prefix}AvatarFileInput')?.click()" class="px-4 py-2 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold border border-rpGold/35 transition">Upload foto</button>
+          ${googlePic ? `<button type="button" onclick="setMemberFormGoogleAvatar('${escapeJsArg(prefix)}', '${escapeJsArg(googlePic)}')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition">Pakai Foto Google</button>` : ''}
+          <button type="button" onclick="resetMemberFormAvatarToInitials('${escapeJsArg(prefix)}')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold opacity-80 transition">Inisial Nama</button>
         </div>
         <div id="${prefix}AvatarStatus" class="text-[11px] font-medium hidden"></div>
         <input id="${prefix}AvatarUrl" type="hidden" value="${escapeHtml(storedRawUrl)}" />
@@ -13334,14 +13337,14 @@ async function handleMemberAvatarUpload(input, prefix = 'mf') {
   const file = input.files[0];
   const btn = document.getElementById(prefix + 'AvatarUploadBtn');
   const statusEl = document.getElementById(prefix + 'AvatarStatus');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Mengompresi...'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Mengunggah…'; }
   if (statusEl) {
-    statusEl.textContent = 'Mengoptimasi ukuran foto (320×320 WebP) & mengunggah...';
-    statusEl.className = 'text-[11px] text-amber-300 font-medium';
+    statusEl.textContent = 'Mengunggah foto…';
+    statusEl.className = 'text-sm text-amber-300 font-medium';
     statusEl.classList.remove('hidden');
   }
   try {
-    const { url, dataUrl, width, height, isCloudUrl } = await compressAndUploadMediaFile(file, 'avatars', {
+    const { url } = await compressAndUploadMediaFile(file, 'avatars', {
       maxW: 320,
       maxH: 320,
       quality: 0.82,
@@ -13349,7 +13352,6 @@ async function handleMemberAvatarUpload(input, prefix = 'mf') {
       preferWebp: true,
       cropSquare: true
     });
-    const sizeKb = Math.max(1, Math.round(dataUrl.length * 0.75 / 1024));
     const valEl = document.getElementById(prefix + 'AvatarUrl');
     const modeEl = document.getElementById(prefix + 'AvatarMode');
     const prevEl = document.getElementById(prefix + 'AvatarPreview');
@@ -13357,20 +13359,19 @@ async function handleMemberAvatarUpload(input, prefix = 'mf') {
     if (modeEl) modeEl.value = 'custom';
     if (prevEl) prevEl.src = url;
     if (statusEl) {
-      statusEl.textContent = isCloudUrl
-        ? `✓ Foto profil siap (${width}×${height} px, ~${sizeKb} KB WebP • Cloud R2)`
-        : `✓ Foto profil terkompresi (${width}×${height} px, ~${sizeKb} KB)`;
-      statusEl.className = 'text-[11px] text-emerald-400 font-medium';
+      statusEl.textContent = '✓ Foto siap. Pastikan wajah Anda terlihat jelas, lalu simpan.';
+      statusEl.className = 'text-sm text-emerald-400 font-medium';
     }
-    showToast(`Foto profil berhasil dioptimasi (~${sizeKb} KB). Klik Simpan!`);
+    showToast('Foto siap. Jangan lupa simpan profilnya.');
   } catch (err) {
     if (statusEl) {
       statusEl.textContent = err.message || 'Gagal mengunggah foto profil.';
-      statusEl.className = 'text-[11px] text-rose-400 font-medium';
+      statusEl.className = 'text-sm text-rose-400 font-medium';
     }
     showToast(err.message || 'Gagal memuat foto profil.');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📷 Upload Foto'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Upload foto'; }
+    input.value = '';
   }
 }
 
@@ -13501,6 +13502,7 @@ function cancelMemberEditModal() {
 async function saveEditedMember(memberId) {
   let m = APP_STATE.teamMembers.find(x => x.id === memberId);
   if (!m) return;
+  if (pmPhotoBusy('mf')) return showToast('Tunggu sebentar, foto masih diunggah.');
   const vals = collectMemberFormValues();
   if (!vals.fullName || !vals.nickname) return showToast('Nama lengkap dan nama panggilan wajib diisi.');
   const nickErr = vals.nickname !== m.nickname && pmNicknameError(vals.nickname, m.id);

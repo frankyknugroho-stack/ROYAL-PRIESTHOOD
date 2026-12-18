@@ -7,7 +7,27 @@ const PM_INPUT = 'w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-whit
 const pmVal = id => document.getElementById(id)?.value?.trim() || '';
 const pmText = v => escapeHtml(v && v !== '-' ? v : '');
 const pmMember = id => (APP_STATE.teamMembers || []).find(m => m.id === id);
-const pmIncomplete = m => !!m && (!(m.profileVersion >= PM_VERSION) || !normalizeWaNumber(m.phone));
+const pmLeaderPhoneMissing = m => { const c = abState().contactsReady && abContactOf(m.id); return !!c && !c.leaderPhone; };
+// Data yang masih kurang, dipakai untuk menagih ulang dan ditulis di atas formulir
+function pmMissing(m) {
+  const st = abState(), p = st.profiles[m.id] || {}, auto = pmAuto(m), gone = [];
+  const need = (ok, label) => { if (!ok) gone.push(label); };
+  need((m.fullName || '').trim().length > 2, 'nama lengkap');
+  need(m.profileVersion >= PM_VERSION || !pmNicknameError((m.nickname || '').trim(), m.id), 'nama panggilan');
+  need(normalizeWaNumber(m.phone), 'nomor WhatsApp');
+  need(/^\d{4}-\d{2}-\d{2}$/.test(m.birthday || ''), 'tanggal lahir');
+  need(!auto && m.positions?.length, 'posisi');
+  need(!auto && m.branches?.length, 'cabang pelayanan');
+  if (st.contactsReady) {
+    need(abContactOf(m.id) || p.noContact, 'Contact');
+    need(!pmLeaderPhoneMissing(m), 'nomor ketua Contact');
+    need(p.address, 'alamat');
+    need(p.emergencyName && p.emergencyPhone, 'kontak terdekat');
+  } else if (!(m.profileVersion >= PM_VERSION)) gone.push('Contact', 'alamat', 'kontak terdekat');
+  return gone;
+}
+const pmAuto = m => /Cloud Whitelist/.test(m.notes || '') && !m.profileCompleted;
+const pmIncomplete = m => !!m && (!(m.profileVersion >= PM_VERSION) || pmMissing(m).length > 0);
 const pmNicknameLocked = m => !isRPM() && m?.profileVersion >= PM_VERSION;
 
 function pmField(id, label, value, { type = 'text', hint = '', ph = '', max = 120, extra = '' } = {}) {
@@ -16,6 +36,20 @@ function pmField(id, label, value, { type = 'text', hint = '', ph = '', max = 12
 function pmChecks(id, label, options, picked) {
   return `<fieldset data-field="${id}" class="text-sm"><legend class="font-bold mb-1.5">${label}</legend><div class="pf-opts" style="flex-wrap:wrap">${options.map(([v, t]) => `<label><input type="checkbox" name="${id}" value="${escapeHtml(v)}" ${picked.includes(v) ? 'checked' : ''} /><span>${escapeHtml(t)}</span></label>`).join('')}</div><em class="pm-err" role="alert"></em></fieldset>`;
 }
+
+// ----- Foto profil: contoh foto yang mudah dikenali -----
+const pmIsPhone = () => window.matchMedia('(pointer: coarse)').matches;
+const PM_FACE = (x, y, k, extra = '<path d="M-5-2h0M5-2h0" stroke-width="3.4"/><path d="M-5 5q5 4.500 10 0"/>') => `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke="#14181F" stroke-width="1.8" stroke-linecap="round"><path d="M-21 33c0-11 9-17 21-17s21 6 21 17z" fill="#5E7FB1" stroke="none"/><path d="M-5 9h10v9q-5 5-10 0z" fill="#D9A67C" stroke="none"/><ellipse cy="0" rx="13" ry="15" fill="#EDC09A" stroke="none"/><path d="M-14-1c-2-20 30-20 28 0-3-8-9-9-14-9s-11 1-14 9z" fill="#3A2E2A" stroke="none"/>${extra}</g>`;
+const PM_PHOTOS = [
+  [true, 'Wajah jelas, menghadap kamera', PM_FACE(32, 31, 1.15)],
+  [false, 'Terlalu jauh', PM_FACE(32, 42, .36)],
+  [false, 'Wajah tertutup', PM_FACE(32, 31, 1.15, '<path d="M-11-5h9v5q-4.500 3-9 0zM2-5h9v5q-4.500 3-9 0zM-2-4h4" fill="#14181F"/><path d="M-10 5q10-4 20 0l-2 7q-8 5-16 0z" fill="#E8EDF4" stroke="none"/>')],
+  [false, 'Foto ramai-ramai', PM_FACE(15, 33, .6) + PM_FACE(49, 33, .6) + PM_FACE(32, 35, .66)],
+];
+function pmPhotoGuideHtml() {
+  return `<ul class="pm-photos" aria-label="Contoh foto profil">${PM_PHOTOS.map(([ok, label, art], i) => `<li class="${ok ? 'is-ok' : ''}"><span class="pm-photo"><svg viewBox="0 0 64 64" aria-hidden="true"><clipPath id="pmClip${i}"><circle cx="32" cy="32" r="32"/></clipPath><g clip-path="url(#pmClip${i})"><rect width="64" height="64" fill="#C9D3E0"/>${art}</g></svg><b aria-hidden="true">${ok ? '✓' : '✕'}</b></span><span>${label}</span></li>`).join('')}</ul>`;
+}
+const pmPhotoBusy = prefix => !!document.getElementById(`${prefix}AvatarUploadBtn`)?.disabled;
 
 // ----- Nama panggilan: dipakai formasi di Schedule, jadi harus tetap dan tidak kembar -----
 function pmNicknameError(name, memberId) {
@@ -43,8 +77,9 @@ function pmPrivateHtml(m) {
   return `<div class="space-y-4">
     <h4 class="text-base font-bold">Contact (kelompok cell)</h4>
     <label class="block text-sm" data-field="pmContact"><span class="block font-bold mb-1.5">Nama Contact</span><select id="pmContact" onchange="pmContactChange()" class="${PM_INPUT}"><option value="">Pilih Contact</option>${list.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === pick ? 'selected' : ''}>${escapeHtml(c.name)}, ketua ${escapeHtml(c.leader)}</option>`).join('')}<option value="new">Contact saya belum ada di daftar</option><option value="none" ${pick === 'none' ? 'selected' : ''}>Belum ikut Contact</option></select><small id="pmContactInfo"></small><em class="pm-err" role="alert"></em></label>
+    <div id="pmLeaderBox" hidden>${pmField('pmLeaderPhone', 'Nomor WhatsApp ketua Contact', '', { type: 'tel', max: 20, ph: '08123456789', hint: 'Nomor ketua Contact ini belum ada di daftar' })}</div>
     <div id="pmNewContact" class="space-y-3 p-3.5 rounded-xl bg-white/[0.06]" hidden>
-      ${pmField('pmCName', 'Nama Contact', '', { max: 60, ph: 'Contoh: Agape' })}${pmField('pmCLeader', 'Ketua Contact', '', { max: 60 })}${pmField('pmCLocation', 'Lokasi Contact', '', { max: 160, ph: 'Alamat atau daerahnya' })}
+      ${pmField('pmCName', 'Nama Contact', '', { max: 60, ph: 'Contoh: Agape' })}${pmField('pmCLeader', 'Ketua Contact', '', { max: 60 })}${pmField('pmCPhone', 'Nomor WhatsApp ketua Contact', '', { type: 'tel', max: 20, ph: '08123456789' })}${pmField('pmCLocation', 'Lokasi Contact', '', { max: 160, ph: 'Alamat atau daerahnya' })}
       <label class="block text-sm" data-field="pmCDay"><span class="block font-bold mb-1.5">Hari rutin</span><select id="pmCDay" class="${PM_INPUT}"><option value="">Pilih hari</option>${AB_DAYS.map(d => `<option>${d}</option>`).join('')}</select><em class="pm-err" role="alert"></em></label></div>
     <h4 class="text-base font-bold pt-1">Alamat dan kontak terdekat</h4>
     <p class="text-sm opacity-80">Hanya terlihat oleh ${m.id === pfMe()?.id ? 'Anda' : 'orangnya'} dan RPM.</p>
@@ -54,6 +89,7 @@ function pmPrivateHtml(m) {
 function pmContactChange() {
   const v = pmVal('pmContact'), c = abContact(v);
   document.getElementById('pmNewContact').hidden = v !== 'new';
+  document.getElementById('pmLeaderBox').hidden = !c || !!c.leaderPhone;
   document.getElementById('pmContactInfo').textContent = c ? abContactInfo(c) : '';
 }
 function pmFillPrivate() {
@@ -61,6 +97,13 @@ function pmFillPrivate() {
   if (!m) return;
   el.innerHTML = pmPrivateHtml(m);
   if (abState().contactsReady) pmContactChange();
+  pmFillMissing(m);
+}
+function pmFillMissing(m) {
+  const el = document.getElementById('pmMissing'), gone = el ? pmMissing(m) : [];
+  if (!el) return;
+  el.hidden = !gone.length;
+  el.innerHTML = `<b>Masih kurang:</b> <span>${gone.join(', ')}</span>`;
 }
 // Anggota yang baru masuk mungkin belum sampai ke server, jadi dicoba beberapa kali
 async function pmCall(url, options) {
@@ -94,10 +137,17 @@ function pmReadPrivate(required, ownPhone) {
   const errors = {}, pick = pmVal('pmContact'), phone = pmVal('pmEPhone');
   const data = { address: pmVal('pmAddress'), emergencyName: pmVal('pmEName'), emergencyPhone: phone };
   if (pick === 'new') {
-    data.newContact = { name: pmVal('pmCName'), leader: pmVal('pmCLeader'), location: pmVal('pmCLocation'), day: pmVal('pmCDay') };
-    Object.entries({ pmCName: 'name', pmCLeader: 'leader', pmCLocation: 'location', pmCDay: 'day' }).forEach(([id, k]) => { if (!data.newContact[k]) errors[id] = 'Wajib diisi.'; });
+    data.newContact = { name: pmVal('pmCName'), leader: pmVal('pmCLeader'), leaderPhone: pmVal('pmCPhone'), location: pmVal('pmCLocation'), day: pmVal('pmCDay') };
+    Object.entries({ pmCName: 'name', pmCLeader: 'leader', pmCPhone: 'leaderPhone', pmCLocation: 'location', pmCDay: 'day' }).forEach(([id, k]) => { if (!data.newContact[k]) errors[id] = 'Wajib diisi.'; });
+    if (data.newContact.leaderPhone && !normalizeWaNumber(data.newContact.leaderPhone)) errors.pmCPhone = 'Nomor tidak valid. Contoh: 08123456789.';
   } else if (pick === 'none') data.noContact = true;
-  else if (pick) data.contactId = pick;
+  else if (pick) {
+    data.contactId = pick;
+    if (!abContact(pick)?.leaderPhone) {
+      data.leaderPhone = pmVal('pmLeaderPhone');
+      if (data.leaderPhone ? !normalizeWaNumber(data.leaderPhone) : required) errors.pmLeaderPhone = data.leaderPhone ? 'Nomor tidak valid. Contoh: 08123456789.' : 'Wajib diisi.';
+    }
+  }
   if (required) {
     if (!pick) errors.pmContact = 'Pilih Contact, atau pilih "Belum ikut Contact".';
     if (data.address.length < 8) errors.pmAddress = 'Tulis alamat lengkap.';
@@ -132,10 +182,12 @@ function dismissModal() {
 function openMandatoryProfileModal(member, { lock = false } = {}) {
   if (!member) return;
   if (!pmMember(member.id)) { APP_STATE.teamMembers.push({ role: 'GENERAL', nickname: '', fullName: '', ...member }); }
-  const m = pmMember(member.id), auto = /Cloud Whitelist/.test(m.notes || '') && !m.profileCompleted, locked = pmNicknameLocked(m);
+  const m = pmMember(member.id), auto = pmAuto(m), locked = pmNicknameLocked(m);
   const positions = (APP_STATE.servicePositions || []).map(p => [p, p]);
   openModal(pmIncomplete(m) ? 'Lengkapi profil Anda' : 'Profil pelayanan', `<div class="pf space-y-6">
-    <p class="text-sm opacity-85">${lock ? 'Isi semua data berikut sebelum melanjutkan.' : 'Semua data di bawah wajib diisi, kecuali bagian tambahan.'} Anda masuk sebagai ${escapeHtml(m.email || '')}.</p>
+    <p class="text-sm opacity-85">${lock ? 'Isi semua data berikut sebelum melanjutkan. Foto boleh menyusul.' : 'Semua data di bawah wajib diisi, kecuali foto dan bagian tambahan.'} Anda masuk sebagai ${escapeHtml(m.email || '')}.</p>
+    <p id="pmMissing" class="p-3.5 rounded-xl bg-white/[0.06] text-sm" hidden></p>
+    ${renderMemberAvatarPickerHtml('mand', m)}
     <section class="space-y-4"><h4 class="text-base font-bold">Data diri</h4>
       ${pmField('pmFullName', 'Nama lengkap', m.fullName, { max: 80 })}
       ${pmField('pmNickname', 'Nama panggilan', m.nickname, { max: 20, extra: locked ? 'disabled' : '' })}
@@ -145,7 +197,7 @@ function openMandatoryProfileModal(member, { lock = false } = {}) {
       ${pmChecks('pmPositions', 'Posisi, boleh lebih dari satu', positions, auto ? [] : m.positions || [])}
       ${pmChecks('pmBranches', 'Cabang pelayanan, boleh lebih dari satu', PM_BRANCHES, auto ? [] : m.branches || [])}</section>
     <section id="pmPrivate" data-id="${escapeHtml(m.id)}"></section>
-    <details class="text-sm"><summary class="cursor-pointer font-bold">Tambahan (boleh dilewati)</summary><div class="space-y-4 pt-4">${renderMemberAvatarPickerHtml('mand', m)}
+    <details class="text-sm"><summary class="cursor-pointer font-bold">Tambahan (boleh dilewati)</summary><div class="space-y-4 pt-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${pmField('pmSong', 'Lagu rohani favorit', m.favoriteSong)}${pmField('pmHobby', 'Hobi', m.hobby)}${pmField('pmIg', 'Instagram', m.instagram, { ph: '@username' })}${pmField('pmTiktok', 'TikTok', m.tiktok, { ph: '@username' })}</div>${pmField('pmNotes', 'Catatan', auto ? '' : m.notes, { max: 400 })}</div></details>
     <p id="pmError" role="alert" class="hidden p-3 rounded-xl bg-rose-500/20 text-sm font-semibold"></p>
     <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-white/10">
@@ -159,6 +211,7 @@ function openMandatoryProfileModal(member, { lock = false } = {}) {
 async function saveMandatoryProfile(memberId, btn) {
   const m = pmMember(memberId), ready = abState().contactsReady;
   if (!m) return showToast('Data Anda berubah di perangkat lain. Muat ulang halaman.');
+  if (pmPhotoBusy('mand')) return showToast('Tunggu sebentar, foto masih diunggah.');
   const picked = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(i => i.value);
   const nickname = pmNicknameLocked(m) ? m.nickname : pmVal('pmNickname').replace(/\s+/g, ' ');
   const v = { fullName: pmVal('pmFullName'), phone: pmVal('pmPhone'), birthday: pmVal('pmBirthday'), positions: picked('pmPositions'), branches: picked('pmBranches') };
@@ -216,6 +269,15 @@ function ensureMandatoryWaProfile() {
   window.__waProfilePrompted = true;
   openMandatoryProfileModal(m, { lock: pmRequired(m) });
 }
+
+// Aplikasi yang dibiarkan terbuka berjam-jam dianggap masuk lagi, jadi yang belum lengkap ditagih ulang
+let pmHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pmHiddenAt = Date.now(); return; }
+  if (!pmHiddenAt || Date.now() - pmHiddenAt < 4 * 3600e3 || document.getElementById('ezEditor')) return;
+  window.__waProfilePrompted = false;
+  ensureMandatoryWaProfile();
+});
 
 // ----- Rincian di RP TEAM: hanya pemilik dan RPM -----
 function pmDetailHtml(memberId) {
