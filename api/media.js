@@ -7,7 +7,7 @@
 import { readSessionEmail } from './_session.js';
 import { resolveAccess, WHITELIST_KEY } from './_access.js';
 
-const ALLOWED_FOLDERS = new Set(['banners', 'dresscode', 'avatars', 'edifikasi', 'general']);
+const ALLOWED_FOLDERS = new Set(['banners', 'dresscode', 'avatars', 'edifikasi', 'people', 'general']);
 const EXT_TO_MIME = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',

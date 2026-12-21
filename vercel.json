@@ -22,6 +22,10 @@
     {
       "source": "/api/points",
       "destination": "/api/announce?svc=points"
+    },
+    {
+      "source": "/api/people",
+      "destination": "/api/announce?svc=people"
     }
   ],
   "headers": [
