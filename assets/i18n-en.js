@@ -3128,4 +3128,10 @@ window.RP_EN = {
   "Gambar tersalin. Tempel (paste) sekali di WhatsApp.": "Image copied. Paste it once into WhatsApp.",
   "Gambar belum bisa disalin. Pakai Bagikan atau Unduh.": "The image couldn't be copied. Use Share or Download.",
   "Belum bisa membagikan. Pakai Unduh.": "Couldn't share. Use Download.",
+  "👥 Anggota RP TEAM": "👥 RP TEAM Members",
+  "Bagian RP TEAM": "RP TEAM sections",
+  "Masuk dengan Google untuk melihat daftar pembicara dan tim tambahan.": "Sign in with Google to see speakers and the additional team.",
+  "Anggota RP TEAM": "RP TEAM Members",
+  "Pembicara & Tim Tambahan": "Speakers & Additional Team",
+  "Pembicara & Tim": "Speakers & Team",
 };

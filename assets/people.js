@@ -43,37 +43,49 @@ async function pplLoad(force) {
   try {
     pplApply(await pplCall());
     if (APP_STATE.activeTab === 'rundown' && !(typeof isAppModalOpen === 'function' && isAppModalOpen())) renderCurrentView();
-    if (document.getElementById('pplDir')) pplRenderDir();
-  } catch (err) { s.error = err.message; if (document.getElementById('pplDir')) pplRenderDir(); }
+    pplRefreshPage();
+  } catch (err) { s.error = err.message; pplRefreshPage(); }
   finally { s.loading = false; }
 }
 
-// ----- Direktori -----
+// ----- Direktori: halaman tersendiri di tab RP TEAM (bagian "Pembicara & Tim Tambahan") -----
 function openPeopleDirectory(role) {
   if (typeof toggleMobileDrawer === 'function' && !document.getElementById('mobileDrawer')?.classList.contains('hidden')) toggleMobileDrawer();
+  if (typeof isAppModalOpen === 'function' && isAppModalOpen()) closeModal();
   window.__ppl.filter = role || window.__ppl.filter || 'all';
-  openModal('Pembicara, Hamba Tuhan & Tim Tambahan', `<div class="space-y-3 text-sm">
-    <p class="text-xs opacity-75">Daftar orang di luar RP TEAM untuk rundown dan briefing. ${pplCanManage() ? 'Anda dapat menambah dan mengubah data.' : 'Dikelola oleh RPM dan Service Coordinator.'}</p>
-    <div id="pplDir"></div></div>`);
-  pplRenderDir();
-  pplLoad(true);
+  setTeamSection('people');
+}
+function pplRefreshPage() {
+  if (document.getElementById('pplDir')) pplRenderDir();
+  const n = document.getElementById('pplTabCount');
+  if (n && window.__ppl.at) n.textContent = window.__ppl.list.length;
+}
+// Isi halaman direktori (dipanggil oleh renderTeamTab)
+function pplDirPageHtml() {
+  setTimeout(() => pplLoad(), 0);
+  return `<div class="space-y-3 text-sm">
+    <p class="text-xs sm:text-sm opacity-75">Daftar orang di luar RP TEAM untuk rundown dan briefing. ${pplCanManage() ? 'Anda dapat menambah dan mengubah data.' : 'Dikelola oleh RPM dan Service Coordinator.'}</p>
+    <div id="pplDir" class="space-y-3">${pplDirInnerHtml()}</div></div>`;
 }
 function pplRenderDir() {
   const box = document.getElementById('pplDir');
-  if (!box) return;
+  if (box) box.innerHTML = pplDirInnerHtml();
+}
+function pplDirInnerHtml() {
   const s = window.__ppl, q = pplNorm(s.q);
+  if (!APP_STATE.currentUser?.isLoggedIn) return '<p class="apple-card p-6 text-center text-xs opacity-75">Masuk dengan Google untuk melihat daftar pembicara dan tim tambahan.</p>';
   const tabs = [['all', 'Semua', s.list.length], ...Object.entries(PPL_ROLES).map(([k, v]) => [k, v, pplOf(k).length])];
   const rows = s.list.filter(p => (s.filter === 'all' || p.roles.includes(s.filter)) && (!q || pplNorm([pplLabel(p), p.church, p.city, p.position, p.topics].join(' ')).includes(q)));
-  box.innerHTML = `
+  return `
     <div class="flex flex-wrap items-center gap-2">
       <div class="flex gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Saring peran">${tabs.map(([k, v, n]) => `<button onclick="window.__ppl.filter='${k}';pplRenderDir()" aria-pressed="${s.filter === k}" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${s.filter === k ? 'bg-rpGold text-[#090C11]' : 'bg-white/10 hover:bg-white/20'}">${v} <span class="opacity-70">${n}</span></button>`).join('')}</div>
       ${pplCanManage() ? `<button onclick="openPersonForm('')" class="gold-pill-btn ml-auto px-4 py-2 rounded-full text-xs font-bold">+ Tambah</button>` : ''}
     </div>
     <input value="${escapeHtml(s.q)}" oninput="window.__ppl.q=this.value;clearTimeout(window.__pplT);window.__pplT=setTimeout(()=>{pplRenderDir();const i=document.querySelector('#pplDir input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" placeholder="🔍 Cari nama, gereja, kota, topik…" aria-label="Cari" class="${PPL_INPUT}" />
     ${s.loading && !s.at ? '<p class="opacity-70 py-4">Memuat daftar…</p>' : s.error && !s.at ? `<p class="p-3 rounded-xl bg-rose-500/15 text-rose-200">${escapeHtml(s.error)}</p>` : ''}
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto pr-1">${rows.map(p => `
-      <button onclick="openPersonDetail('${escapeJsArg(p.id)}')" class="text-left p-3 rounded-2xl bg-white/[0.05] hover:bg-white/10 border border-white/10 flex items-center gap-3">
-        ${pplPhoto(p)}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">${rows.map(p => `
+      <button onclick="openPersonDetail('${escapeJsArg(p.id)}')" class="apple-card text-left p-4 hover:bg-white/10 flex items-center gap-3">
+        ${pplPhoto(p, 'w-14 h-14')}
         <span class="min-w-0 flex-1"><b class="block truncate">${escapeHtml(pplLabel(p))}</b>
           <span class="block text-[11px] opacity-70 truncate">${escapeHtml([p.position, p.church, p.city].filter(Boolean).join(' • ') || '-')}</span>
           <span class="flex flex-wrap gap-1 mt-1">${pplStatusChip(p)}${p.roles.map(r => `<span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold">${PPL_ROLES[r]}</span>`).join('')}</span></span>
@@ -116,7 +128,7 @@ function openPersonDetail(id) {
     ${wa && window.__ppl.manage ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener" class="inline-flex px-4 py-2 rounded-full wa-green-btn text-xs font-bold">💬 Chat WhatsApp</a>` : ''}
     <div><h4 class="font-bold mb-2">Riwayat pelayanan di MDC</h4>${hist.length ? `<ul class="space-y-1.5">${hist.map(h => `<li class="p-2.5 rounded-xl bg-white/[0.05]"><b>${escapeHtml(h.label)}</b><span class="block text-xs opacity-75">${escapeHtml(h.roles.join(' • '))}</span></li>`).join('')}</ul>` : '<p class="text-xs opacity-70">Belum tercatat di rundown yang sudah dimuat.</p>'}</div>
     <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-white/10">
-      <button onclick="openPeopleDirectory()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">← Daftar</button>
+      <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Tutup</button>
       ${window.__ppl.manage ? `<button onclick="pplDelete('${escapeJsArg(p.id)}')" class="px-4 py-2 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold">Hapus</button><button onclick="openPersonForm('${escapeJsArg(p.id)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Edit</button>` : ''}
     </div></div>`);
 }
@@ -145,7 +157,7 @@ function openPersonForm(id) {
     <section class="space-y-3"><h4 class="font-bold">Kontak <span class="text-xs font-normal opacity-65">(hanya terlihat RPM & Service Coordinator)</span></h4>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${f('wa', 'WhatsApp', c.wa, 'inputmode="tel" maxlength="25" placeholder="08123456789"')}${f('email', 'Email', c.email, 'type="email" maxlength="100"')}${f('ig', 'Instagram', c.ig, 'maxlength="60" placeholder="@username"')}</div></section>
     <p id="ppl_err" class="hidden p-3 rounded-xl bg-rose-500/20 text-sm font-semibold" role="alert"></p>
-    <div class="flex justify-end gap-2 pt-3 border-t border-white/10"><button onclick="${id ? `openPersonDetail('${escapeJsArg(id)}')` : 'openPeopleDirectory()'}" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button><button id="ppl_save" onclick="pplSave('${escapeJsArg(id || '')}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan</button></div>
+    <div class="flex justify-end gap-2 pt-3 border-t border-white/10"><button onclick="${id ? `openPersonDetail('${escapeJsArg(id)}')` : 'closeModal()'}" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button><button id="ppl_save" onclick="pplSave('${escapeJsArg(id || '')}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan</button></div>
   </div>`);
 }
 async function pplUploadPhoto(input) {
@@ -177,7 +189,8 @@ async function pplSave(id) {
     pplApply(await pplCall({ op: 'save', person }));
     const saved = window.__ppl.list.find(p => (id ? p.id === id : p.name === person.name && p.updatedAt)) || null;
     showToast('Data tersimpan.');
-    if (saved) openPersonDetail(saved.id); else openPeopleDirectory();
+    pplRefreshPage();
+    if (saved) openPersonDetail(saved.id); else closeModal();
     if (APP_STATE.activeTab === 'rundown') renderCurrentView();
   } catch (e) { fail(e.message); btn.disabled = false; btn.textContent = 'Simpan'; }
 }
@@ -185,7 +198,7 @@ function pplDelete(id) {
   const p = pplFind(id);
   if (!p) return;
   openConfirmActionModal('Hapus dari daftar', `<strong data-no-i18n>${escapeHtml(pplLabel(p))}</strong><br>Hapus dari daftar? Riwayat di rundown tetap tersimpan sebagai nama.`, async () => {
-    try { pplApply(await pplCall({ op: 'delete', id })); showToast('Dihapus dari daftar.'); openPeopleDirectory(); }
+    try { pplApply(await pplCall({ op: 'delete', id })); showToast('Dihapus dari daftar.'); closeModal(); pplRefreshPage(); }
     catch (e) { showToast(e.message); }
   }, 'Ya, hapus', () => openPersonDetail(id));
 }
