@@ -259,7 +259,7 @@ async function abSaveDay(btn) {
   if (f.contact) body.contact = { status: f.contact, note: f.note }; else if (hadContact) body.contact = null;
   if (body.slots === undefined && body.contact === undefined) return showToast('Pilih ibadah yang dihadiri, atau centang tidak hadir.');
   if (!ready && !await abConfirm()) return;
-  if (await abSend(body, 'Absensi tersimpan.', btn)) { st.draft = null; renderCurrentView(); }
+  if (await abSend(body, 'Absensi tersimpan.', btn)) { st.draft = null; renderCurrentView(); if (typeof rpCelebrate === 'function') rpCelebrate('🙌'); }
   else if (document.getElementById('abError')?.textContent.startsWith('Masuk dengan Google')) { delete st.months[mk]; st.error = { code: 'LOGIN', message: '', at: Date.now() }; renderCurrentView(); showToast('Konfirmasi akun Google sekali lagi, lalu simpan.'); }
 }
 
