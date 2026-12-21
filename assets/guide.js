@@ -17,7 +17,8 @@ const RP_GUIDE_SECTIONS = [
     ["Alamat dan kontak terdekat bersifat pribadi.", "Hanya Anda dan RPM yang bisa melihatnya."]
   ] },
   { who: "all", icon: "🏠", title: "MY DASHBOARD: tugas dan undangan Anda", tab: "weekly", label: "Buka MY DASHBOARD", steps: [
-    ["Jadwal Tugas Anda", "menampilkan tanggal, tempat, posisi, formasi tim, dan jam latihan. Dari sini Anda bisa langsung membuka setlist untuk latihan."],
+    ["Pengumuman", "dari RPM tampil paling atas sampai Anda menekan Sudah saya baca."],
+    ["Jadwal Tugas Anda", "menampilkan tugas terdekat paling atas, lengkap dengan hitungan harinya, tempat, posisi, formasi tim, dan jam latihan. Tugas yang sudah lewat dilipat di bagian bawah."],
     ["Bagian Perjalanan saya", "merangkum pelayanan, ibadah, dan Contact Anda bulan ini. Pilih tanggal yang belum diisi untuk mengisi absensi."],
     ["Undangan event", "muncul bila Anda diundang ke acara tim di luar ibadah. Acaranya bisa disimpan ke Google Calendar."],
     ["Undangan baru", "langsung diberitahukan saat Anda membuka aplikasi. Untuk acara online, tekan tombol gabung untuk masuk ke meeting."]
@@ -29,7 +30,7 @@ const RP_GUIDE_SECTIONS = [
     ["Bulan lama", "bisa dibuka lewat Arsip bulan di menu Lainnya (untuk RPM: menu Kelola)."]
   ] },
   { who: "all", icon: "🎵", title: "SETLIST: latihan lagu", tab: "setlist", label: "Buka SETLIST", steps: [
-    ["Pilih jadwal ibadah dulu.", "Setlist terbuka pada ibadah terdekat, yang belum tentu ibadah tempat Anda bertugas."],
+    ["Ibadah Anda terbuka otomatis.", "Setlist dan rundown terbuka pada ibadah tempat Anda bertugas dalam dua minggu ke depan. Bila tidak ada, yang terbuka ibadah raya terdekat. Ganti lewat pilihan jadwal di atas."],
     ["Lihat Lirik & Chord", "membuka lirik, chord, dan pemutar YouTube atau Spotify. Anda bisa mengganti kunci, memakai notasi angka, atau membuka Presenter. Perubahan ini hanya untuk tampilan Anda."],
     ["Perhatikan tanda di kartu lagu.", "OVERTONE berarti naik kunci di tengah lagu, MEDLEY berarti disambung dengan lagu di dekatnya, dan HANYA berarti cuma bagian itu yang dinyanyikan."],
     ["Dresscode dan materi edifikasi", "ada di bagian atas halaman. Ayat yang ditampilkan bisa dibuka untuk dibaca lengkap."]
@@ -50,6 +51,11 @@ const RP_GUIDE_SECTIONS = [
     ["Hubungi langsung", "lewat ikon WhatsApp, Instagram, atau TikTok di kartu anggota."],
     ["Jadwal bulan ini", "tampil di setiap kartu. Kotak emas berarti bertugas, ungu berarti ibadah doa."],
     ["Pilih nama", "di RP TEAM atau di formasi jadwal untuk melihat profil dan daftar tugasnya bulan ini."]
+  ] },
+  { who: "all", icon: "📢", title: "PENGUMUMAN dari RPM", tab: "announce", label: "Buka PENGUMUMAN", steps: [
+    ["Pengumuman baru", "langsung diberitahukan saat Anda membuka aplikasi, dan jumlahnya tampil di menu PENGUMUMAN."],
+    ["Tekan Sudah saya baca", "setelah membaca, supaya RPM tahu kabarnya sudah sampai."],
+    ["Bagikan", "lewat Kirim ke WA atau Salin bila perlu diteruskan."]
   ] },
   { who: "all", icon: "🙏", title: "PRAYER WALL: pokok doa", tab: "prayer", label: "Buka PRAYER WALL", steps: [
     ["Ajukan Pokok Doa", "untuk menulis permohonan. Pilih anonim bila tidak ingin nama Anda terlihat."],
@@ -78,7 +84,8 @@ const RP_GUIDE_SECTIONS = [
     ["Cari dengan judul, artis, atau potongan lirik.", "Ejaan yang sedikit berbeda tetap ditemukan."],
     ["Lagu yang sudah ada akan dikenali.", "Saat menambah lagu, pilih Pakai lagu ini untuk melengkapi data lama, atau Simpan sebagai lagu terpisah bila memang berbeda."],
     ["Periksa lagu ganda", "muncul bila ada lagu yang tercatat dua kali. Pilih yang dipertahankan; riwayat dan link lagu satunya ikut dipindahkan. Penggabungan tidak bisa dibatalkan."],
-    ["Versi utama (★)", "menentukan cover lagu dan versi yang tampil pertama."]
+    ["Versi utama (★)", "menentukan cover lagu dan versi yang tampil pertama."],
+    ["Thumbnail atau Daftar.", "Pilih Thumbnail untuk kartu bergambar, atau Daftar untuk tampilan ringkas yang nyaman di HP. Pilihan ini tersimpan di perangkat Anda."]
   ] },
   { who: "wl", icon: "📖", title: "Edifikasi dan dresscode", tab: "setlist", label: "Buka SETLIST", steps: [
     ["Materi edifikasi", "dibuka dari bagian atas SETLIST. WL yang bertugas bisa mengisi atau mengubahnya lewat Edit."],
@@ -87,6 +94,7 @@ const RP_GUIDE_SECTIONS = [
   { who: "wl", icon: "⏱️", title: "SERVICE RUNDOWN", tab: "rundown", label: "Buka SERVICE RUNDOWN", steps: [
     ["Mulai dari setlist.", "Pilih Teruskan ke Service Rundown di SETLIST, atau Impor dari Setlist di halaman rundown."],
     ["Jam bergeser otomatis.", "Saat mengubah jam atau durasi satu segmen, centang pergeseran otomatis supaya segmen berikutnya menyesuaikan."],
+    ["Tampilan HP atau desktop.", "Tampilan HP menyusun tiap segmen sebagai kartu; tampilan desktop memakai tabel lengkap. Saat dicetak, rundown selalu memakai tabel."],
     ["Bagikan ke tim", "lewat Kirim Briefing WA, atau cetak dengan Print Rundown."]
   ] },
   { who: "wl", icon: "🔔", title: "SOP & DEADLINE setlist", tab: "sop", label: "Buka SOP & DEADLINE", steps: [
@@ -100,6 +108,12 @@ const RP_GUIDE_SECTIONS = [
     ["Bagikan undangan", "lewat Kirim undangan WA atau Salin undangan. Isinya sudah lengkap: waktu, tempat atau link, dan keterangan."],
     ["Edit formasi", "mengatur pelayan di setiap posisi. Permintaan tukar jadwal disetujui di bagian Tukar jadwal."]
   ] },
+  { who: "rpm", icon: "📢", title: "Membuat pengumuman", tab: "announce", label: "Buka PENGUMUMAN", steps: [
+    ["Buat pengumuman", "di tab PENGUMUMAN. Tulis judul dan isinya; format WA seperti *tebal* dan link bisa dipakai, gambar boleh ditambahkan."],
+    ["Pilih penerimanya.", "Seluruh tim, atau hanya posisi dan cabang tertentu. Tandai Penting, sematkan di MY DASHBOARD, atau atur tanggal berakhirnya."],
+    ["Kirim juga ke grup WA", "setelah terbit, supaya yang jarang membuka aplikasi tetap tahu."],
+    ["Lihat siapa yang sudah membaca", "lewat tombol Dibaca. Yang belum membaca bisa diingatkan lewat WA."]
+  ] },
   { who: "rpm", icon: "📤", title: "Materi edifikasi bulanan", tab: "schedule", label: "Buka SCHEDULE", steps: [
     ["Unggah materi", "menerima file Word (.docx) dan mengisi bagian-bagiannya otomatis. Periksa hasilnya, termasuk baris yang tidak masuk ke bagian mana pun, sebelum disimpan."],
     ["Status tiap minggu", "terlihat di Tema & edifikasi, misalnya Lengkap atau baru sebagian terisi."]
@@ -112,7 +126,7 @@ const RP_GUIDE_SECTIONS = [
   ] }
 ];
 const RP_GUIDE_GROUPS = [['all', 'Untuk semua anggota'], ['wl', 'Khusus WL / MD'], ['rpm', 'Khusus RPM']];
-const RP_GUIDE_NEWS = [["Undangan event online dan offline", "schedule"], ["Jadwal bulan ini di setiap anggota", "team"], ["Absensi dan Contact diisi sendiri", "absensi"], ["Profil lengkap dengan foto dan nomor ketua Contact", "team"], ["Catatan pelayanan tiap bulan", "performance"], ["Undangan event di luar ibadah", "weekly"], ["Gambar jadwal untuk WhatsApp", "schedule"], ["Overtone, medley, dan bagian lagu", "setlist"], ["Pencegahan lagu ganda", "songbank"]];
+const RP_GUIDE_NEWS = [["Pengumuman untuk tim", "announce"], ["Tampilan Song Bank dan Rundown", "songbank"], ["Undangan event online dan offline", "schedule"], ["Jadwal bulan ini di setiap anggota", "team"], ["Absensi dan Contact diisi sendiri", "absensi"], ["Profil lengkap dengan foto dan nomor ketua Contact", "team"], ["Catatan pelayanan tiap bulan", "performance"], ["Undangan event di luar ibadah", "weekly"], ["Gambar jadwal untuk WhatsApp", "schedule"], ["Overtone, medley, dan bagian lagu", "setlist"], ["Pencegahan lagu ganda", "songbank"]];
 
 const RP_APPS_FAQ_ITEMS = [
   {
