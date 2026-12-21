@@ -35,7 +35,7 @@ const RP_GUIDE_SECTIONS = [
     ["Perhatikan tanda di kartu lagu.", "OVERTONE berarti naik kunci di tengah lagu, MEDLEY berarti disambung dengan lagu di dekatnya, dan HANYA berarti cuma bagian itu yang dinyanyikan."],
     ["Dresscode dan materi edifikasi", "ada di bagian atas halaman. Ayat yang ditampilkan bisa dibuka untuk dibaca lengkap."]
   ] },
-  { who: "all", icon: "✅", title: "ABSENSI dan CONTACT", tab: "absensi", label: "Buka ABSENSI", steps: [
+  { who: "all", icon: "✅", title: "PRESENCE TRACKING dan CONTACT", tab: "absensi", label: "Buka PRESENCE TRACKING", steps: [
     ["Isi sendiri kehadiran Anda.", "Pilih tanggal, lalu Beribadah atau Pelayanan pada ibadah yang Anda hadiri. Bila ibadah di tempat lain, tulis nama tempatnya. Anda juga bisa menandai tidak hadir."],
     ["Tanggal yang belum tiba", "belum bisa diisi. Absensi dibuka mulai hari itu."],
     ["Contact adalah kelompok cell Anda.", "Pilih dari daftar. Bila belum ada, tambahkan nama, ketua, nomor WhatsApp ketua, lokasi, dan hari rutinnya."],
@@ -52,8 +52,8 @@ const RP_GUIDE_SECTIONS = [
     ["Jadwal bulan ini", "tampil di setiap kartu. Kotak emas berarti bertugas, ungu berarti ibadah doa."],
     ["Pilih nama", "di RP TEAM atau di formasi jadwal untuk melihat profil dan daftar tugasnya bulan ini."]
   ] },
-  { who: "all", icon: "📢", title: "PENGUMUMAN dari RPM", tab: "announce", label: "Buka PENGUMUMAN", steps: [
-    ["Pengumuman baru", "muncul sebagai pop-up di tengah layar saat Anda membuka aplikasi. Semua pengumuman bisa dibuka lagi lewat menu garis tiga (☰), lalu 📢 PENGUMUMAN."],
+  { who: "all", icon: "📢", title: "ANNOUNCEMENT dari RPM", tab: "announce", label: "Buka ANNOUNCEMENT", steps: [
+    ["Pengumuman baru", "muncul sebagai pop-up di tengah layar saat Anda membuka aplikasi. Semua pengumuman bisa dibuka lagi lewat menu garis tiga (☰), lalu 📢 ANNOUNCEMENT."],
     ["Tekan Sudah saya baca", "setelah membaca, supaya RPM tahu kabarnya sudah sampai. Nanti saja menunda sampai Anda membuka aplikasi lagi."],
     ["Bagikan", "lewat Kirim ke WA atau Salin bila perlu diteruskan."]
   ] },
@@ -108,8 +108,8 @@ const RP_GUIDE_SECTIONS = [
     ["Bagikan undangan", "lewat Kirim undangan WA atau Salin undangan. Isinya sudah lengkap: waktu, tempat atau link, dan keterangan."],
     ["Edit formasi", "mengatur pelayan di setiap posisi. Permintaan tukar jadwal disetujui di bagian Tukar jadwal."]
   ] },
-  { who: "rpm", icon: "📢", title: "Membuat pengumuman", tab: "announce", label: "Buka PENGUMUMAN", steps: [
-    ["Buat pengumuman", "lewat menu garis tiga (☰), lalu 📢 PENGUMUMAN. Tulis judul dan isinya; format WA seperti *tebal* dan link bisa dipakai, gambar boleh ditambahkan."],
+  { who: "rpm", icon: "📢", title: "Membuat pengumuman", tab: "announce", label: "Buka ANNOUNCEMENT", steps: [
+    ["Buat pengumuman", "lewat menu garis tiga (☰), lalu 📢 ANNOUNCEMENT. Tulis judul dan isinya; format WA seperti *tebal* dan link bisa dipakai, gambar boleh ditambahkan."],
     ["Pilih penerimanya.", "Seluruh tim, atau hanya posisi dan cabang tertentu. Tandai Penting, sematkan di MY DASHBOARD, atau atur tanggal berakhirnya."],
     ["Kirim juga ke grup WA", "setelah terbit, supaya yang jarang membuka aplikasi tetap tahu."],
     ["Lihat siapa yang sudah membaca", "lewat tombol Dibaca. Yang belum membaca bisa diingatkan lewat WA."]
@@ -121,7 +121,7 @@ const RP_GUIDE_SECTIONS = [
   { who: "rpm", icon: "🛡️", title: "Anggota, akses, dan data tim", tab: "team", label: "Buka RP TEAM", steps: [
     ["Beri akses lewat Whitelist.", "Daftarkan Gmail anggota baru lewat ikon 🛡️ supaya bisa masuk."],
     ["Cocokkan nama yang berbeda.", "Nama di formasi harus sama dengan nama panggilan di RP TEAM. Yang tidak cocok muncul di PERFORMANCE."],
-    ["Kelola daftar Contact", "di tab ABSENSI untuk merapikan kelompok yang tercatat dua kali."],
+    ["Kelola daftar Contact", "di tab PRESENCE TRACKING untuk merapikan kelompok yang tercatat dua kali."],
     ["Reminder WhatsApp otomatis", "diaktifkan di SOP & DEADLINE."]
   ] }
 ];
@@ -235,7 +235,7 @@ const RP_APPS_FAQ_ITEMS = [
     a: 'Di <strong>Desktop</strong>, klik ikon tema <strong>☀️ / 🌙</strong> atau <strong>A- / A+</strong> di pojok kanan atas header. Di <strong>HP / Mobile</strong>, buka menu <strong>☰</strong> di pojok kanan atas untuk mengatur tema maupun <em>Ukuran Font</em>.'
   },
   { id: "faq-forget-profile", q: "Kenapa formulir profil terus muncul setiap saya membuka aplikasi?", a: "Masih ada data yang kosong. Lihat tulisan \"Masih kurang\" di bagian atas formulir, isi bagian itu, lalu simpan. Setelah lengkap, formulirnya tidak muncul lagi." },
-  { id: "faq-absensi-late", q: "Saya lupa mengisi absensi minggu lalu. Masih bisa?", a: "Bisa. Buka tab ABSENSI, pilih tanggalnya di kalender, isi, lalu simpan. Tanggal yang belum diisi diberi garis putus-putus." },
+  { id: "faq-absensi-late", q: "Saya lupa mengisi absensi minggu lalu. Masih bisa?", a: "Bisa. Buka tab PRESENCE TRACKING, pilih tanggalnya di kalender, isi, lalu simpan. Tanggal yang belum diisi diberi garis putus-putus." },
   { id: "faq-absensi-lead", q: "Kenapa absensi saya berbeda dengan catatan ketua tim?", a: "Untuk ibadah saat Anda bertugas, catatan ketua tim yang dipakai. Bila ada yang keliru, sampaikan ke ketua tim Anda." },
   { id: "faq-contact-missing", q: "Contact saya tidak ada di daftar. Bagaimana?", a: "Pilih Tambah Contact baru, lalu isi nama, ketua, nomor WhatsApp ketua, lokasi, dan hari rutinnya. Anggota lain bisa langsung memilihnya. Data Contact bisa diubah oleh orang yang menambahkannya atau RPM." },
   { id: "faq-song-dup", q: "Saya mau menambah lagu, tetapi muncul pesan lagunya sudah ada. Bagaimana?", a: "Bila memang lagu yang sama, pilih Pakai lagu ini. Chord atau link yang Anda isi akan melengkapi data yang masih kosong. Bila judulnya sama tetapi lagunya berbeda, pilih Simpan sebagai lagu terpisah." },

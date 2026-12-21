@@ -167,7 +167,7 @@ function abNoticeHtml() {
 // Kartu bila data belum bisa ditampilkan; kosong bila sudah siap
 function abGateHtml(mk) {
   const st = abState();
-  if (!APP_STATE.currentUser?.isLoggedIn) return `<section class="apple-card p-6 text-center space-y-3"><h3 class="text-lg font-bold">Absensi</h3><p class="text-sm opacity-80">Masuk dengan Google untuk mengisi kehadiran Anda.</p><button onclick="triggerGoogleOAuthLogin()" class="gold-pill-btn ${AB_BTN}">Masuk dengan Google</button></section>`;
+  if (!APP_STATE.currentUser?.isLoggedIn) return `<section class="apple-card p-6 text-center space-y-3"><h3 class="text-lg font-bold">Presence Tracking</h3><p class="text-sm opacity-80">Masuk dengan Google untuk mengisi kehadiran Anda.</p><button onclick="triggerGoogleOAuthLogin()" class="gold-pill-btn ${AB_BTN}">Masuk dengan Google</button></section>`;
   abLoad(mk);
   if (st.months[mk]) return '';
   if (!st.error) return '<section class="apple-card p-6 text-center text-sm" role="status">Memuat absensi…</section>';
@@ -287,7 +287,7 @@ function renderAbsensiTab() {
   if (!st.date.startsWith(mk)) st.date = [...days.values()].filter(x => x.d.main && x.state === 'isi').map(x => x.d.date).sort().pop() || (today.startsWith(mk) ? today : `${mk}-01`);
   const filled = [...days.values()].filter(x => x.day.filled).map(x => x.day).sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="pf space-y-4">
-    <section class="apple-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Absensi ${escapeHtml(me.nickname || '')}</h2><p class="text-sm opacity-75 mt-1">${!ready ? 'Pilih tanggal, lalu isi kehadiran Anda' : r.unfilled ? `${r.unfilled} hari ibadah belum diisi` : r.total ? 'Semua hari ibadah sudah diisi' : 'Belum ada ibadah yang berjalan bulan ini'}</p></div>${abMonthNav(mk)}</section>
+    <section class="apple-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Presence Tracking <span class="font-semibold opacity-80" data-no-i18n>${escapeHtml(me.nickname || '')}</span></h2><p class="text-sm opacity-75 mt-1">${!ready ? 'Pilih tanggal, lalu isi kehadiran Anda' : r.unfilled ? `${r.unfilled} hari ibadah belum diisi` : r.total ? 'Semua hari ibadah sudah diisi' : 'Belum ada ibadah yang berjalan bulan ini'}</p></div>${abMonthNav(mk)}</section>
     ${ready ? '' : abNoticeHtml()}
     <div class="ab-layout">
       <section class="apple-card p-3 sm:p-5 min-w-0">${abCalendarHtml(mk, days, st.date, new Map(r.contact.map(x => [x.date, x])))}</section>
@@ -411,7 +411,7 @@ function abMemberContactHtml(memberId) {
   const mk = isoDate(new Date()).slice(0, 7), st = abState();
   if (!st.months[mk]) {
     abLoad(mk, () => { const el = document.getElementById('abMemberContact'); if (el?.dataset.id === memberId) el.innerHTML = abMemberContactHtml(memberId); });
-    return `<span class="opacity-60 block">Contact</span><strong>${st.error || !APP_STATE.currentUser?.isLoggedIn ? 'Buka tab ABSENSI sekali untuk menampilkan' : 'Memuat…'}</strong>`;
+    return `<span class="opacity-60 block">Contact</span><strong>${st.error || !APP_STATE.currentUser?.isLoggedIn ? 'Buka tab PRESENCE TRACKING sekali untuk menampilkan' : 'Memuat…'}</strong>`;
   }
   const c = abContactOf(memberId), can = pfMe()?.id === memberId;
   return `<span class="opacity-60 block">Contact</span><strong>${c ? `${escapeHtml(c.name)}</strong><span class="block">${escapeHtml(abContactInfo(c))}</span>${normalizeWaNumber(c.leaderPhone) ? `<a href="https://wa.me/${normalizeWaNumber(c.leaderPhone)}" target="_blank" rel="noopener" class="underline font-bold mt-1 mr-3 inline-block">WhatsApp ketua</a>` : ''}` : `${st.profiles[memberId]?.noContact ? 'Belum ikut Contact' : 'Belum diisi'}</strong>`}${can ? `<button onclick="abOpenPick('${escapeJsArg(memberId)}')" class="underline mt-1 font-bold">${c ? 'Ganti Contact' : 'Pilih Contact'}</button>` : ''}${pmDetailHtml(memberId)}`;

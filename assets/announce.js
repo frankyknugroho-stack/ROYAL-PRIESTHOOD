@@ -160,7 +160,7 @@ function anDashboardHtml() {
   if (!list.length) return '';
   return `<section class="space-y-3">
     <div class="flex items-center justify-between gap-2">
-      <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">📌 Pengumuman</h3>
+      <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">📌 Announcement</h3>
       <button onclick="navigateTo('announce')" class="text-xs text-rpGold font-bold hover:underline">Lihat semua &rarr;</button>
     </div>
     <div class="grid grid-cols-1 ${list.length > 1 ? 'lg:grid-cols-2' : ''} gap-3">${list.map(x => anCardHtml(x, true)).join('')}</div>
@@ -180,7 +180,7 @@ function renderAnnounceTab() {
   return `<div class="space-y-5 max-w-3xl mx-auto">
     <div class="apple-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
-        <div class="text-xs uppercase tracking-widest text-rpGold font-bold">Pengumuman</div>
+        <div class="text-xs uppercase tracking-widest text-rpGold font-bold">Announcement</div>
         <h2 class="text-xl sm:text-2xl font-bold mt-0.5">Kabar untuk tim Royal Priesthood</h2>
         <p class="text-xs sm:text-sm opacity-75 mt-1">${rpm ? 'Tulis pengumuman untuk seluruh tim, posisi, atau cabang tertentu. Anda bisa melihat siapa yang sudah membacanya.' : 'Pengumuman dari RPM. Tekan "Sudah saya baca" setelah membaca.'}</p>
       </div>
@@ -333,7 +333,7 @@ function anPopupHtml(list, idx) {
         <div class="flex items-center gap-2.5">
           <span class="w-11 h-11 rounded-full bg-rpGold/15 border border-rpGold/40 flex items-center justify-center text-xl" aria-hidden="true">📢</span>
           <div>
-            <div class="text-[11px] uppercase tracking-widest font-bold text-rpGold">Pengumuman baru${list.length > 1 ? ` <span class="opacity-80">${idx + 1}/${list.length}</span>` : ''}</div>
+            <div class="text-[11px] uppercase tracking-widest font-bold text-rpGold">New announcement${list.length > 1 ? ` <span class="opacity-80">${idx + 1}/${list.length}</span>` : ''}</div>
             <div class="text-[11px] opacity-70">${anDate(it.createdAt)}${it.createdByName ? ` • <span data-no-i18n>${escapeHtml(it.createdByName)}</span>` : ''}</div>
           </div>
         </div>
