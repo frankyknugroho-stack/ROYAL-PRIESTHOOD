@@ -2,6 +2,15 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.2.0', stage: 'release', date: '2026-12-22', title: ['Daftar Contact di RP TEAM', 'Contact list in RP TEAM'],
+    items: [
+      ['n', 'RP TEAM → Contact: daftar kelompok Contact dengan ketua, hari, lokasi, dan jumlah pelayan RP di tiap Contact', 'RP TEAM → Contact: list of Contact groups with leader, day, location and the number of RP servants in each'],
+      ['n', 'Ajakan ikut Contact, tombol WA ketua, Saya ikut Contact ini, dan Hubungi CS RP untuk dicarikan Contact yang cocok (lokasi, genre, usia)', 'Invitation to join a Contact, WA leader button, I\'m joining this Contact, and Contact CS RP to find a matching Contact (location, genre, age)'],
+      ['n', 'RPM melihat daftar pelayan yang belum ikut Contact', 'RPM sees which servants are not in a Contact yet'],
+      ['u', 'Setiap filter daftar menampilkan jumlah, termasuk Lagu Cepat / Lagu Lambat di SONG BANK', 'Every list filter shows a count, including Upbeat / Slow songs in the SONG BANK']
+    ]
+  },
+  {
     v: '1.1.4', stage: 'release', date: '2026-12-21', title: ['Role WL dan MD terpisah', 'Separate WL and MD roles'],
     items: [
       ['u', 'Hak akses Worship Leader (WL) dan Music Director (MD) kini dipilih terpisah; akun lama WL / MD otomatis tampil sesuai posisinya', 'Worship Leader (WL) and Music Director (MD) access are now chosen separately; existing WL / MD accounts show the role matching their position'],
