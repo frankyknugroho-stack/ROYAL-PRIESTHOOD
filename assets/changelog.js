@@ -2,6 +2,12 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.1.3', stage: 'release', date: '2026-12-21', title: ['Perbaikan tampilan Song Bank', 'Song Bank layout fix'],
+    items: [
+      ['f', 'Song Bank: tombol Thumbnail / List tidak lagi melebar menjadi bilah abu-abu sepanjang layar', 'Song Bank: the Thumbnail / List toggle no longer stretches into a full-width grey bar']
+    ]
+  },
+  {
     v: '1.1.2', stage: 'release', date: '2026-12-21', title: ['Direktori pembicara jadi halaman', 'Speaker directory as a page'],
     items: [
       ['u', 'Pembicara, Hamba Tuhan & Tim Tambahan kini menjadi tab tersendiri di RP TEAM, bukan pop-up', 'Speakers, Pastors & Additional Team is now its own tab in RP TEAM instead of a pop-up']
