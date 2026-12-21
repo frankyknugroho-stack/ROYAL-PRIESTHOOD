@@ -59,7 +59,7 @@ const RP_GUIDE_SECTIONS = [
   ] },
   { who: "all", icon: "🗓️", title: "Ketersediaan tugas bulan depan", tab: "weekly", label: "Buka MY DASHBOARD", steps: [
     ["Isi ketersediaan", "di MY DASHBOARD, atau lewat menu ☰ lalu 🗓️ AVAILABILITY. Tandai tiap tanggal ✓ Bisa atau ✕ Tidak bisa, lalu tekan Kirim ketersediaan."],
-    ["Isi sebelum bulannya mulai", "supaya RPM bisa menyusun jadwal dengan tepat. Bulan ini dan dua bulan berikutnya bisa diisi, dan isiannya bisa diubah kapan saja."],
+    ["Isi sebelum bulannya mulai", "supaya RPM bisa menyusun jadwal dengan tepat. Bulan ini sampai 6 bulan ke depan bisa diisi, dan isiannya bisa diubah kapan saja."],
     ["Tanggal yang Tidak bisa", "tidak dapat dipilih untuk Anda saat penyusunan formasi, dan tidak bisa dipakai sebagai pengganti saat tukar jadwal."],
     ["Catatan", "seperti luar kota atau hanya bisa sore hanya terlihat oleh RPM, Service Coordinator, dan ketua tim."]
   ] },
