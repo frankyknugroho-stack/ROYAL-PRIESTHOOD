@@ -77,7 +77,7 @@ function avSummary(mk, memberId) {
 }
 
 // ---- Formulir anggota ----
-function avOpenForm(mk, memberId) {
+function avOpenForm(mk, memberId, mode) {
   if (!APP_STATE.currentUser?.isLoggedIn) return showToast('Masuk dengan Google dulu.');
   mk = mk || avNextMonth();
   const me = pfMe();
@@ -85,7 +85,7 @@ function avOpenForm(mk, memberId) {
   if (!memberId) return showToast('Akun ini belum ada di RP TEAM. Minta RPM menambahkan email Anda.');
   avLoad(mk, false, () => {
     const e = avMonth(mk)?.entries?.[memberId];
-    window.__avDraft = { mk, memberId, days: { ...(e?.days || {}) }, note: e?.note || '' };
+    window.__avDraft = { mk, memberId, days: { ...(e?.days || {}) }, note: e?.note || '', mode: mode || (Object.values(e?.days || {}).includes('yes') ? 'no' : 'yes') };
     avRenderForm();
   });
 }
@@ -94,29 +94,67 @@ function avRenderForm() {
   if (!dr) return;
   const { mk, memberId } = dr, member = (APP_STATE.teamMembers || []).find(m => m.id === memberId);
   const cur = isoDate(new Date()).slice(0, 7), months = [cur, shiftMonthKey(cur, 1), shiftMonthKey(cur, 2)];
-  const dates = avDates(mk), today = isoDate(new Date());
+  const dates = avDates(mk), byDate = new Map(dates.map(d => [d.date, d])), today = isoDate(new Date());
   const other = memberId !== pfMe()?.id;
-  const st = (date, v) => dr.days[date] === v;
-  const rows = dates.map(({ date, labels, pray }) => {
+  const mode = dr.mode || 'yes';
+  const idx = months.indexOf(mk);
+
+  // Kalender bulan (Minggu di kiri, sama seperti kalender SCHEDULE)
+  const first = `${mk}-01`, lead = parseIsoDate(first).getDay();
+  const daysIn = new Date(+mk.slice(0, 4), +mk.slice(5, 7), 0).getDate();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<div class="av-cell av-blank" aria-hidden="true"></div>');
+  for (let n = 1; n <= daysIn; n++) {
+    const date = `${mk}-${String(n).padStart(2, '0')}`, d = byDate.get(date), v = dr.days[date];
+    if (!d) { cells.push(`<div class="av-cell av-off" aria-hidden="true"><span class="av-num">${n}</span></div>`); continue; }
     const past = date < today;
-    return `<div class="flex flex-wrap items-center justify-between gap-2 py-2.5 border-b border-white/[0.07] ${past ? 'opacity-45' : ''}">
-      <div class="min-w-0"><div class="font-bold text-sm">${avDayLabel(date)}</div><div class="text-[11px] opacity-70">${pray ? 'Doa • ' : ''}${escapeHtml(labels.join(' • '))}</div></div>
-      <div class="flex gap-1.5 shrink-0" role="group" aria-label="${avDayLabel(date)}">
-        <button type="button" ${past ? 'disabled' : ''} onclick="avSet('${date}','yes')" aria-pressed="${st(date, 'yes')}" class="px-3.5 py-1.5 rounded-full text-xs font-bold border ${st(date, 'yes') ? 'bg-emerald-500 text-black border-emerald-400' : 'bg-white/[0.06] border-white/10 hover:bg-white/10'}">✓ Bisa</button>
-        <button type="button" ${past ? 'disabled' : ''} onclick="avSet('${date}','no')" aria-pressed="${st(date, 'no')}" class="px-3.5 py-1.5 rounded-full text-xs font-bold border ${st(date, 'no') ? 'bg-rose-500 text-white border-rose-400' : 'bg-white/[0.06] border-white/10 hover:bg-white/10'}">✕ Tidak bisa</button>
-      </div>
-    </div>`;
-  }).join('');
-  const filled = Object.keys(dr.days).length;
+    const kind = d.pray ? 'Doa' : 'Ibadah';
+    const status = v === 'yes' ? 'Bisa' : v === 'no' ? 'Tidak bisa' : 'belum diisi';
+    cells.push(`<button type="button" ${past ? 'disabled' : ''} onclick="avTap('${date}')" title="${escapeHtml(d.labels.join(' • '))}"
+      aria-label="${avDayLabel(date)}: ${escapeHtml(d.labels.join(', '))}. ${status}" aria-pressed="${!!v}"
+      class="av-cell av-day ${v === 'yes' ? 'is-yes' : v === 'no' ? 'is-no' : ''} ${date === today ? 'is-today' : ''}">
+      <span class="av-num">${n}</span>
+      <span class="av-mark" aria-hidden="true">${v === 'yes' ? '✓' : v === 'no' ? '✕' : ''}</span>
+      <span class="av-kind">${kind}</span>
+    </button>`);
+  }
+  while (cells.length % 7) cells.push('<div class="av-cell av-blank" aria-hidden="true"></div>');
+
+  const filled = dates.filter(d => dr.days[d.date]).length;
+  const noDates = dates.filter(d => dr.days[d.date] === 'no').map(d => +d.date.slice(8));
+  const modeBtn = (v, label, on) => `<button type="button" onclick="avMode('${v}')" aria-pressed="${mode === v}" class="flex-1 px-3 py-2 rounded-full text-xs font-bold border ${mode === v ? on : 'bg-white/[0.06] border-white/10 hover:bg-white/10'}">${label}</button>`;
+  const arrow = (to, dir, label) => `<button type="button" ${to ? `onclick="avSwitchMonth('${to}')"` : 'disabled'} aria-label="${label}" class="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/10 disabled:opacity-30 font-bold">${dir}</button>`;
+
   openModal(other ? `Ketersediaan ${member?.nickname || ''}` : 'Ketersediaan tugas saya', `<div class="space-y-4 text-sm">
     <p class="opacity-80">${other ? 'Isikan sesuai kabar dari anggota ini.' : 'Beri tahu tanggal Anda bisa dan tidak bisa bertugas, supaya RPM bisa menyusun jadwal dengan tepat. Tanggal yang ditandai <b>Tidak bisa</b> tidak akan bisa dipilih untuk Anda saat penyusunan formasi.'}</p>
-    <div class="flex flex-wrap gap-2" role="group" aria-label="Pilih bulan">${months.map(m => `<button type="button" onclick="avSwitchMonth('${m}')" aria-pressed="${m === mk}" class="${AV_BTN} ${m === mk ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">${escapeHtml(formatMonthKeyLabel(m))}</button>`).join('')}</div>
-    ${dates.length ? `<div class="flex flex-wrap items-center gap-2">
+    <div class="flex items-center justify-between gap-2" role="group" aria-label="Pilih bulan">
+      ${arrow(months[idx - 1], '‹', 'Bulan sebelumnya')}
+      <div class="font-extrabold text-base">${escapeHtml(formatMonthKeyLabel(mk))}</div>
+      ${arrow(months[idx + 1], '›', 'Bulan berikutnya')}
+    </div>
+    ${dates.length ? `
+      <div>
+        <div class="text-[11px] font-semibold opacity-70 mb-1.5">Ketuk tanggal untuk menandai:</div>
+        <div class="flex gap-2" role="group" aria-label="Tandai sebagai">
+          ${modeBtn('yes', '✓ Bisa', 'bg-emerald-500 text-black border-emerald-400')}
+          ${modeBtn('no', '✕ Tidak bisa', 'bg-rose-500 text-white border-rose-400')}
+        </div>
+      </div>
+      <div class="av-cal">
+        <div class="av-week" aria-hidden="true">${RP_DAY_NAMES.map(d => `<span>${escapeHtml(d.slice(0, 3))}</span>`).join('')}</div>
+        <div class="av-grid">${cells.join('')}</div>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] opacity-80">
+        <span class="flex items-center gap-1"><i class="av-dot av-dot-open"></i>Ada jadwal</span>
+        <span class="flex items-center gap-1"><i class="av-dot av-dot-yes"></i>Bisa</span>
+        <span class="flex items-center gap-1"><i class="av-dot av-dot-no"></i>Tidak bisa</span>
+        <span class="ml-auto font-semibold">${filled} dari ${dates.length} tanggal diisi</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="avSetAll('yes')" class="${AV_BTN} bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200">✓ Semua bisa</button>
         <button type="button" onclick="avSetAll('')" class="${AV_BTN} bg-white/10 hover:bg-white/20">Kosongkan</button>
-        <span class="text-xs opacity-70 ml-auto">${filled} dari ${dates.length} tanggal diisi</span>
-      </div>
-      <div class="max-h-[46vh] overflow-y-auto pr-1">${rows}</div>` : `<p class="text-sm opacity-75">Belum ada jadwal ibadah di ${escapeHtml(formatMonthKeyLabel(mk))}.</p>`}
+        ${noDates.length ? `<span class="text-xs text-rose-200">Tidak bisa tanggal ${noDates.join(', ')}</span>` : ''}
+      </div>` : `<p class="text-sm opacity-75">Belum ada jadwal ibadah di ${escapeHtml(formatMonthKeyLabel(mk))}.</p>`}
     <div><label for="avNote" class="block text-xs font-semibold mb-1">Catatan untuk RPM (opsional)</label>
       <input id="avNote" maxlength="300" value="${escapeHtml(dr.note)}" oninput="window.__avDraft.note=this.value" placeholder="Contoh: luar kota 10–15, bisa sore saja" class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15">
       <p class="text-[11px] opacity-65 mt-1">Catatan hanya terlihat oleh RPM, Service Coordinator, dan ketua tim.</p></div>
@@ -124,17 +162,24 @@ function avRenderForm() {
     <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="${AV_BTN} bg-white/10 hover:bg-white/20">Batal</button><button id="avSaveBtn" type="button" onclick="avSave()" class="gold-pill-btn ${AV_BTN}">Kirim ketersediaan</button></div>
   </div>`);
 }
+// Ketuk tanggal: tandai sesuai pilihan "Tandai sebagai"; ketuk lagi untuk mengosongkan
+function avTap(date) {
+  avSet(date, window.__avDraft.mode || 'yes');
+  document.querySelector(`#modalBody [onclick="avTap('${date}')"]`)?.focus();
+}
+function avMode(v) { window.__avDraft.mode = v; avRenderKeep(); }
 function avSet(date, v) { const d = window.__avDraft.days; if (d[date] === v) delete d[date]; else d[date] = v; avRenderKeep(); }
 function avSetAll(v) {
   const dr = window.__avDraft, today = isoDate(new Date());
   avDates(dr.mk).filter(x => x.date >= today).forEach(({ date }) => { if (v) dr.days[date] = v; else delete dr.days[date]; });
+  if (v === 'yes') dr.mode = 'no';
   avRenderKeep();
 }
-function avSwitchMonth(mk) { const id = window.__avDraft.memberId; avOpenForm(mk, id); }
+function avSwitchMonth(mk) { const { memberId, mode } = window.__avDraft; avOpenForm(mk, memberId, mode); }
 function avRenderKeep() {
-  const box = document.querySelector('#modalBody .overflow-y-auto'), top = box ? box.scrollTop : 0;
+  const box = document.querySelector('#modalBody .overflow-y-auto') || document.getElementById('modalBody'), top = box ? box.scrollTop : 0;
   avRenderForm();
-  const b = document.querySelector('#modalBody .overflow-y-auto');
+  const b = document.querySelector('#modalBody .overflow-y-auto') || document.getElementById('modalBody');
   if (b) b.scrollTop = top;
 }
 async function avSave() {
