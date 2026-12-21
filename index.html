@@ -38,17 +38,17 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=18"></script>
+  <link rel="stylesheet" href="assets/edifikasi.css?v=5" />
+  <script src="assets/i18n.js?v=19"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=9"></script>
+  <script src="assets/edifikasi.js?v=10"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
   <link rel="stylesheet" href="assets/performance.css?v=5" />
   <script src="assets/performance.js?v=5"></script>
   <script src="assets/events.js?v=6"></script>
   <script src="assets/absensi.js?v=7"></script>
-  <script src="assets/profile.js?v=2"></script>
+  <script src="assets/profile.js?v=3"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
   <script src="assets/guide.js?v=9"></script>
@@ -56,7 +56,7 @@
   <script src="assets/announce.js?v=3"></script>
   <script src="assets/availability.js?v=4"></script>
   <script src="assets/pwa.js?v=2"></script>
-  <script src="assets/push.js?v=5"></script>
+  <script src="assets/push.js?v=6"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -422,6 +422,20 @@
         page-break-inside: avoid;
         margin-bottom: 10px;
       }
+      /* Rundown: padat & mendatar */
+      html.rd-print body { font-size: 9px !important; }
+      html.rd-print main, html.rd-print #mainContent { padding-top: 0 !important; }
+      html.rd-print .apple-card { padding: 6px 8px !important; border: 0 !important; }
+      html.rd-print .apple-card > .space-y-4 > * + *, html.rd-print .apple-card.space-y-4 > * + * { margin-top: 6px !important; }
+      html.rd-print h2 { font-size: 13px !important; margin: 0 !important; }
+      html.rd-print .rd-crew { display: grid !important; grid-template-columns: repeat(5, 1fr) !important; gap: 4px !important; }
+      html.rd-print .rd-crew > div { padding: 3px 6px !important; }
+      html.rd-print .rd-table { min-width: 0 !important; width: 100% !important; table-layout: auto; }
+      html.rd-print .rd-table th, html.rd-print .rd-table td { padding: 2px 4px !important; font-size: 8.5px !important; line-height: 1.25 !important; border-bottom: 1px solid #ddd !important; }
+      html.rd-print .rd-table tr { break-inside: avoid; }
+      html.rd-print .rd-table img { width: 12px !important; height: 12px !important; }
+      html.rd-print .rd-table td * { font-size: 8.5px !important; }
+      html.rd-print .rd-view-table { overflow: visible !important; }
     }
     .print-only-header { display: none; }
     /* Adaptive Header & Navigation for Dark and Light Mode */
@@ -2188,6 +2202,11 @@ function mergePrayerItem(bItem, lItem, cItem) {
   if (amened.length > 0) {
     out.amenedBy = amened;
     out.amens = Math.max(out.amens || 0, amened.length);
+  }
+  // Komentar dari beberapa orang sekaligus tidak saling menimpa
+  if (lItem?.comments || cItem?.comments) {
+    out.comments = mergeIdArrayThreeWay(bItem?.comments || null, lItem?.comments, cItem?.comments)
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
   }
   return out;
 }
@@ -7813,6 +7832,135 @@ function openSetlistForSchedule(schId) {
   navigateTo('setlist');
 }
 
+// ---- Histori pemakaian lagu ----
+// Sumber utamanya setlist jadwal: satu jadwal = satu baris, jadi tidak ada lagi baris ganda saat lagu
+// ditambah, dihapus, lalu ditambah lagi. Catatan lama (sebelum ada setlist) tetap ditampilkan.
+// RPM dapat mengoreksi WL / key atau menyembunyikan baris (disimpan di songBank[].usageEdits).
+const SU_MONTHS = { jan: 0, januari: 0, feb: 1, februari: 1, mar: 2, maret: 2, apr: 3, april: 3, mei: 4, may: 4, jun: 5, juni: 5, jul: 6, juli: 6, agu: 7, agt: 7, aug: 7, agustus: 7, sep: 8, september: 8, okt: 9, oct: 9, oktober: 9, nov: 10, november: 10, des: 11, dec: 11, desember: 11 };
+function suParseDateLabel(label) {
+  const m = String(label || '').toLowerCase().match(/(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})/);
+  if (!m || SU_MONTHS[m[2]] === undefined) return '';
+  return `${m[3]}-${String(SU_MONTHS[m[2]] + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
+const suNorm = s => String(s || '').trim().toLowerCase();
+const suJoin = list => [...new Set(list.map(x => String(x || '').trim()).filter(Boolean))].join(' / ');
+let __suCache = null;
+function songUsageIndex() {
+  const sig = `${Object.keys(APP_STATE.setlists || {}).length}|${(APP_STATE.schedules || []).length}|${window.__suDirty || 0}`;
+  if (__suCache && __suCache.sig === sig && Date.now() - __suCache.at < 1500) return __suCache.map;
+  const map = new Map();
+  const schedById = new Map((APP_STATE.schedules || []).map(s => [s.id, s]));
+  Object.entries(APP_STATE.setlists || {}).forEach(([schId, sl]) => {
+    const sch = schedById.get(schId);
+    if (!sch) return;
+    const bySong = new Map();
+    (sl?.songs || []).forEach(s => { if (s?.songId) (bySong.get(s.songId) || bySong.set(s.songId, []).get(s.songId)).push(s); });
+    bySong.forEach((rows, songId) => {
+      const list = map.get(songId) || map.set(songId, []).get(songId);
+      list.push({
+        id: 's:' + schId, schId, iso: sch.date || suParseDateLabel(sch.dateLabel), date: sch.dateLabel || sch.date || '',
+        branch: APP_STATE.branches?.find(b => b.id === sch.branchId)?.shortName || sch.branchId || '',
+        wl: suJoin(rows.map(r => r.leadBy)), keyUsed: suJoin(rows.map(r => r.key))
+      });
+    });
+  });
+  __suCache = { sig, at: Date.now(), map };
+  return map;
+}
+// Tanggal + cabang yang sudah punya setlist: catatan lama di slot ini diabaikan, setlist yang berlaku
+function songUsageCoveredSlots() {
+  const set = new Set();
+  (APP_STATE.schedules || []).forEach(sch => {
+    if (!APP_STATE.setlists?.[sch.id]) return;
+    const branch = APP_STATE.branches?.find(b => b.id === sch.branchId)?.shortName || sch.branchId || '';
+    set.add(`${sch.date || suParseDateLabel(sch.dateLabel)}|${suNorm(branch)}`);
+  });
+  return set;
+}
+function getSongUsage(sb, { includeHidden = false } = {}) {
+  if (!sb) return [];
+  const fromSetlists = songUsageIndex().get(sb.id) || [];
+  const taken = songUsageCoveredSlots();
+  // Catatan lama: dipakai hanya bila tanggal & cabangnya tidak ada di setlist; yang kembar digabung
+  const legacy = new Map();
+  (sb.usageHistory || []).forEach((h, i) => {
+    const iso = suParseDateLabel(h.date);
+    const k = `${iso || suNorm(h.date)}|${suNorm(h.branch)}`;
+    if (!h.manual && taken.has(k)) return;
+    const cur = legacy.get(k);
+    if (cur) { cur.wl = suJoin([cur.wl, h.wl]); cur.keyUsed = suJoin([cur.keyUsed, h.keyUsed]); return; }
+    legacy.set(k, { id: 'h:' + k, iso, date: h.date || '', branch: h.branch || '', wl: h.wl || '', keyUsed: h.keyUsed || '', manual: !!h.manual });
+  });
+  const edits = sb.usageEdits || {};
+  return [...fromSetlists, ...legacy.values()]
+    .map(e => { const ed = edits[e.id]; return ed ? { ...e, wl: ed.wl ?? e.wl, keyUsed: ed.keyUsed ?? e.keyUsed, hidden: !!ed.hidden, edited: true } : e; })
+    .filter(e => includeHidden || !e.hidden)
+    .sort((a, b) => String(b.iso || '').localeCompare(String(a.iso || '')));
+}
+function songUsagePillHtml(h, small) {
+  return `<span class="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 ${small ? 'text-[11px]' : 'text-xs'}"><strong>${escapeHtml(h.wl || '-')}</strong> • Key <strong>${escapeHtml(h.keyUsed || '-')}</strong> (${escapeHtml(h.date)}${h.branch ? ' • ' + escapeHtml(h.branch) : ''})</span>`;
+}
+
+// RPM: koreksi histori pemakaian satu lagu
+function openSongUsageEditor(songId) {
+  if (!isRPM()) return showToast('Hanya RPM yang dapat mengubah histori pemakaian.');
+  const sb = (APP_STATE.songBank || []).find(s => s.id === songId);
+  if (!sb) return;
+  const rows = getSongUsage(sb, { includeHidden: true });
+  const inp = 'px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs focus:border-rpGold focus:outline-none';
+  openModal(`Histori Pemakaian — ${sb.title}`, `<div class="space-y-3 text-xs sm:text-sm max-h-[78vh] overflow-y-auto pr-1">
+    <p class="text-xs opacity-75">Histori dibuat otomatis dari setlist setiap jadwal. Koreksi WL atau key di sini, atau sembunyikan baris yang keliru. Setlist jadwalnya tidak ikut berubah.</p>
+    <div class="space-y-2">${rows.length ? rows.map((h, i) => `
+      <div data-su-row="${i}" data-su-id="${escapeHtml(h.id)}" class="p-3 rounded-xl bg-white/[0.05] border border-white/10 space-y-2 ${h.hidden ? 'opacity-50' : ''}">
+        <div class="flex items-center justify-between gap-2"><div class="font-semibold">${escapeHtml(h.date)}${h.branch ? ' • ' + escapeHtml(h.branch) : ''}</div>
+          <span class="text-[10px] opacity-60">${h.schId ? 'Dari setlist' : 'Catatan lama'}</span></div>
+        <div class="grid grid-cols-2 sm:grid-cols-[1fr_7rem_auto] gap-2 items-center">
+          <input data-su-wl value="${escapeHtml(h.wl)}" placeholder="WL" aria-label="WL" class="${inp}" />
+          <input data-su-key value="${escapeHtml(h.keyUsed)}" placeholder="Key" aria-label="Key" class="${inp}" />
+          <label class="col-span-2 sm:col-span-1 flex items-center gap-2 text-xs"><input type="checkbox" data-su-hide ${h.hidden ? 'checked' : ''} /> Sembunyikan</label>
+        </div>
+      </div>`).join('') : '<p class="opacity-60">Belum ada histori pemakaian.</p>'}</div>
+    <details class="p-3 rounded-xl bg-white/[0.04] border border-white/10"><summary class="cursor-pointer font-semibold text-xs">+ Tambah catatan manual</summary>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <input id="suNewDate" type="date" aria-label="Tanggal" class="${inp}" />
+        <input id="suNewBranch" placeholder="Cabang" aria-label="Cabang" class="${inp}" />
+        <input id="suNewWl" placeholder="WL" aria-label="WL" class="${inp}" />
+        <input id="suNewKey" placeholder="Key" aria-label="Key" class="${inp}" />
+      </div></details>
+    <div class="flex justify-end gap-2 pt-2 border-t border-white/10">
+      <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
+      <button onclick="saveSongUsageEditor('${escapeJsArg(songId)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Simpan</button>
+    </div></div>`);
+}
+function saveSongUsageEditor(songId) {
+  if (!isRPM()) return;
+  const sb = (APP_STATE.songBank || []).find(s => s.id === songId);
+  if (!sb) return;
+  const before = new Map(getSongUsage(sb, { includeHidden: true }).map(h => [h.id, h]));
+  const edits = { ...(sb.usageEdits || {}) };
+  document.querySelectorAll('[data-su-row]').forEach(row => {
+    const id = row.dataset.suId, base = before.get(id);
+    if (!base) return;
+    const wl = row.querySelector('[data-su-wl]').value.trim(), keyUsed = row.querySelector('[data-su-key]').value.trim(), hidden = row.querySelector('[data-su-hide]').checked;
+    const orig = edits[id] ? { wl: base.wl, keyUsed: base.keyUsed } : base;
+    if (wl === orig.wl && keyUsed === orig.keyUsed && !hidden && !edits[id]) return;
+    edits[id] = { wl, keyUsed, ...(hidden ? { hidden: true } : {}) };
+  });
+  const nd = document.getElementById('suNewDate')?.value, nw = document.getElementById('suNewWl')?.value.trim();
+  if (nd && nw) {
+    const [y, m, d] = nd.split('-').map(Number);
+    const label = new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    sb.usageHistory = [...(sb.usageHistory || []), { date: label, branch: document.getElementById('suNewBranch').value.trim(), wl: nw, keyUsed: document.getElementById('suNewKey').value.trim(), manual: true }];
+  } else if (nd || nw) return showToast('Isi tanggal dan WL untuk catatan manual.');
+  sb.usageEdits = edits;
+  window.__suDirty = (window.__suDirty || 0) + 1;
+  if (typeof trackAuditEvent === 'function') trackAuditEvent('songbank', 'Koreksi histori pemakaian lagu', sb.title);
+  saveState();
+  closeModal();
+  renderCurrentView();
+  showToast('Histori pemakaian disimpan.');
+}
+
 function getSongVersions(song) {
   if (song && Array.isArray(song.versions) && song.versions.length > 0) {
     return song.versions.filter(v => v && v.url);
@@ -10142,13 +10290,8 @@ function confirmAddBankSongToSetlist(schId, songBankId) {
     comments: []
   });
 
-  sb.usageHistory = sb.usageHistory || [];
-  sb.usageHistory.unshift({
-    date: sch.dateLabel,
-    branch: APP_STATE.branches.find(b => b.id === sch.branchId)?.shortName || sch.branchId,
-    wl: leadBy,
-    keyUsed: key
-  });
+  // Histori pemakaian dibaca langsung dari setlist (getSongUsage)
+  window.__suDirty = (window.__suDirty || 0) + 1;
 
   saveState();
   closeModal();
@@ -10228,19 +10371,13 @@ function saveCustomSongToSetlist(schId) {
 
   const sch = APP_STATE.schedules.find(s => s.id === schId);
   const sl = ensureSetlistRecord(schId);
-  const usage = {
-    date: sch ? sch.dateLabel : 'Desember 2026',
-    branch: sch ? (APP_STATE.branches.find(b => b.id === sch.branchId)?.shortName || sch.branchId) : 'Putat',
-    wl: leadBy,
-    keyUsed: key
-  };
   if (dup.link) {
     const sb = sdFillFromForm(dup.link, {
       ...extMeta, ...mediaMeta, chords, lyrics,
       artist: d(document.getElementById('newSongArtist')?.value.trim() || ''),
       key: d(document.getElementById('newSongKey').value.trim())
     });
-    sb.usageHistory = [usage, ...(sb.usageHistory || [])];
+    window.__suDirty = (window.__suDirty || 0) + 1;
     sl.songs.push({
       id: 'sl-' + Date.now(),
       songId: sb.id,
@@ -10295,7 +10432,7 @@ function saveCustomSongToSetlist(schId) {
     addedAt: nowStr,
     modifiedBy: actor,
     modifiedAt: nowStr,
-    usageHistory: [usage]
+    usageHistory: []
   });
 
   sl.songs.push({
@@ -11012,9 +11149,6 @@ function buildSetlistShareText(schId, mode = 'full') {
       if (formatSongArrangementText(songs, i)) txt += `   🔗 ${formatSongArrangementText(songs, i)}\n`;
       txt += `   🎹 Nada Dasar (Key): *${formatSongKeyLabel(s)}* | Lead: *${s.leadBy || '-'}*\n`;
       if (chords) txt += `   🎼 Kunci / Chord: ${chords}\n`;
-      txt += `   Nuansa: ${s.nuance || '-'}\n`;
-      txt += `   Tujuan: ${s.purpose || '-'}\n`;
-      if (s.theological) txt += `   Penekanan: ${s.theological}\n`;
       if (vers.length > 0) {
         txt += `   Link: ${vers.map(v => `${v.label}: ${v.url}`).join(' | ')}\n`;
       } else if (s.youtubeUrl) {
@@ -11803,7 +11937,7 @@ function getFilteredSongBankMatches() {
     const sort = getSongBankSort();
     const byTitle = (a, b) => String(a.sb.title || '').localeCompare(String(b.sb.title || ''), 'id', { sensitivity: 'base', numeric: true });
     if (sort === 'az') items.sort((a, b) => byTitle(a, b) || (a.idx - b.idx));
-    else if (sort === 'popular') items.sort((a, b) => ((b.sb.usageHistory || []).length - (a.sb.usageHistory || []).length) || byTitle(a, b));
+    else if (sort === 'popular') items.sort((a, b) => (getSongUsage(b.sb).length - getSongUsage(a.sb).length) || byTitle(a, b));
   }
   return items;
 }
@@ -11838,7 +11972,7 @@ const songBankGridClass = () => getSongBankView() === 'list' ? 'grid grid-cols-1
 const songTitleClass = (title, base, small, limit) => `${String(title || '').length > limit ? small : base} leading-snug line-clamp-2`;
 
 function renderSongBankListRowHtml(sb, match, rawQuery) {
-  const hist = sb.usageHistory || [], last = hist[hist.length - 1];
+  const hist = getSongUsage(sb), last = hist[0];
   const id = escapeJsArg(sb.id);
   const sub = [sb.artist || 'MDC Worship', sb.key ? `Key ${sb.key}` : '', sb.language || ''].filter(Boolean).map(escapeHtml).join(' • ');
   const info = match.matchedLine
@@ -11881,12 +12015,9 @@ function renderSongBankCardsHtml() {
       ? `<div class="p-2.5 rounded-xl bg-rpGold/10 border border-rpGold/25 text-[11px] leading-relaxed"><span class="font-bold text-rpGold">🎵 Cocok di Lirik:</span> <span class="italic opacity-95">“${renderHighlightedLyricSnippetHtml(match.matchedLine, rawQuery)}”</span></div>`
       : '';
 
-    const histHtml = (sb.usageHistory || []).length
-      ? sb.usageHistory.map(h =>
-          `<span class="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px]">
-            <strong>${h.wl}</strong> • Key <strong>${h.keyUsed}</strong> (${h.date}${h.branch ? ' • ' + h.branch : ''})
-          </span>`
-        ).join('')
+    const usage = getSongUsage(sb);
+    const histHtml = usage.length
+      ? usage.slice(0, 6).map(h => songUsagePillHtml(h, true)).join('') + (usage.length > 6 ? `<span class="px-2 py-1 text-[11px] opacity-60">+${usage.length - 6} lagi</span>` : '')
       : '<span class="text-[11px] opacity-55">Belum ada riwayat pemakaian WL.</span>';
 
     const spVersions = getSongSpotifyVersions(sb);
@@ -11934,7 +12065,7 @@ function renderSongBankCardsHtml() {
 
           <div class="space-y-1.5">
             ${lyricMatchBox}
-            <div class="text-[10px] uppercase tracking-wider font-bold text-rpGold">Histori Pemakaian (WL & Key yang Dipakai)</div>
+            <div class="flex items-center justify-between gap-2"><div class="text-[10px] uppercase tracking-wider font-bold text-rpGold">Histori Pemakaian (WL & Key yang Dipakai)</div>${isRPM() ? `<button onclick="openSongUsageEditor('${escapeJsArg(sb.id)}')" class="text-[10px] font-bold text-rpGold/80 hover:text-rpGold underline-offset-2 hover:underline">Ubah</button>` : ''}</div>
             <div class="flex flex-wrap gap-1.5">${histHtml}</div>
           </div>
         </div>
@@ -12034,7 +12165,7 @@ function openSongBankLyricsModal(id) {
       <div class="lg:col-span-8 space-y-3">
         ${renderSongTransposeToolbarHtml(viewId, baseKey, { songId: sb.id, onRefreshExpr: 'bank:' + sb.id })}
         <div class="flex flex-wrap gap-1.5">
-          ${(sb.usageHistory || []).map(h => `<span class="px-2.5 py-1 rounded-full bg-white/10 text-xs">${escapeHtml(h.wl)} • Key ${escapeHtml(h.keyUsed)} (${escapeHtml(h.date)})</span>`).join('')}
+          ${getSongUsage(sb).map(h => songUsagePillHtml(h)).join('')}
         </div>
         ${effChords && prefs.showChords ? `<div class="p-3 rounded-xl bg-rpGold/10 border border-rpGold/25 text-xs font-mono"><span class="font-bold text-rpGold font-sans">🎹 Kunci / Progresi Chord:</span> ${escapeHtml(effChords)}</div>` : ''}
         <div class="bg-black/25 p-4 rounded-2xl border border-white/10 ${prefs.splitCols ? 'md:columns-2 md:gap-6' : ''}" style="font-size: ${Math.round((prefs.lyricScale || 1) * 13)}px;">
@@ -12616,7 +12747,20 @@ function goToRundownForSchedule(schId) {
   navigateTo('rundown');
 }
 
+// Cetak rundown: selalu mendatar (A4 landscape), tabel padat supaya muat 2-3 halaman
+function rdPrintOn() {
+  if (document.getElementById('rdPrintPage')) return;
+  document.documentElement.classList.add('rd-print');
+  document.head.insertAdjacentHTML('beforeend', '<style id="rdPrintPage">@page { size: A4 landscape; margin: 8mm; }</style>');
+}
+function rdPrintOff() {
+  document.documentElement.classList.remove('rd-print');
+  document.getElementById('rdPrintPage')?.remove();
+}
+window.addEventListener('beforeprint', () => { if (APP_STATE.activeTab === 'rundown') rdPrintOn(); });
+window.addEventListener('afterprint', rdPrintOff);
 function printServiceRundown() {
+  rdPrintOn();
   window.print();
 }
 
@@ -12698,7 +12842,7 @@ function importSetlistIntoRundown(schId) {
           time: `09.${String(5 + idx * 7).padStart(2, '0')}-09.${String(5 + (idx + 1) * 7).padStart(2, '0')}`,
           duration: '6-8m',
           segment: `P&W: ${song.segment || 'Pujian'} — ${song.title}`,
-          detail: `Key: ${formatSongKeyLabel(song)} • Lead: ${song.leadBy || wls} • Nuansa: ${song.nuance || '-'} • Tujuan: ${song.purpose || '-'}`,
+          detail: `Key: ${formatSongKeyLabel(song)} • Lead: ${song.leadBy || wls}`,
           equipment: 'Sound system, instruments, monitors, LED screen, ProPresenter',
           location: 'Main Hall',
           pic: `${song.leadBy || wls}, ${mds}, PW Team`,
@@ -12737,7 +12881,7 @@ function importSetlistIntoRundown(schId) {
     time: '10.20-10.25',
     duration: '5m',
     segment: sasSong ? `Song After Sermon: ${sasSong.title}` : 'Song After Sermon & Doa Respon Firman',
-    detail: sasSong ? `Key: ${sasSong.key} • Lead: ${sasSong.leadBy} • Nuansa: ${sasSong.nuance || 'Intim/Reflektif'}` : 'Lagu respons setelah firman & doa komitmen jemaat.',
+    detail: sasSong ? `Key: ${sasSong.key} • Lead: ${sasSong.leadBy}` : 'Lagu respons setelah firman & doa komitmen jemaat.',
     equipment: 'Sound system, instruments, monitors, lighting, LED screen, ProPresenter',
     location: 'Main Hall',
     pic: `${wls}, ${mds}, PW Team, Hamba Tuhan`,
@@ -12872,12 +13016,14 @@ function renderRundownTab() {
 
   const schOptions = buildScheduleOptionsHtml(sch.id);
 
+  // Rundown cukup berisi key & lead; nuansa/tujuan lagu ada di Setlist
+  const rdDetail = d => String(d || '').replace(/\s*•\s*(?:Nuansa|Tujuan):[^•]*/g, '').trim();
   const rowsHtml = (rd.items || []).map((row, idx) => `
     <tr class="border-b border-white/[0.08] text-xs align-top">
       <td class="py-3 px-3 font-bold text-rpGold whitespace-nowrap">${row.time || '-'}</td>
       <td class="py-3 px-3 whitespace-nowrap opacity-75">${row.duration || '-'}</td>
       <td class="py-3 px-3 font-bold">${row.segment || '-'}</td>
-      <td class="py-3 px-3 opacity-90">${row.detail || '-'}</td>
+      <td class="py-3 px-3 opacity-90">${rdDetail(row.detail) || '-'}</td>
       <td class="py-3 px-3 opacity-80">${row.equipment || '-'}</td>
       <td class="py-3 px-3 opacity-80">${row.location || 'Main Hall'}</td>
       <td class="py-3 px-3">${renderRundownPicHtml(row.pic)}</td>
@@ -12906,7 +13052,7 @@ function renderRundownTab() {
           <button onclick="deleteRundownRow('${sch.id}', ${idx})" class="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[11px] font-semibold" aria-label="Hapus segmen">✕</button>
         </div>` : ''}
       </div>
-      ${rdCell(row.detail) ? `<div class="opacity-90 leading-relaxed">${row.detail}</div>` : ''}
+      ${rdCell(rdDetail(row.detail)) ? `<div class="opacity-90 leading-relaxed">${rdDetail(row.detail)}</div>` : ''}
       ${rdCell(row.pic) ? `<div class="flex items-center gap-2"><span class="text-[10px] uppercase tracking-wider opacity-60 shrink-0">PIC</span>${renderRundownPicHtml(row.pic)}</div>` : ''}
       ${facts.length ? `<dl class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-white/[0.08]">${facts.map(([k, v]) => `<div><dt class="text-[10px] uppercase tracking-wider opacity-60">${k}</dt><dd class="opacity-90">${v}</dd></div>`).join('')}</dl>` : ''}
     </div>`;
@@ -12942,7 +13088,7 @@ function renderRundownTab() {
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+        <div class="rd-crew grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
           <div class="apple-card-soft p-3">
             <div class="text-[10px] uppercase tracking-wider opacity-60">Multimedia & Media</div>
             <div class="font-bold mt-0.5">${crew.media || (sch.assignments?.['Multimedia'] || ['Tim MM']).join(', ')}</div>
@@ -12978,7 +13124,7 @@ function renderRundownTab() {
         </div>
 
         <div class="rd-view-table overflow-x-auto ${rdView === 'table' ? '' : 'hidden'}">
-          <table class="w-full text-left border-collapse min-w-[920px]">
+          <table class="rd-table w-full text-left border-collapse min-w-[920px]">
             <thead>
               <tr class="border-b border-white/15 text-[11px] uppercase tracking-wider opacity-70">
                 <th class="py-2.5 px-3">Waktu / Sesi</th>
@@ -13505,6 +13651,18 @@ function renderTeamListHtml() {
         ${isOnline ? '<span class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#0B0F17]" title="Sedang Online"></span>' : ''}
       </div>`;
 
+    if (getTeamView() === 'compact') return `
+      <div onclick="openMemberDetailModal('${escapeJsArg(m.id)}')" class="apple-card-soft p-3 rounded-2xl flex items-center gap-3 hover:border-rpGold/50 cursor-pointer transition group">
+        ${photoHtml}
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-sm font-bold truncate group-hover:text-rpGold transition">${escapeHtml(m.nickname)}</span>
+            ${isSelf ? '<span class="px-1.5 py-0.5 rounded-full bg-rpGold text-[#090C11] text-[9px] font-extrabold shrink-0">Saya</span>' : ''}
+          </div>
+          <div class="text-[11px] opacity-70 truncate">${escapeHtml((m.positions || []).join(' • ') || '-')}</div>
+          ${mbLinks(m).length ? `<div class="flex items-center gap-1.5 mt-1.5">${mbLinksHtml(m, true)}</div>` : ''}
+        </div>
+      </div>`;
     return `
       <div onclick="openMemberDetailModal('${escapeJsArg(m.id)}')" class="apple-card-soft p-4 rounded-2xl flex flex-col justify-between gap-3 hover:border-rpGold/50 hover:shadow-lg cursor-pointer transition group">
         <div class="flex items-start gap-3.5">
@@ -13563,16 +13721,25 @@ function renderTeamTab() {
     { id: 'bali', name: 'Kuta Bali' }
   ];
 
-  const branchChips = churchBranches.map(b =>
-    `<button onclick="setTeamFilterBranch('${b.id}')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${branchFilter === b.id ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">${b.name}</button>`
-  ).join('');
+  // Jumlah anggota di tiap tab: posisi dihitung di cabang terpilih, cabang dihitung di posisi terpilih
+  const members = APP_STATE.teamMembers || [];
+  const inBranch = (m, br) => br === 'ALL' || (m.branches || ['putat']).includes(br);
+  const inPos = (m, pos) => pos === 'ALL' || (Array.isArray(m.positions) && m.positions.includes(pos));
+  const cnt = n => `<span class="ml-1 opacity-70 font-semibold">${n}</span>`;
+  const branchChips = churchBranches.map(b => {
+    const n = members.filter(m => inBranch(m, b.id) && inPos(m, posFilter)).length;
+    return `<button onclick="setTeamFilterBranch('${b.id}')" class="shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition ${branchFilter === b.id ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'} ${n ? '' : 'opacity-50'}">${b.name}${cnt(n)}</button>`;
+  }).join('');
 
   const posChips = [
-    `<button onclick="setTeamFilterPos('ALL')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${posFilter === 'ALL' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Semua Posisi (${APP_STATE.teamMembers.length})</button>`,
-    ...APP_STATE.servicePositions.map(p =>
-      `<button onclick="setTeamFilterPos('${p}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${posFilter === p ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">${p}</button>`
-    )
+    `<button onclick="setTeamFilterPos('ALL')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${posFilter === 'ALL' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Semua Posisi${cnt(members.filter(m => inBranch(m, branchFilter)).length)}</button>`,
+    ...APP_STATE.servicePositions.map(p => {
+      const n = members.filter(m => inBranch(m, branchFilter) && inPos(m, p)).length;
+      return `<button onclick="setTeamFilterPos('${escapeJsArg(p)}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition ${posFilter === p ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'} ${n ? '' : 'opacity-50'}">${escapeHtml(p)}${cnt(n)}</button>`;
+    })
   ].join('');
+  const compact = getTeamView() === 'compact';
+  const viewBtn = (v, label) => `<button onclick="setTeamView('${v}')" aria-pressed="${getTeamView() === v}" class="px-3 py-1.5 rounded-full text-[11px] font-bold transition ${getTeamView() === v ? 'bg-rpGold text-[#090C11]' : 'hover:bg-white/10'}">${label}</button>`;
 
   return `
     <div class="space-y-6">
@@ -13601,19 +13768,30 @@ function renderTeamTab() {
             <span class="text-[10px] font-bold uppercase opacity-60 shrink-0 mr-1">Posisi:</span>
             ${posChips}
           </div>
-          <div class="relative sm:w-72 shrink-0">
+          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center p-0.5 rounded-full bg-white/[0.06] border border-white/10 shrink-0" role="group" aria-label="Tampilan anggota">${viewBtn('compact', 'Ringkas')}${viewBtn('full', 'Lengkap')}</div>
+          <div class="relative flex-1 sm:w-64 shrink-0">
             <input type="text" id="teamSearchInput" value="${APP_STATE.teamSearch || ''}" oninput="onTeamSearchInput(this.value)" placeholder="🔍 Cari nama, posisi, cabang..." class="w-full pl-4 pr-4 py-2 rounded-full bg-white/[0.06] border border-white/15 text-xs focus:border-rpGold focus:outline-none transition" />
+          </div>
           </div>
         </div>
       </div>
 
-      <div id="teamMemberListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+      <div id="teamMemberListContainer" class="${compact ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4'}">
         ${renderTeamListHtml()}
       </div>
     </div>
   `;
 }
 
+// Tampilan anggota: ringkas (foto, nama, posisi, tautan) atau lengkap. Disimpan per perangkat.
+function getTeamView() {
+  try { return localStorage.getItem('RP_TEAM_VIEW') === 'full' ? 'full' : 'compact'; } catch { return 'compact'; }
+}
+function setTeamView(v) {
+  try { localStorage.setItem('RP_TEAM_VIEW', v === 'full' ? 'full' : 'compact'); } catch {}
+  renderCurrentView();
+}
 function setTeamFilterPos(pos) {
   APP_STATE.teamFilterPos = pos;
   saveState(true);
@@ -14163,7 +14341,7 @@ function sopIsoDate(d) {
 function getSopSettings() {
   APP_STATE.monthlyTheme = APP_STATE.monthlyTheme || {};
   const s = APP_STATE.monthlyTheme.sopSettings || {};
-  return { mediaContacts: Array.isArray(s.mediaContacts) ? s.mediaContacts : [], eoContacts: Array.isArray(s.eoContacts) ? s.eoContacts : [], autoSendEnabled: !!s.autoSendEnabled };
+  return { mediaContacts: Array.isArray(s.mediaContacts) ? s.mediaContacts : [], eoContacts: Array.isArray(s.eoContacts) ? s.eoContacts : [], autoSendEnabled: !!s.autoSendEnabled, pushEnabled: s.pushEnabled !== false };
 }
 
 function normalizeWaNumber(raw) {
@@ -14587,6 +14765,18 @@ function renderSopAutoSendPanelHtml(s) {
   const pill = (ok, yes, no) => `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${ok ? yes : no}</span>`;
   const last = st?.lastRun;
   return `
+    <div class="apple-card p-5 sm:p-6 space-y-3 border border-rpGold/30">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold">📲 Pengingat lewat Notifikasi HP</h3>
+          <p class="text-[11px] opacity-75 max-w-2xl">Setiap pagi ±07.00 WIB, WL, MD, RPM, dan tim yang bertugas menerima <strong>1 notifikasi ringkasan</strong> berisi tahap SOP yang jatuh tempo (H-2 sampai hari deadline). Tahap yang sudah ditandai selesai tidak diingatkan lagi. Gratis, tidak butuh Fonnte. Hanya sampai ke anggota yang sudah mengaktifkan notifikasi di menu ☰ → Notifikasi.</p>
+        </div>
+        <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/[0.06] border border-white/15 cursor-pointer text-xs font-bold">
+          <input type="checkbox" ${s.pushEnabled ? 'checked' : ''} onchange="toggleSopPush(this.checked)" class="w-4 h-4 accent-amber-400" />
+          <span>${s.pushEnabled ? 'Aktif' : 'Nonaktif'}</span>
+        </label>
+      </div>
+    </div>
     <div class="apple-card p-5 sm:p-6 space-y-4 border border-emerald-500/25">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -14608,6 +14798,15 @@ function renderSopAutoSendPanelHtml(s) {
         <button onclick="runSopServerAction('send')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold">🚀 Kirim Reminder Hari Ini Sekarang</button>
       </div>
     </div>`;
+}
+
+function toggleSopPush(on) {
+  if (!isRPM()) return showToast('Hanya RPM yang dapat mengubah pengaturan ini.');
+  APP_STATE.monthlyTheme = APP_STATE.monthlyTheme || {};
+  APP_STATE.monthlyTheme.sopSettings = { ...(APP_STATE.monthlyTheme.sopSettings || {}), pushEnabled: !!on };
+  saveState();
+  renderCurrentView();
+  showToast(on ? '📲 Pengingat SOP lewat notifikasi HP aktif (setiap pagi ±07.00 WIB).' : 'Pengingat SOP lewat notifikasi HP dimatikan.');
 }
 
 function toggleSopAutoSend(on) {
@@ -14761,6 +14960,7 @@ function renderPrayerTab() {
         <h3 class="text-base font-bold">${escapeHtml(pr.title)}</h3>
         <p class="text-xs sm:text-sm opacity-85 leading-relaxed whitespace-pre-wrap">${escapeHtml(pr.detail)}</p>
       </div>
+      ${prayerCommentsHtml(pr)}
       <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
         <button onclick="amenPrayer('${escapeJsArg(pr.id)}')" class="px-3.5 py-1.5 rounded-full ${amened ? 'bg-rpGold text-[#090C11]' : 'bg-rpGold/20 hover:bg-rpGold/30 text-rpGold'} text-xs font-bold transition">
           🙏 ${amened ? 'Sudah Diaminkan' : 'Amin, Saya Mendoakan'} (${pr.amens || 0})
@@ -14795,6 +14995,61 @@ function renderPrayerTab() {
       </div>
     </div>
   `;
+}
+
+// ---- Komentar penguatan di Prayer Wall ----
+window.__prOpen = window.__prOpen || {};
+function prayerCommentsHtml(pr) {
+  const list = (Array.isArray(pr.comments) ? [...pr.comments] : []).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const id = escapeJsArg(pr.id), open = !!window.__prOpen[pr.id];
+  const me = (APP_STATE.currentUser?.email || '').toLowerCase();
+  const shown = open ? list : list.slice(-2);
+  const item = c => {
+    const mine = me && (c.authorEmail || '').toLowerCase() === me;
+    const canDel = mine || isRPM();
+    return `<li class="flex items-start gap-2">
+      <span class="w-6 h-6 rounded-full bg-rpGold/20 text-rpGold text-[10px] font-bold flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml((c.author || '?').slice(0, 1).toUpperCase())}</span>
+      <div class="min-w-0 flex-1 rounded-2xl bg-white/[0.05] px-3 py-2">
+        <div class="flex items-center justify-between gap-2 text-[11px]"><span class="font-bold">${escapeHtml(c.author || 'Anggota Tim')}</span><span class="opacity-55 shrink-0">${escapeHtml(c.date || '')}${canDel ? ` • <button onclick="deletePrayerComment('${id}','${escapeJsArg(c.id)}')" class="text-rose-300 hover:underline">Hapus</button>` : ''}</span></div>
+        <p class="text-xs leading-relaxed whitespace-pre-wrap mt-0.5">${escapeHtml(c.text)}</p>
+      </div></li>`;
+  };
+  return `<div class="space-y-2">
+    ${list.length > 2 ? `<button onclick="togglePrayerComments('${id}')" class="text-[11px] font-semibold text-rpGold hover:underline">${open ? 'Sembunyikan komentar' : `Lihat semua ${list.length} komentar`}</button>` : ''}
+    ${shown.length ? `<ul class="space-y-1.5">${shown.map(item).join('')}</ul>` : ''}
+    ${APP_STATE.currentUser?.isLoggedIn ? `<form onsubmit="event.preventDefault(); addPrayerComment('${id}', this)" class="flex items-center gap-2">
+      <input name="c" maxlength="400" placeholder="Tulis kata penguatan…" aria-label="Tulis kata penguatan" class="flex-1 min-w-0 px-3 py-2 rounded-full bg-black/25 border border-white/15 text-xs focus:border-rpGold focus:outline-none" />
+      <button class="px-3.5 py-2 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold shrink-0">Kirim</button>
+    </form>` : ''}
+  </div>`;
+}
+function togglePrayerComments(id) { window.__prOpen[id] = !window.__prOpen[id]; renderCurrentView(); }
+function addPrayerComment(id, form) {
+  const pr = (APP_STATE.prayerRequests || []).find(x => x.id === id);
+  const text = form.c.value.trim();
+  if (!pr || !text) return;
+  if (!APP_STATE.currentUser?.isLoggedIn) return showToast('Masuk dengan Google dulu untuk berkomentar.');
+  pr.comments = Array.isArray(pr.comments) ? pr.comments : [];
+  pr.comments.push({
+    id: 'prc-' + Date.now() + Math.random().toString(36).slice(2, 6),
+    author: APP_STATE.currentUser?.nickname || 'Anggota Tim',
+    authorEmail: (APP_STATE.currentUser?.email || '').toLowerCase(),
+    text: text.slice(0, 400),
+    date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+  });
+  if (typeof trackAuditEvent === 'function') trackAuditEvent('prayer', 'Komentar pokok doa', pr.title);
+  saveState();
+  renderCurrentView();
+  showToast('Komentar terkirim.');
+}
+function deletePrayerComment(id, cid) {
+  const pr = (APP_STATE.prayerRequests || []).find(x => x.id === id);
+  const c = pr?.comments?.find(x => x.id === cid);
+  const me = (APP_STATE.currentUser?.email || '').toLowerCase();
+  if (!c || !(isRPM() || (me && (c.authorEmail || '').toLowerCase() === me))) return;
+  pr.comments = pr.comments.filter(x => x.id !== cid);
+  saveState();
+  renderCurrentView();
 }
 
 function openNewPrayerModal() {

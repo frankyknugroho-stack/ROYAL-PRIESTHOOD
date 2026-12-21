@@ -14,16 +14,14 @@ function pmMissing(m) {
   const need = (ok, label) => { if (!ok) gone.push(label); };
   need((m.fullName || '').trim().length > 2, 'nama lengkap');
   need(m.profileVersion >= PM_VERSION || !pmNicknameError((m.nickname || '').trim(), m.id), 'nama panggilan');
-  need(normalizeWaNumber(m.phone), 'nomor WhatsApp');
-  need(/^\d{4}-\d{2}-\d{2}$/.test(m.birthday || ''), 'tanggal lahir');
+  // Nomor WhatsApp, tanggal lahir, dan alamat boleh dikosongkan
   need(!auto && m.positions?.length, 'posisi');
   need(!auto && m.branches?.length, 'cabang pelayanan');
   if (st.contactsReady) {
     need(abContactOf(m.id) || p.noContact, 'Contact');
     need(!pmLeaderPhoneMissing(m), 'nomor ketua Contact');
-    need(p.address, 'alamat');
     need(p.emergencyName && p.emergencyPhone, 'kontak terdekat');
-  } else if (!(m.profileVersion >= PM_VERSION)) gone.push('Contact', 'alamat', 'kontak terdekat');
+  } else if (!(m.profileVersion >= PM_VERSION)) gone.push('Contact', 'kontak terdekat');
   return gone;
 }
 const pmAuto = m => /Cloud Whitelist/.test(m.notes || '') && !m.profileCompleted;
@@ -83,7 +81,7 @@ function pmPrivateHtml(m) {
       <label class="block text-sm" data-field="pmCDay"><span class="block font-bold mb-1.5">Hari rutin</span><select id="pmCDay" class="${PM_INPUT}"><option value="">Pilih hari</option>${AB_DAYS.map(d => `<option>${d}</option>`).join('')}</select><em class="pm-err" role="alert"></em></label></div>
     <h4 class="text-base font-bold pt-1">Alamat dan kontak terdekat</h4>
     <p class="text-sm opacity-80">Hanya terlihat oleh ${m.id === pfMe()?.id ? 'Anda' : 'orangnya'} dan RPM.</p>
-    ${pmField('pmAddress', 'Alamat tinggal', p.address, { max: 250 })}
+    ${pmField('pmAddress', 'Alamat tinggal (opsional)', p.address, { max: 250 })}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${pmField('pmEName', 'Nama kontak terdekat', p.emergencyName || m.altContact, { max: 80, ph: 'Contoh: Maria (istri)', hint: 'Dihubungi bila nomor Anda tidak bisa dihubungi' })}${pmField('pmEPhone', 'Nomor kontak terdekat', p.emergencyPhone, { type: 'tel', max: 20, ph: '08123456789' })}</div></div>`;
 }
 function pmContactChange() {
@@ -150,7 +148,6 @@ function pmReadPrivate(required, ownPhone) {
   }
   if (required) {
     if (!pick) errors.pmContact = 'Pilih Contact, atau pilih "Belum ikut Contact".';
-    if (data.address.length < 8) errors.pmAddress = 'Tulis alamat lengkap.';
     if (!data.emergencyName) errors.pmEName = 'Wajib diisi.';
     if (!phone) errors.pmEPhone = 'Wajib diisi.';
   }
@@ -185,14 +182,14 @@ function openMandatoryProfileModal(member, { lock = false } = {}) {
   const m = pmMember(member.id), auto = pmAuto(m), locked = pmNicknameLocked(m);
   const positions = (APP_STATE.servicePositions || []).map(p => [p, p]);
   openModal(pmIncomplete(m) ? 'Lengkapi profil Anda' : 'Profil pelayanan', `<div class="pf space-y-6">
-    <p class="text-sm opacity-85">${lock ? 'Isi semua data berikut sebelum melanjutkan. Foto boleh menyusul.' : 'Semua data di bawah wajib diisi, kecuali foto dan bagian tambahan.'} Anda masuk sebagai ${escapeHtml(m.email || '')}.</p>
+    <p class="text-sm opacity-85">${lock ? 'Isi data berikut sebelum melanjutkan. Yang bertanda opsional dan foto boleh menyusul.' : 'Data di bawah wajib diisi, kecuali yang bertanda opsional, foto, dan bagian tambahan.'} Anda masuk sebagai ${escapeHtml(m.email || '')}.</p>
     <p id="pmMissing" class="p-3.5 rounded-xl bg-white/[0.06] text-sm" hidden></p>
     ${renderMemberAvatarPickerHtml('mand', m)}
     <section class="space-y-4"><h4 class="text-base font-bold">Data diri</h4>
       ${pmField('pmFullName', 'Nama lengkap', m.fullName, { max: 80 })}
       ${pmField('pmNickname', 'Nama panggilan', m.nickname, { max: 20, extra: locked ? 'disabled' : '' })}
       <p class="p-3.5 rounded-xl bg-rpGold/20 text-sm">${locked ? 'Nama panggilan sudah dipakai di semua jadwal, jadi tidak bisa diubah sendiri. Hubungi RPM bila perlu diganti.' : '<b>Penting: pilih nama panggilan yang tetap.</b> Nama ini dipakai di jadwal dan koordinasi, jadi pakai nama yang paling dikenal tim. Setelah disimpan, hanya RPM yang bisa mengubahnya.'}</p>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${pmField('pmPhone', 'Nomor WhatsApp aktif', m.phone, { type: 'tel', max: 20, ph: '08123456789' })}${pmField('pmBirthday', 'Tanggal lahir', m.birthday, { type: 'date', extra: `min="1930-01-01" max="${isoDate(new Date())}"` })}</div></section>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${pmField('pmPhone', 'Nomor WhatsApp aktif (opsional)', m.phone, { type: 'tel', max: 20, ph: '08123456789' })}${pmField('pmBirthday', 'Tanggal lahir (opsional)', m.birthday, { type: 'date', extra: `min="1930-01-01" max="${isoDate(new Date())}"` })}</div></section>
     <section class="space-y-4"><h4 class="text-base font-bold">Pelayanan</h4>
       ${pmChecks('pmPositions', 'Posisi, boleh lebih dari satu', positions, auto ? [] : m.positions || [])}
       ${pmChecks('pmBranches', 'Cabang pelayanan, boleh lebih dari satu', PM_BRANCHES, auto ? [] : m.branches || [])}</section>
@@ -219,8 +216,8 @@ async function saveMandatoryProfile(memberId, btn) {
   if (v.fullName.length < 3) errors.pmFullName = 'Tulis nama lengkap.';
   const nickErr = pmNicknameLocked(m) ? '' : pmNicknameError(nickname, m.id);
   if (nickErr) errors.pmNickname = nickErr;
-  if (!normalizeWaNumber(v.phone)) errors.pmPhone = 'Nomor tidak valid. Contoh: 08123456789.';
-  if (!v.birthday || v.birthday < '1930-01-01' || v.birthday >= isoDate(new Date())) errors.pmBirthday = 'Isi tanggal lahir yang benar.';
+  if (v.phone && !normalizeWaNumber(v.phone)) errors.pmPhone = 'Nomor tidak valid. Contoh: 08123456789.';
+  if (v.birthday && (v.birthday < '1930-01-01' || v.birthday >= isoDate(new Date()))) errors.pmBirthday = 'Isi tanggal lahir yang benar.';
   if (!v.positions.length) errors.pmPositions = 'Pilih minimal satu.';
   if (!v.branches.length) errors.pmBranches = 'Pilih minimal satu.';
   if (!pmShowErrors(errors)) return;
