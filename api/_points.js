@@ -9,7 +9,8 @@
  * - POST { op: 'kudos', items: [{to, schId}], msg } → apresiasi untuk satu atau banyak anggota yang bertugas
  * - GET ?view=badges                         → badge bulan ini (sementara), riwayat per bulan, kumulatif, pencapaian
  * - GET ?view=kudos                          → kudos yang saya terima & kirim
- * - POST { op: 'wish', to, msg }            → ucapan ulang tahun (hari H s.d. 3 hari sesudahnya) + notifikasi push
+ * - POST { op: 'wish', to, msg }            → ucapan ulang tahun (7 hari sebelum s.d. 3 hari sesudah). Yang dikirim lebih awal
+ *                                              baru terlihat & dinotifikasikan pada hari H (lihat sendScheduledWishes)
  * - GET ?view=wishes                         → ucapan yang saya terima & kirim, jumlah ucapan per anggota
  *
  * Penyimpanan: v2/points/checkins.json { days: { [email]: ['YYYY-MM-DD', ...] }, reads: { [email]: { 'YYYY-MM': [schId] } } }
@@ -88,41 +89,59 @@ async function badgesView(store, ctx, today) {
   return { month: mk, current: badgeMemo.winners, history: cache.months || {}, cumulative: cumulativeOf(cache.months), milestones, catalog: catalog() };
 }
 
-// Berapa hari lalu ulang tahunnya (0 = hari ini, sampai 3); -1 jika di luar jendela
-export function birthdayAgo(birthday, today) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(birthday || ''))) return -1;
-  for (let i = 0; i <= 3; i++) if (addDaysIso(today, -i).slice(5) === birthday.slice(5)) return i;
-  return -1;
+// Tanggal ulang tahun terdekat dalam jendela ucapan (3 hari lalu s.d. 7 hari lagi), atau '' bila di luar jendela
+export function birthdayInWindow(birthday, today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(birthday || ''))) return '';
+  for (let i = -3; i <= 7; i++) { const d = addDaysIso(today, i); if (d.slice(5) === birthday.slice(5)) return d; }
+  return '';
 }
 function wishesView(wishes, members, me, today) {
   const name = new Map(members.map(m => [m.id, m.nickname || m.fullName || 'Anggota']));
-  const since = addDaysIso(today, -14), items = (wishes?.items || []).filter(w => w.at.slice(0, 10) >= since);
+  const since = addDaysIso(today, -14), items = (wishes?.items || []).filter(w => (w.bday || w.at.slice(0, 10)) >= since);
   const counts = {};
   items.forEach(w => { counts[w.to] = (counts[w.to] || 0) + 1; });
+  // Ucapan yang dikirim lebih awal baru terlihat oleh penerimanya pada hari ulang tahunnya
+  const visible = w => w.to !== me.id || !w.bday || w.bday <= today;
   const view = w => ({ id: w.id, from: w.from, fromName: name.get(w.from) || 'Anggota', to: w.to, toName: name.get(w.to) || 'Anggota', msg: w.msg, at: w.at });
-  return { received: items.filter(w => w.to === me.id).reverse().map(view), sent: items.filter(w => w.from === me.id).map(view), counts };
+  return { received: items.filter(w => w.to === me.id && visible(w)).reverse().map(view), sent: items.filter(w => w.from === me.id).map(view), counts };
 }
 async function saveWish(store, members, me, body, today) {
   const to = members.find(m => m.id === String(body.to || ''));
   if (!to || to.id === me.id || isGroupAccount(to)) throw new Fail(400, 'INPUT', 'Pilih rekan yang berulang tahun.');
-  const ago = birthdayAgo(to.birthday, today);
-  if (ago < 0) throw new Fail(400, 'BIRTHDAY', 'Ucapan bisa dikirim pada hari ulang tahun sampai 3 hari sesudahnya.');
+  const bday = birthdayInWindow(to.birthday, today);
+  if (!bday) throw new Fail(400, 'BIRTHDAY', 'Ucapan bisa dikirim mulai 7 hari sebelum sampai 3 hari sesudah ulang tahun.');
   const msg = String(body.msg || '').replace(/[ \t]+/g, ' ').trim().slice(0, 300);
   if (!msg) throw new Fail(400, 'INPUT', 'Tulis ucapannya dulu.');
-  const year = addDaysIso(today, -ago).slice(0, 4);
-  const item = { id: 'wh-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: me.id, to: to.id, year, msg, at: new Date().toISOString() };
+  const year = bday.slice(0, 4);
+  const item = { id: 'wh-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: me.id, to: to.id, year, bday, msg, at: new Date().toISOString() };
   const data = await store.update(WISHES_KEY, { items: [] }, d => {
     d.items = d.items || [];
     if (d.items.some(w => w.from === me.id && w.to === to.id && w.year === year)) throw new Fail(409, 'DUPLICATE', 'Anda sudah mengirim ucapan untuk rekan ini.');
     d.items.push(item);
     if (d.items.length > 5000) d.items = d.items.slice(-5000);
   });
+  if (bday > today) return data; // notifikasi dikirim pada hari H oleh cron pagi
   const from = me.nickname || me.fullName || 'Rekan RP';
   const job = { email: to.email, key: `wish:${item.id}`, ttl: 86400, payload: lang => lang === 'en'
     ? { title: `🎂 Birthday wishes from ${from}`, body: msg.slice(0, 140), url: '/?open=weekly', tag: 'rp-wish' }
     : { title: `🎂 Ucapan ulang tahun dari ${from}`, body: msg.slice(0, 140), url: '/?open=weekly', tag: 'rp-wish' } };
   try { await Promise.race([notify(store, [job]), new Promise(r => setTimeout(r, 6000))]); } catch (err) { console.error('wish push', err?.message); }
   return data;
+}
+
+// Cron pagi (/api/reminders): kabari yang berulang tahun hari ini tentang ucapan yang dikirim lebih awal
+export async function sendScheduledWishes(store, today) {
+  const { data } = await store.read(WISHES_KEY);
+  const due = (data?.items || []).filter(w => w.bday === today && w.at.slice(0, 10) < today);
+  if (!due.length) return { people: 0 };
+  const members = (await store.read('v2/core.json')).data?.teamMembers || [];
+  const byTo = new Map();
+  due.forEach(w => byTo.set(w.to, (byTo.get(w.to) || 0) + 1));
+  const jobs = [...byTo].map(([id, n]) => ({ m: members.find(x => x.id === id), n })).filter(x => x.m?.email).map(({ m, n }) => ({
+    email: m.email, key: `wishday:${m.id}:${today}`, ttl: 43200, payload: lang => lang === 'en'
+      ? { title: '🎂 Happy birthday!', body: `${n} birthday wish${n > 1 ? 'es are' : ' is'} waiting for you on RP HUB.`, url: '/?open=weekly', tag: 'rp-wish' }
+      : { title: '🎂 Selamat ulang tahun!', body: `${n} ucapan ulang tahun menunggu Anda di RP HUB.`, url: '/?open=weekly', tag: 'rp-wish' } }));
+  return { people: jobs.length, ...(await notify(store, jobs)) };
 }
 
 function kudosView(ctx, me) {

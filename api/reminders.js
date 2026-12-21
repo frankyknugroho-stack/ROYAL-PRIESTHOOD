@@ -17,6 +17,7 @@
 
 import { readSessionEmail } from './_session.js';
 import { notify, createR2Store, vapidKeys } from './_push.js';
+import { sendScheduledWishes } from './_points.js';
 
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const LEGACY_KEY = 'rp_master_data.json';
@@ -333,6 +334,11 @@ export default async function handler(req, res) {
       if (settings.pushEnabled !== false && vapidKeys()) {
         try { push = await notify(await createR2Store(), computeDailyDigests(state, todayIso, APP_URL).pushJobs); }
         catch (err) { push = { error: err.message }; }
+      }
+      // Ucapan ulang tahun yang dikirim lebih awal: kabari yang berulang tahun hari ini
+      if (vapidKeys()) {
+        try { push = { ...push, wishes: await sendScheduledWishes(await createR2Store(), todayIso) }; }
+        catch (err) { console.error('wishes cron', err?.message); }
       }
       // 2) WhatsApp lewat Fonnte (bila token ada dan diaktifkan RPM)
       if (!FONNTE_TOKEN) return res.status(200).json({ success: true, push, whatsapp: 'FONNTE_TOKEN belum diset.' });

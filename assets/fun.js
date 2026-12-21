@@ -59,20 +59,83 @@ function funWrap(ctx, text, maxW) {
   });
   return lines;
 }
-function funCanvasBase(w, h) {
+const FUN_FONT = '"Plus Jakarta Sans", system-ui, sans-serif';
+const funImgCache = {};
+const funImg = src => funImgCache[src] || (funImgCache[src] = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
+async function funFontsReady() {
+  try { await Promise.all(['800 60px "Plus Jakarta Sans"', '600 40px "Plus Jakarta Sans"', 'italic 500 40px "Plus Jakarta Sans"'].map(f => document.fonts.load(f))); } catch {}
+}
+function funRR(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function funGold(ctx, y0, y1) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, '#FBE7BC'); g.addColorStop(0.5, '#E5B567'); g.addColorStop(1, '#B98330');
+  return g;
+}
+function funText(ctx, s, x, y, font, color = '#FFFFFF', align = 'left') {
+  ctx.font = `${font} ${FUN_FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y); ctx.textAlign = 'left';
+}
+function funFit(ctx, s, font, maxW) {
+  ctx.font = `${font} ${FUN_FONT}`;
+  let t = String(s);
+  while (ctx.measureText(t).width > maxW && t.length > 2) t = t.slice(0, -2) + '…';
+  return t;
+}
+function funPill(ctx, s, cx, y, font = '800 30px') {
+  ctx.font = `${font} ${FUN_FONT}`;
+  const w = ctx.measureText(s).width + 64, h = 62;
+  funRR(ctx, cx - w / 2, y, w, h, h / 2);
+  ctx.fillStyle = 'rgba(229,181,103,.16)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(229,181,103,.7)'; ctx.stroke();
+  funText(ctx, s, cx, y + 42, font, '#F5D9A8', 'center');
+}
+function funCard(ctx, x, y, w, h) {
+  funRR(ctx, x, y, w, h, 34);
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, 'rgba(255,255,255,.075)'); g.addColorStop(1, 'rgba(255,255,255,.03)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(229,181,103,.32)'; ctx.stroke();
+}
+// Latar: biru tua → hitam, cahaya emas dari atas, berkas cahaya, bintik berkilau, bingkai emas, logo RP
+async function funCanvasBase(w, h, logoW = 440) {
+  await funFontsReady();
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, '#1A1408'); g.addColorStop(0.5, '#0B0F17'); g.addColorStop(1, '#090C11');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  const r = ctx.createRadialGradient(w * 0.15, h * 0.08, 10, w * 0.15, h * 0.08, w * 0.9);
-  r.addColorStop(0, 'rgba(229,181,103,.35)'); r.addColorStop(1, 'rgba(229,181,103,0)');
-  ctx.fillStyle = r; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = 'rgba(229,181,103,.5)'; ctx.lineWidth = 4; ctx.strokeRect(36, 36, w - 72, h - 72);
-  return { cv, ctx };
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#111A2B'); bg.addColorStop(0.45, '#0A0F1A'); bg.addColorStop(1, '#06080D');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  const glow = ctx.createRadialGradient(w / 2, 40, 10, w / 2, 40, w * 0.95);
+  glow.addColorStop(0, 'rgba(229,181,103,.42)'); glow.addColorStop(0.45, 'rgba(229,181,103,.1)'); glow.addColorStop(1, 'rgba(229,181,103,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+  const low = ctx.createRadialGradient(w * 0.1, h * 0.95, 10, w * 0.1, h * 0.95, w * 0.7);
+  low.addColorStop(0, 'rgba(229,181,103,.14)'); low.addColorStop(1, 'rgba(229,181,103,0)');
+  ctx.fillStyle = low; ctx.fillRect(0, 0, w, h);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  [-0.5, -0.22, 0.05, 0.3, 0.55].forEach((a, i) => {
+    ctx.save(); ctx.translate(w / 2, -40); ctx.rotate(a);
+    const r = ctx.createLinearGradient(0, 0, 0, h * 0.75);
+    r.addColorStop(0, `rgba(245,217,168,${0.09 - i * 0.008})`); r.addColorStop(1, 'rgba(245,217,168,0)');
+    ctx.fillStyle = r; ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.lineTo(120, h * 0.75); ctx.lineTo(-120, h * 0.75); ctx.fill();
+    ctx.restore();
+  });
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) { ctx.fillStyle = `rgba(245,217,168,${0.15 + rnd() * 0.45})`; ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 0.8 + rnd() * 2.2, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  const fg = ctx.createLinearGradient(0, 0, w, h);
+  fg.addColorStop(0, 'rgba(251,231,188,.9)'); fg.addColorStop(0.5, 'rgba(229,181,103,.45)'); fg.addColorStop(1, 'rgba(185,131,48,.85)');
+  funRR(ctx, 36, 36, w - 72, h - 72, 44); ctx.lineWidth = 3; ctx.strokeStyle = fg; ctx.stroke();
+  funRR(ctx, 50, 50, w - 100, h - 100, 34); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(229,181,103,.22)'; ctx.stroke();
+  const logo = await funImg('assets/brand/rp-logo.png');
+  const logoH = logo ? Math.round(logoW * logo.height / logo.width) : 0;
+  if (logo) { ctx.save(); ctx.shadowColor = 'rgba(229,181,103,.55)'; ctx.shadowBlur = 40; ctx.drawImage(logo, (w - logoW) / 2, 92, logoW, logoH); ctx.restore(); }
+  else funText(ctx, 'ROYAL PRIESTHOOD', w / 2, 160, '800 54px', '#F5D9A8', 'center');
+  return { cv, ctx, top: 92 + (logoH || 90) };
 }
-const FUN_FONT = '"Plus Jakarta Sans", system-ui, sans-serif';
 
 // ----- Ucapan setelah tugas pelayanan -----
 function funThanksHtml(pastDuties) {
@@ -139,13 +202,14 @@ function funBirthdayHtml() {
     const wa = typeof normalizeWaNumber === 'function' ? normalizeWaNumber(m.phone) : '';
     const when = days === 0 ? 'Hari ini' : days === 1 ? 'Besok' : days === -1 ? 'Kemarin' : days < 0 ? `${-days} hari lalu` : next.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'short' });
     const count = w?.counts?.[m.id] || 0;
-    const canWish = days <= 0 && m.id !== me?.id;
+    const canWish = m.id !== me?.id;
     return `<li class="flex items-center gap-3 ${days <= 0 ? 'fun-bday-today' : ''}">
+      <button onclick="openMemberDetailModal('${escapeJsArg(m.id)}')" class="fun-bday-who" aria-label="Lihat profil ${escapeHtml(m.nickname || m.fullName)}">
       <img src="${escapeHtml(getMemberPhotoUrl(m, m.nickname || 'RP'))}" alt="" class="w-9 h-9 rounded-full object-cover border border-rpGold/40 shrink-0" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(m.nickname || 'RP'))}'" />
-      <span class="min-w-0 flex-1"><b class="block truncate" data-no-i18n>${escapeHtml(m.nickname || m.fullName)}</b><small class="opacity-75">${days <= 0 ? '<span aria-hidden="true">🎂 </span>' : ''}<span>${escapeHtml(when)}</span>${count ? ` <span>• 💌 ${count} ucapan</span>` : ''}</small></span>
+      <span class="min-w-0 flex-1 text-left"><b class="block truncate" data-no-i18n>${escapeHtml(m.nickname || m.fullName)}</b><small class="opacity-75">${days <= 0 ? '<span aria-hidden="true">🎂 </span>' : ''}<span>${escapeHtml(when)}</span>${count ? ` <span>• 💌 ${count} ucapan</span>` : ''}</small></span></button>
       ${canWish ? `<span class="flex items-center gap-1.5 shrink-0">${sent.has(m.id)
         ? '<span class="px-3 py-1.5 rounded-full bg-rpGold/15 text-rpGold text-[11px] font-bold">💌 Terkirim</span>'
-        : `<button onclick="openWishModal('${escapeJsArg(m.id)}')" class="gold-pill-btn px-3 py-1.5 rounded-full text-[11px] font-bold">💌 Kirim ucapan</button>`}
+        : `<button onclick="openWishModal('${escapeJsArg(m.id)}', ${days})" class="${days <= 0 ? 'gold-pill-btn' : 'bg-rpGold/15 text-rpGold hover:bg-rpGold/25'} px-3 py-1.5 rounded-full text-[11px] font-bold">💌 ${days <= 0 ? 'Kirim ucapan' : 'Ucapan'}</button>`}
         ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(funWishText(m))}" target="_blank" rel="noopener" aria-label="Kirim lewat WhatsApp" title="Kirim lewat WhatsApp" class="w-8 h-8 grid place-items-center rounded-full wa-green-btn text-[11px] font-bold">WA</a>` : ''}</span>` : ''}
     </li>`;
   };
@@ -155,12 +219,25 @@ function funBirthdayHtml() {
     ${list.length ? `<h3 class="font-bold">🎂 Ulang tahun minggu ini</h3><ul class="space-y-2.5">${list.map(row).join('')}</ul>` : ''}
   </section>`;
 }
-function openWishModal(memberId) {
+// Di modal profil anggota: tombol ucapan bila ulang tahunnya dalam 7 hari ke depan / 3 hari lalu
+function funProfileWishHtml(m) {
+  if (!APP_STATE.currentUser?.isLoggedIn || !m || m.id === funMe()?.id) return '';
+  const b = funBirthdays().find(x => x.m.id === m.id);
+  if (!b) return '';
+  const when = b.days === 0 ? 'hari ini' : b.days === 1 ? 'besok' : b.days < 0 ? `${-b.days} hari lalu` : `${b.days} hari lagi`;
+  const wa = typeof normalizeWaNumber === 'function' ? normalizeWaNumber(m.phone) : '';
+  const sent = (window.__wish.data?.sent || []).some(x => x.to === m.id);
+  funWishLoad();
+  return `<div class="fun-bday-me flex flex-wrap items-center justify-between gap-2"><span><b>🎂 Ulang tahun <span>${when}</span></b></span>
+    <span class="flex gap-1.5">${sent ? '<span class="px-3 py-1.5 rounded-full bg-rpGold/15 text-rpGold text-[11px] font-bold">💌 Terkirim</span>' : `<button onclick="openWishModal('${escapeJsArg(m.id)}', ${b.days})" class="gold-pill-btn px-3 py-1.5 rounded-full text-[11px] font-bold">💌 Kirim ucapan</button>`}
+    ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(funWishText(m))}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full wa-green-btn text-[11px] font-bold">WhatsApp</a>` : ''}</span></div>`;
+}
+function openWishModal(memberId, days = 0) {
   const m = (APP_STATE.teamMembers || []).find(x => x.id === memberId);
   if (!m) return;
   const quick = [funWishText(m), 'Selamat ulang tahun! Kiranya kasih karunia Tuhan selalu menyertai langkahmu 🙏', 'Happy birthday! Tetap semangat melayani, God bless you 🎉'];
   openModal(`Ucapan untuk ${m.nickname || m.fullName}`, `<div class="space-y-3 text-sm">
-    <p class="opacity-75">Ucapan dikirim lewat RP HUB dan muncul di dashboard ${escapeHtml(m.nickname || m.fullName)}, disertai notifikasi bila notifikasinya aktif.</p>
+    <p class="opacity-75">${days > 0 ? `Ucapan disimpan dan baru muncul di dashboard ${escapeHtml(m.nickname || m.fullName)} pada hari ulang tahunnya, disertai notifikasi pagi hari.` : `Ucapan dikirim lewat RP HUB dan muncul di dashboard ${escapeHtml(m.nickname || m.fullName)}, disertai notifikasi bila notifikasinya aktif.`}</p>
     <div class="flex flex-col gap-1.5">${quick.map(q => `<button type="button" onclick="document.getElementById('whMsg').value=this.textContent" class="text-left px-3 py-2 rounded-xl bg-white/[0.07] hover:bg-white/15 text-xs">${escapeHtml(q)}</button>`).join('')}</div>
     <textarea id="whMsg" rows="4" maxlength="300" placeholder="Tulis ucapan Anda" aria-label="Ucapan ulang tahun" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-sm focus:border-rpGold focus:outline-none"></textarea>
     <p id="whErr" class="hidden p-3 rounded-xl bg-rose-500/20 text-sm" role="alert"></p>
@@ -179,7 +256,7 @@ async function sendWish(memberId) {
     Object.assign(window.__wish, { data: j, at: Date.now() });
     closeModal();
     rpCelebrate('🎂');
-    showToast('Ucapan terkirim. Terima kasih sudah memberkati!');
+    showToast(j.sent?.find(x => x.to === memberId) && (funBirthdays().find(x => x.m.id === memberId)?.days || 0) > 0 ? 'Ucapan tersimpan dan akan muncul pada hari ulang tahunnya.' : 'Ucapan terkirim. Terima kasih sudah memberkati!');
     renderCurrentView();
   } catch { fail('Ucapan belum terkirim. Periksa koneksi lalu coba lagi.'); }
 }
@@ -222,18 +299,21 @@ function funVerseHtml() {
       ${st.text ? `<div class="flex gap-1.5"><button onclick="funShareVerseImage()" class="px-3 py-1.5 rounded-full bg-rpGold/20 text-rpGold text-[11px] font-bold">🖼 Bagikan gambar</button><a href="https://wa.me/?text=${encodeURIComponent(`📖 ${label}\n“${st.text}”\n\n— Ayat hari ini, ROYAL PRIESTHOOD Digital HUB`)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full wa-green-btn text-[11px] font-bold">WhatsApp</a></div>` : ''}</div>
   </section>`;
 }
-function funShareVerseImage() {
+async function funShareVerseImage() {
   const [, label] = funVerseToday(), text = window.__verse.text;
   if (!text) return;
-  const { cv, ctx } = funCanvasBase(1080, 1350);
-  ctx.fillStyle = '#E5B567'; ctx.font = `800 34px ${FUN_FONT}`; ctx.fillText(funL('AYAT HARI INI', 'VERSE OF THE DAY'), 100, 170);
-  let size = 58, lines;
-  do { ctx.font = `600 ${size}px ${FUN_FONT}`; lines = funWrap(ctx, `“${text}”`, 880); size -= 4; } while (lines.length * size * 1.4 > 760 && size > 30);
-  ctx.fillStyle = '#FFFFFF';
-  const lh = (size + 4) * 1.4, top = 260 + (760 - lines.length * lh) / 2;
-  lines.forEach((l, i) => ctx.fillText(l, 100, top + i * lh));
-  ctx.fillStyle = '#E5B567'; ctx.font = `800 46px ${FUN_FONT}`; ctx.fillText(label + ' (TB)', 100, 1130);
-  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 28px ${FUN_FONT}`; ctx.fillText('ROYAL PRIESTHOOD Digital HUB', 100, 1220);
+  const W = 1080, H = 1350;
+  const { cv, ctx, top } = await funCanvasBase(W, H, 360);
+  funPill(ctx, funL('AYAT HARI INI', 'VERSE OF THE DAY'), W / 2, top + 36, '800 28px');
+  funText(ctx, new Date().toLocaleDateString(funIsEn() ? 'en-GB' : 'id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), W / 2, top + 150, '600 28px', 'rgba(255,255,255,.65)', 'center');
+  const boxTop = top + 200, boxBottom = H - 290, maxW = 840;
+  let size = 60, lines;
+  do { ctx.font = `600 ${size}px ${FUN_FONT}`; lines = funWrap(ctx, text, maxW); size -= 2; } while (lines.length * (size + 2) * 1.45 > boxBottom - boxTop && size > 28);
+  const lh = (size + 2) * 1.45, y0 = boxTop + (boxBottom - boxTop - lines.length * lh) / 2 + size;
+  lines.forEach((l, i) => funText(ctx, l, W / 2, y0 + i * lh, `600 ${size + 2}px`, '#FFFFFF', 'center'));
+  ctx.fillStyle = funGold(ctx, 0, 1); ctx.fillRect(W / 2 - 60, H - 250, 120, 4);
+  ctx.save(); ctx.font = `800 50px ${FUN_FONT}`; ctx.fillStyle = funGold(ctx, H - 220, H - 170); ctx.textAlign = 'center'; ctx.fillText(`${funIsEn() ? label.replace(/^1 Petrus/, '1 Peter') : label}`, W / 2, H - 172); ctx.restore();
+  funText(ctx, 'Terjemahan Baru (TB) • ROYAL PRIESTHOOD Digital HUB', W / 2, H - 112, '600 24px', 'rgba(255,255,255,.55)', 'center');
   funShareCanvas(cv, `ayat-${isoDate(new Date())}.png`, `📖 ${label}`);
 }
 
@@ -291,7 +371,7 @@ function funWrapSlides(w) {
       : `<p class="opacity-80">Rekan pelayanan paling sering bersama Anda</p><p class="mt-4">Belum ada data tim tahun ini.</p>`,
     `<p class="opacity-80">Keaktifan di RP HUB</p><div class="fun-w-grid"><div><b>${w.activeDays}</b><small>hari aktif</small></div><div><b>${w.best}</b><small>streak terbaik</small></div><div><b>${w.badgeCount}</b><small>badge</small></div><div><b>${w.kudos}</b><small>kudos diterima</small></div></div>`,
     `<div class="fun-w-big">👑</div><p class="fun-w-quote">“Tetapi kamulah bangsa yang terpilih, imamat yang rajani…”</p><p class="text-rpGold font-bold">1 Petrus 2:9</p><p class="opacity-80 mt-3">Terima kasih sudah setia melayani tahun ini!</p>
-     <button onclick="funShareWrapped()" class="gold-pill-btn px-5 py-2.5 rounded-full text-sm font-bold mt-4">📤 Bagikan RP Wrapped</button>`
+     <button onclick="funShareWrapped()" data-wrap-share class="gold-pill-btn px-5 py-2.5 rounded-full text-sm font-bold mt-4">📤 Bagikan RP Wrapped</button>`
   ];
 }
 function funWrapRender() {
@@ -303,31 +383,61 @@ function funWrapRender() {
       ${i < slides.length - 1 ? `<button onclick="window.__wrap.i++;funWrapRender()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Lanjut →</button>` : `<button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-bold">Selesai</button>`}</div>
   </div>`;
 }
-function funShareWrapped() {
+async function funShareWrapped() {
   const w = window.__wrap?.w;
   if (!w) return;
-  const { cv, ctx } = funCanvasBase(1080, 1920);
-  const t = (s, x, y, font, color = '#FFFFFF') => { ctx.font = `${font} ${FUN_FONT}`; ctx.fillStyle = color; ctx.fillText(s, x, y); };
-  t('RP WRAPPED ' + w.year, 100, 190, '800 40px', '#E5B567');
-  t(w.nick, 100, 290, '800 84px');
-  t(`${w.services}`, 100, 500, '800 200px', '#E5B567');
-  t(funL('kali melayani di ibadah', 'services served'), 100, 570, '600 40px');
-  const col = (title, list, x, y) => {
-    t(title, x, y, '800 32px', '#E5B567');
-    list.slice(0, 5).forEach(([k, v], i) => {
-      ctx.font = `600 36px ${FUN_FONT}`;
-      let s = `${i + 1}. ${k}`;
-      while (ctx.measureText(s).width > 330 && s.length > 4) s = s.slice(0, -2) + '…';
-      t(s, x, y + 64 + i * 58, '600 36px'); t(`${v}×`, x + 350, y + 64 + i * 58, '600 30px', 'rgba(255,255,255,.6)');
+  const btn = document.querySelector('[data-wrap-share]');
+  if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = funL('Menyiapkan gambar…', 'Preparing image…'); }
+  try {
+    const W = 1080, H = 1920, X = 90, CW = W - 180;
+    const { cv, ctx, top } = await funCanvasBase(W, H, 380);
+    funPill(ctx, `WRAPPED ${w.year}`, W / 2, top + 34);
+    funText(ctx, funFit(ctx, w.nick, '800 96px', CW), W / 2, top + 210, '800 96px', '#FFFFFF', 'center');
+    funText(ctx, funL('Perjalanan pelayanan setahun', 'A year of serving'), W / 2, top + 262, '600 32px', 'rgba(255,255,255,.7)', 'center');
+    // Angka utama
+    let y = top + 310;
+    funCard(ctx, X, y, CW, 250);
+    ctx.save(); ctx.font = `800 160px ${FUN_FONT}`; ctx.fillStyle = funGold(ctx, y + 40, y + 175); ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(229,181,103,.45)'; ctx.shadowBlur = 30; ctx.fillText(String(w.services), W / 2, y + 172); ctx.restore();
+    funText(ctx, funL('kali melayani di ibadah', 'services served'), W / 2, y + 222, '700 34px', '#F5D9A8', 'center');
+    // Daftar dalam kartu
+    const list = (title, rows, x, yy, cw, ch, n = 5) => {
+      funCard(ctx, x, yy, cw, ch);
+      funText(ctx, title, x + 36, yy + 62, '800 26px', '#E5B567');
+      if (!rows.length) return funText(ctx, '—', x + 36, yy + 130, '600 32px', 'rgba(255,255,255,.5)');
+      rows.slice(0, n).forEach(([k, v], i) => {
+        const ry = yy + 122 + i * 56;
+        funText(ctx, String(i + 1), x + 36, ry, '800 30px', i === 0 ? '#E5B567' : 'rgba(255,255,255,.45)');
+        funText(ctx, funFit(ctx, k, '600 32px', cw - 190), x + 76, ry, '600 32px', '#FFFFFF');
+        funText(ctx, `${v}×`, x + cw - 36, ry, '700 28px', 'rgba(245,217,168,.85)', 'right');
+      });
+    };
+    y += 275;
+    const half = (CW - 24) / 2;
+    list(funL('POSISI', 'POSITIONS'), w.positions, X, y, half, 380);
+    list(funL('REKAN TERDEKAT', 'CLOSEST TEAMMATES'), w.mates, X + half + 24, y, half, 380);
+    y += 405;
+    if (w.songs.length) { list(funL('LAGU FAVORIT', 'TOP SONGS'), w.songs, X, y, CW, 380); y += 405; }
+    else {
+      funCard(ctx, X, y, CW, 300);
+      funText(ctx, funL('“Tetapi kamulah bangsa yang terpilih,', '“But you are a chosen people,'), W / 2, y + 120, 'italic 500 38px', '#FFFFFF', 'center');
+      funText(ctx, funL('imamat yang rajani…”', 'a royal priesthood…”'), W / 2, y + 172, 'italic 500 38px', '#FFFFFF', 'center');
+      funText(ctx, funL('1 Petrus 2:9', '1 Peter 2:9'), W / 2, y + 240, '800 30px', '#E5B567', 'center');
+      y += 325;
+    }
+    // Statistik
+    const stats = [[w.activeDays, funL('hari aktif', 'active days')], [w.best, funL('streak terbaik', 'best streak')], [w.badgeCount, 'badge'], [w.kudos, 'kudos']];
+    const sw = (CW - 3 * 20) / 4;
+    stats.forEach(([n, l], i) => {
+      const sx = X + i * (sw + 20);
+      funCard(ctx, sx, y, sw, 140);
+      ctx.save(); ctx.font = `800 60px ${FUN_FONT}`; ctx.fillStyle = funGold(ctx, y + 28, y + 84); ctx.textAlign = 'center'; ctx.fillText(String(n), sx + sw / 2, y + 80); ctx.restore();
+      funText(ctx, l, sx + sw / 2, y + 118, '600 24px', 'rgba(255,255,255,.75)', 'center');
     });
-  };
-  col(funL('POSISI', 'POSITIONS'), w.positions, 100, 700);
-  col(funL('REKAN TERDEKAT', 'CLOSEST TEAMMATES'), w.mates, 560, 700);
-  if (w.songs.length) col(funL('LAGU FAVORIT', 'TOP SONGS'), w.songs, 100, 1120);
-  const stats = [[w.activeDays, funL('hari aktif', 'active days')], [w.best, funL('streak terbaik', 'best streak')], [w.badgeCount, 'badge'], [w.kudos, 'kudos']];
-  stats.forEach(([n, l], i) => { const x = 100 + i * 230; t(String(n), x, 1600, '800 72px', '#E5B567'); t(l, x, 1650, '600 28px', 'rgba(255,255,255,.75)'); });
-  t(funL('1 Petrus 2:9', '1 Peter 2:9') + ' • ROYAL PRIESTHOOD Digital HUB', 100, 1800, '600 30px', 'rgba(255,255,255,.7)');
-  funShareCanvas(cv, `rp-wrapped-${w.year}.png`, `🎁 RP Wrapped ${w.year}`);
+    funText(ctx, `ROYAL PRIESTHOOD Digital HUB • ${funL('1 Petrus 2:9', '1 Peter 2:9')}`, W / 2, H - 92, '600 26px', 'rgba(255,255,255,.55)', 'center');
+    await funShareCanvas(cv, `rp-wrapped-${w.year}.png`, `🎁 RP Wrapped ${w.year}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
+  }
 }
 
 // ----- MY DASHBOARD -----
