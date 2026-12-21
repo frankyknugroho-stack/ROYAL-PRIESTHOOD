@@ -52,7 +52,7 @@
   <script src="assets/fun.js?v=5"></script>
   <script src="assets/board.js?v=1"></script>
   <script src="assets/rundown-pdf.js?v=1"></script>
-  <script src="assets/changelog.js?v=4"></script>
+  <script src="assets/changelog.js?v=5"></script>
   <script src="assets/events.js?v=6"></script>
   <script src="assets/absensi.js?v=9"></script>
   <script src="assets/profile.js?v=3"></script>
@@ -12240,7 +12240,7 @@ function renderSongBankTab() {
           <button onclick="setSongBankFilter('Lagu Cepat')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'Lagu Cepat' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Lagu Cepat</button>
           <button onclick="setSongBankFilter('Lagu Lambat')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'Lagu Lambat' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Lagu Lambat</button>
         </div>
-        <div class="rp-seg self-start sm:self-auto shrink-0" role="group" aria-label="Tampilan Song Bank">
+        <div class="rp-seg self-start lg:self-auto shrink-0" role="group" aria-label="Tampilan Song Bank">
           <button onclick="setSongBankView('grid')" aria-pressed="${getSongBankView() === 'grid'}"><span aria-hidden="true">▦</span> Thumbnail</button>
           <button onclick="setSongBankView('list')" aria-pressed="${getSongBankView() === 'list'}"><span aria-hidden="true">☰</span> List</button>
         </div>
