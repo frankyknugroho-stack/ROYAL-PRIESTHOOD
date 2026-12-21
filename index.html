@@ -39,7 +39,7 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=11"></script>
+  <script src="assets/i18n.js?v=12"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
@@ -54,7 +54,7 @@
   <script src="assets/guide.js?v=8"></script>
   <script src="assets/members.js?v=2"></script>
   <script src="assets/announce.js?v=3"></script>
-  <script src="assets/availability.js?v=1"></script>
+  <script src="assets/availability.js?v=3"></script>
   <script src="assets/pwa.js?v=2"></script>
   <script src="assets/push.js?v=1"></script>
   <style>
@@ -350,6 +350,26 @@
     .rp-dot.is-plan { background: transparent; box-shadow: inset 0 0 0 1.5px rgb(var(--c)); }
     .rp-bar { --c: var(--sun); width: 4px; align-self: stretch; border-radius: 4px; background: rgb(var(--c)); flex: none; }
     .rp-bar.rp-ev-pray { --c: var(--pray); } .rp-bar.rp-ev-holy { --c: var(--holy); } .rp-bar.rp-ev-event { --c: var(--event); }
+    /* Kalender isi ketersediaan */
+    .av-week, .av-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .av-week span { text-align: center; font-size: 11px; font-weight: 700; opacity: .6; padding-bottom: 2px; }
+    .av-cell { min-height: 58px; border-radius: 12px; padding: 5px 6px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; position: relative; }
+    .av-off { opacity: .32; }
+    .av-num { font-size: 13px; font-weight: 800; line-height: 1.1; }
+    .av-day { background: rgba(217, 154, 43, .1); border: 1px solid rgba(217, 154, 43, .45); cursor: pointer; transition: transform .08s, background .15s; }
+    .av-day:hover:not(:disabled) { background: rgba(217, 154, 43, .2); }
+    .av-day:active:not(:disabled) { transform: scale(.96); }
+    .av-day:disabled { opacity: .35; cursor: not-allowed; }
+    .av-day.is-today .av-num { text-decoration: underline; text-underline-offset: 3px; }
+    .av-day.is-yes { background: rgb(16, 185, 129); border-color: rgb(52, 211, 153); color: #04130d; }
+    .av-day.is-no { background: rgb(244, 63, 94); border-color: rgb(251, 113, 133); color: #fff; }
+    .av-mark { position: absolute; top: 4px; right: 6px; font-size: 15px; font-weight: 900; line-height: 1; }
+    .av-kind { margin-top: auto; font-size: 9.5px; font-weight: 600; opacity: .8; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .av-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+    .av-dot-open { background: rgba(217, 154, 43, .25); border: 1px solid rgba(217, 154, 43, .6); }
+    .av-dot-yes { background: rgb(16, 185, 129); }
+    .av-dot-no { background: rgb(244, 63, 94); }
+    @media (max-width: 420px) { .av-cell { min-height: 50px; padding: 4px; border-radius: 10px; } .av-kind { font-size: 8.5px; } .av-mark { font-size: 13px; right: 4px; } }
     .av-cal-badge { display: inline-block; padding: 0 4px; border-radius: 6px; background: rgba(244, 63, 94, .22); color: #fda4af; font-size: 9px; font-weight: 800; line-height: 14px; }
     .rp-seg { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(127, 140, 165, .18); }
     .rp-seg button { padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; }

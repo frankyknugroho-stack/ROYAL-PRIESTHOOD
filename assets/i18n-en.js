@@ -2658,5 +2658,12 @@ window.RP_EN = {
   "Hak mengubah data": "Who can change data",
   "diperiksa di server: jadwal, formasi, event, posisi, cabang, banner, dan daftar RPM hanya oleh RPM; profil hanya oleh pemiliknya atau RPM.": "is checked on the server: the schedule, line-up, events, positions, branches, banners and RPM list only by the RPM; a profile only by its owner or the RPM.",
   "Bila muncul Konfirmasi akun Google,": "If Confirm Google account appears,",
-  "tekan sekali dan pilih akun yang sama. Perubahan tetap tersimpan di perangkat sampai terkirim.": "press it once and choose the same account. Changes stay on the device until they are sent."
+  "tekan sekali dan pilih akun yang sama. Perubahan tetap tersimpan di perangkat sampai terkirim.": "press it once and choose the same account. Changes stay on the device until they are sent.",
+  "Ketuk tanggal untuk menandai:": "Tap a date to mark it:",
+  "Tandai sebagai": "Mark as",
+  "Ada jadwal": "Has services",
+  "Tidak bisa tanggal {}": "Unavailable on {}",
+  "{*}: {*}. Bisa": "{}: {}. Available",
+  "{*}: {*}. Tidak bisa": "{}: {}. Unavailable",
+  "{*}: {*}. belum diisi": "{}: {}. Not filled in"
 };
