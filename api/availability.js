@@ -75,6 +75,9 @@ async function run(body, access, email, store, mk) {
   if (body.op !== 'save') throw new Fail(400, 'INPUT', 'Permintaan tidak dikenal.');
   // Bulan yang sudah lewat tidak bisa diubah lagi
   if (mk < nowJakarta().slice(0, 7)) throw new Fail(400, 'PAST', 'Bulan ini sudah lewat.');
+  // Bulan berjalan dan 6 bulan berikutnya, sama seperti pilihan di aplikasi
+  const [y, m] = nowJakarta().slice(0, 7).split('-').map(Number), lastM = y * 12 + m - 1 + 6;
+  if (mk > `${Math.floor(lastM / 12)}-${String(lastM % 12 + 1).padStart(2, '0')}`) throw new Fail(400, 'FUTURE', 'Ketersediaan baru bisa diisi sampai 6 bulan ke depan.');
   let id = access.me?.id;
   if (body.memberId && body.memberId !== id) {
     if (!access.coord) throw new Fail(403, 'ROLE', 'Ketersediaan hanya bisa diisi untuk diri sendiri.');

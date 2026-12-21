@@ -2,6 +2,8 @@
 // RPM, Service Coordinator, dan ketua tim melihat rekapnya di SCHEDULE dan kalender; saat menyusun formasi,
 // anggota yang tidak bisa pada tanggal itu tidak bisa dicentang. Data dari /api/availability.
 const AV_BTN = 'px-4 py-2 rounded-full text-xs font-bold';
+// Bulan yang bisa diisi: bulan berjalan dan 6 bulan berikutnya (server memakai batas yang sama)
+const AV_MONTHS_AHEAD = 6;
 
 function avState() {
   const email = (APP_STATE.currentUser?.email || '').toLowerCase();
@@ -79,7 +81,10 @@ function avSummary(mk, memberId) {
 // ---- Formulir anggota ----
 function avOpenForm(mk, memberId, mode) {
   if (!APP_STATE.currentUser?.isLoggedIn) return showToast('Masuk dengan Google dulu.');
+  const cur = isoDate(new Date()).slice(0, 7), last = shiftMonthKey(cur, AV_MONTHS_AHEAD);
   mk = mk || avNextMonth();
+  if (mk < cur) mk = cur;
+  if (mk > last) mk = last;
   const me = pfMe();
   memberId = memberId || me?.id;
   if (!memberId) return showToast('Akun ini belum ada di RP TEAM. Minta RPM menambahkan email Anda.');
@@ -93,7 +98,7 @@ function avRenderForm() {
   const dr = window.__avDraft;
   if (!dr) return;
   const { mk, memberId } = dr, member = (APP_STATE.teamMembers || []).find(m => m.id === memberId);
-  const cur = isoDate(new Date()).slice(0, 7), months = [cur, shiftMonthKey(cur, 1), shiftMonthKey(cur, 2)];
+  const cur = isoDate(new Date()).slice(0, 7), months = Array.from({ length: AV_MONTHS_AHEAD + 1 }, (_, i) => shiftMonthKey(cur, i));
   const dates = avDates(mk), byDate = new Map(dates.map(d => [d.date, d])), today = isoDate(new Date());
   const other = memberId !== pfMe()?.id;
   const mode = dr.mode || 'yes';
@@ -129,7 +134,7 @@ function avRenderForm() {
     <p class="opacity-80">${other ? 'Isikan sesuai kabar dari anggota ini.' : 'Beri tahu tanggal Anda bisa dan tidak bisa bertugas, supaya RPM bisa menyusun jadwal dengan tepat. Tanggal yang ditandai <b>Tidak bisa</b> tidak akan bisa dipilih untuk Anda saat penyusunan formasi.'}</p>
     <div class="flex items-center justify-between gap-2" role="group" aria-label="Pilih bulan">
       ${arrow(months[idx - 1], '‹', 'Bulan sebelumnya')}
-      <div class="font-extrabold text-base">${escapeHtml(formatMonthKeyLabel(mk))}</div>
+      <select onchange="avSwitchMonth(this.value)" aria-label="Pilih bulan" class="av-month font-extrabold text-base text-center bg-transparent border border-white/15 rounded-full px-4 py-1.5 cursor-pointer">${months.map(m => `<option value="${m}" ${m === mk ? 'selected' : ''}>${escapeHtml(formatMonthKeyLabel(m))}</option>`).join('')}</select>
       ${arrow(months[idx + 1], '›', 'Bulan berikutnya')}
     </div>
     ${dates.length ? `
