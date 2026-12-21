@@ -5912,8 +5912,8 @@ function renderTopPersonalSection() {
   } else {
     dutyCardsHtml = `
       <div class="col-span-full apple-card-soft p-5 sm:p-7 text-center space-y-2.5 border border-white/10">
-        <div class="w-12 h-12 mx-auto rounded-full bg-rpGold/15 border border-rpGold/30 flex items-center justify-center text-xl">
-          🕊️
+        <div class="w-12 h-12 mx-auto rounded-full overflow-hidden border border-rpGold/40 shadow-[0_0_18px_rgba(217,154,43,.25)]">
+          <img src="assets/brand/rp-icon-192.png?v=2" alt="" aria-hidden="true" class="w-full h-full object-cover" decoding="async">
         </div>
         <h4 class="text-base font-bold text-white">${pastDuties.length ? 'Belum ada tugas yang akan datang' : 'Belum Ada Jadwal Tugas Bulan Ini'}</h4>
         <p class="text-xs opacity-75 max-w-lg mx-auto leading-relaxed">
