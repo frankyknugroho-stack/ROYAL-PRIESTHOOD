@@ -17,7 +17,7 @@ const RP_GUIDE_SECTIONS = [
     ["Alamat dan kontak terdekat bersifat pribadi.", "Hanya Anda dan RPM yang bisa melihatnya."]
   ] },
   { who: "all", icon: "🏠", title: "MY DASHBOARD: tugas dan undangan Anda", tab: "weekly", label: "Buka MY DASHBOARD", steps: [
-    ["Pengumuman", "dari RPM tampil paling atas sampai Anda menekan Sudah saya baca."],
+    ["Pengumuman yang disematkan", "RPM tampil paling atas. Pengumuman baru menyapa lewat pop-up saat Anda membuka aplikasi."],
     ["Jadwal Tugas Anda", "menampilkan tugas terdekat paling atas, lengkap dengan hitungan harinya, tempat, posisi, formasi tim, dan jam latihan. Tugas yang sudah lewat dilipat di bagian bawah."],
     ["Bagian Perjalanan saya", "merangkum pelayanan, ibadah, dan Contact Anda bulan ini. Pilih tanggal yang belum diisi untuk mengisi absensi."],
     ["Undangan event", "muncul bila Anda diundang ke acara tim di luar ibadah. Acaranya bisa disimpan ke Google Calendar."],
@@ -53,8 +53,8 @@ const RP_GUIDE_SECTIONS = [
     ["Pilih nama", "di RP TEAM atau di formasi jadwal untuk melihat profil dan daftar tugasnya bulan ini."]
   ] },
   { who: "all", icon: "📢", title: "PENGUMUMAN dari RPM", tab: "announce", label: "Buka PENGUMUMAN", steps: [
-    ["Pengumuman baru", "langsung diberitahukan saat Anda membuka aplikasi, dan jumlahnya tampil di menu PENGUMUMAN."],
-    ["Tekan Sudah saya baca", "setelah membaca, supaya RPM tahu kabarnya sudah sampai."],
+    ["Pengumuman baru", "muncul sebagai pop-up di tengah layar saat Anda membuka aplikasi. Semua pengumuman bisa dibuka lagi lewat menu garis tiga (☰), lalu 📢 PENGUMUMAN."],
+    ["Tekan Sudah saya baca", "setelah membaca, supaya RPM tahu kabarnya sudah sampai. Nanti saja menunda sampai Anda membuka aplikasi lagi."],
     ["Bagikan", "lewat Kirim ke WA atau Salin bila perlu diteruskan."]
   ] },
   { who: "all", icon: "🙏", title: "PRAYER WALL: pokok doa", tab: "prayer", label: "Buka PRAYER WALL", steps: [
@@ -109,7 +109,7 @@ const RP_GUIDE_SECTIONS = [
     ["Edit formasi", "mengatur pelayan di setiap posisi. Permintaan tukar jadwal disetujui di bagian Tukar jadwal."]
   ] },
   { who: "rpm", icon: "📢", title: "Membuat pengumuman", tab: "announce", label: "Buka PENGUMUMAN", steps: [
-    ["Buat pengumuman", "di tab PENGUMUMAN. Tulis judul dan isinya; format WA seperti *tebal* dan link bisa dipakai, gambar boleh ditambahkan."],
+    ["Buat pengumuman", "lewat menu garis tiga (☰), lalu 📢 PENGUMUMAN. Tulis judul dan isinya; format WA seperti *tebal* dan link bisa dipakai, gambar boleh ditambahkan."],
     ["Pilih penerimanya.", "Seluruh tim, atau hanya posisi dan cabang tertentu. Tandai Penting, sematkan di MY DASHBOARD, atau atur tanggal berakhirnya."],
     ["Kirim juga ke grup WA", "setelah terbit, supaya yang jarang membuka aplikasi tetap tahu."],
     ["Lihat siapa yang sudah membaca", "lewat tombol Dibaca. Yang belum membaca bisa diingatkan lewat WA."]

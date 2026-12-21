@@ -34,21 +34,21 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=6"></script>
+  <script src="assets/i18n.js?v=7"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
   <link rel="stylesheet" href="assets/performance.css?v=5" />
   <script src="assets/performance.js?v=5"></script>
-  <script src="assets/events.js?v=3"></script>
+  <script src="assets/events.js?v=4"></script>
   <script src="assets/absensi.js?v=6"></script>
   <script src="assets/profile.js?v=2"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
-  <script src="assets/guide.js?v=3"></script>
+  <script src="assets/guide.js?v=4"></script>
   <script src="assets/members.js?v=2"></script>
-  <script src="assets/announce.js?v=1"></script>
+  <script src="assets/announce.js?v=2"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -584,8 +584,9 @@ function ensureBrandBannerSet() {
 
       <div id="authHeaderSlot" class="flex items-center shrink-0"></div>
 
-      <button onclick="toggleMobileDrawer()" class="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center transition shrink-0" aria-label="Buka Navigasi">
+      <button onclick="toggleMobileDrawer()" class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center transition shrink-0" aria-label="Buka Navigasi">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span data-an-badge hidden class="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[17px] text-center"></span>
       </button>
     </div>
   </div>
@@ -4170,7 +4171,6 @@ function renderNavigationMenu() {
       <button type="button" data-nav-arrow="-1" onclick="scrollNavMenu(-1)" class="nav-scroll-arrow left-1.5" aria-label="Geser menu ke kiri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div id="navScroller" onscroll="updateNavScrollHint()" class="px-4 sm:px-8 py-1.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
         <button data-nav="weekly" onclick="navigateTo('weekly')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">MY DASHBOARD</button>
-        <button data-nav="announce" onclick="navigateTo('announce')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition inline-flex items-center gap-1.5">PENGUMUMAN <span data-an-badge hidden class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[18px] text-center"></span></button>
         <button data-nav="schedule" onclick="navigateTo('schedule')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SCHEDULE</button>
         <button data-nav="setlist" onclick="navigateTo('setlist')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SETLIST</button>
         <button data-nav="rundown" onclick="navigateTo('rundown')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SERVICE RUNDOWN</button>
@@ -4195,7 +4195,7 @@ function renderNavigationMenu() {
         <span class="text-xs opacity-50">→</span>
       </button>
       <button onclick="navigateTo('announce'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
-        <span class="inline-flex items-center gap-2">PENGUMUMAN <span data-an-badge hidden class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[18px] text-center"></span></span>
+        <span class="inline-flex items-center gap-2">📢 PENGUMUMAN <span data-an-badge hidden class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[18px] text-center"></span></span>
         <span class="text-xs opacity-50">→</span>
       </button>
       <button onclick="navigateTo('schedule'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">

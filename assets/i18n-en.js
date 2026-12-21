@@ -2466,5 +2466,14 @@ window.RP_EN = {
   "Lihat siapa yang sudah membaca": "See who has read it",
   "lewat tombol Dibaca. Yang belum membaca bisa diingatkan lewat WA.": "with the Read button. Those who haven't read it can be reminded via WA.",
   "Pengumuman untuk tim": "Announcements for the team",
-  "Tampilan Song Bank dan Rundown": "Song Bank and Rundown views"
+  "Tampilan Song Bank dan Rundown": "Song Bank and Rundown views",
+  "Pengumuman yang disematkan": "Pinned announcements",
+  "RPM tampil paling atas. Pengumuman baru menyapa lewat pop-up saat Anda membuka aplikasi.": "from the RPM appear at the top. New announcements greet you in a pop-up when you open the app.",
+  "muncul sebagai pop-up di tengah layar saat Anda membuka aplikasi. Semua pengumuman bisa dibuka lagi lewat menu garis tiga (☰), lalu 📢 PENGUMUMAN.": "appear as a pop-up in the middle of the screen when you open the app. All announcements can be opened again from the three-line menu (☰), then 📢 ANNOUNCEMENTS.",
+  "setelah membaca, supaya RPM tahu kabarnya sudah sampai. Nanti saja menunda sampai Anda membuka aplikasi lagi.": "after reading, so the RPM knows the news reached you. Later postpones it until you open the app again.",
+  "lewat menu garis tiga (☰), lalu 📢 PENGUMUMAN. Tulis judul dan isinya; format WA seperti *tebal* dan link bisa dipakai, gambar boleh ditambahkan.": "from the three-line menu (☰), then 📢 ANNOUNCEMENTS. Write a title and the text; WA formatting such as *bold* and links work, and you can add an image.",
+  "✓ Sudah dibaca, berikutnya": "✓ Read, next",
+  "Terima kasih, pengumuman sudah ditandai dibaca.": "Thank you, the announcement is marked as read.",
+  "📌 Pengumuman": "📌 Announcements",
+  "📢 PENGUMUMAN": "📢 ANNOUNCEMENTS"
 };

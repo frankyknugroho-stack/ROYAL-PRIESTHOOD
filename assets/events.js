@@ -237,7 +237,7 @@ function evNoticeOpen() {
 }
 function evCheckNotice() {
   const modalOpen = !document.getElementById('appModal')?.classList.contains('hidden');
-  if (!window.__hasLoadedCloudData || modalOpen || document.getElementById('evNotice') || document.getElementById('anNotice')) return;
+  if (!window.__hasLoadedCloudData || modalOpen || document.getElementById('evNotice') || document.getElementById('anPopup')) return;
   const list = evUnseen(), ids = list.map(s => s.id).join(',');
   if (!list.length || window.__evNoticeLater === ids) return;
   document.body.insertAdjacentHTML('beforeend', `<div id="evNotice" data-ids="${escapeHtml(ids)}" role="status" class="no-print fixed left-3 right-3 sm:left-5 sm:right-auto bottom-5 z-[45] sm:w-[380px] apple-card p-4 shadow-2xl border border-rpGold/50 space-y-3">
