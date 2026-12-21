@@ -26,7 +26,8 @@ export function canManagePeople(email, core) {
   return !!m && (m.role === 'RPM' || m.role === 'SERVICE_COORD' || (m.positions || []).includes('Service Coordinator'));
 }
 
-const httpUrl = v => { const s = text(v, 500); return /^https:\/\//i.test(s) || /^assets\//.test(s) ? s : ''; };
+// Foto: https://…, aset aplikasi, atau hasil unggahan ke R2 lewat /api/media (alamat relatif /api/media?key=media%2F…)
+const httpUrl = v => { const s = text(v, 500); return /^https:\/\//i.test(s) || /^assets\//.test(s) || /^\/api\/media\?key=media(%2F|\/)[A-Za-z0-9%._\-/]+$/.test(s) ? s : ''; };
 export function cleanPerson(p, by) {
   const roles = [...new Set((Array.isArray(p?.roles) ? p.roles : []).filter(r => ROLES.includes(r)))];
   const name = text(p?.name, 80);

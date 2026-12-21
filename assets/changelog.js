@@ -2,6 +2,12 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.2.1', stage: 'release', date: '2026-12-22', title: ['Foto pembicara tersimpan', 'Speaker photos save correctly'],
+    items: [
+      ['f', 'Foto yang diunggah untuk Pembicara, Hamba Tuhan & Tim Tambahan kini ikut tersimpan', 'Photos uploaded for Speakers, Pastors & Additional Team are now saved']
+    ]
+  },
+  {
     v: '1.2.0', stage: 'release', date: '2026-12-22', title: ['Daftar Contact di RP TEAM', 'Contact list in RP TEAM'],
     items: [
       ['n', 'RP TEAM → Contact: daftar kelompok Contact dengan ketua, hari, lokasi, dan jumlah pelayan RP di tiap Contact', 'RP TEAM → Contact: list of Contact groups with leader, day, location and the number of RP servants in each'],
