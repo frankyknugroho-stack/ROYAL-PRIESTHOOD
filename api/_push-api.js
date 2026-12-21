@@ -1,5 +1,5 @@
 /**
- * Vercel Serverless Function: /api/push
+ * /api/push (diarahkan ke fungsi /api/announce lewat vercel.json, karena paket Vercel membatasi jumlah fungsi)
  * - GET                      → kunci publik VAPID dan apakah perangkat ini (?endpoint=) sudah terdaftar
  * - GET ?cron=duty           → Vercel Cron 18.00 WIB: pengingat tugas dan undangan untuk besok
  * - POST { op: 'subscribe', as, sub, lang }   → daftarkan perangkat ini untuk akun yang masuk
@@ -82,4 +82,3 @@ export async function handle(req, res, store) {
   }
 }
 
-export default function handler(req, res) { return handle(req, res); }

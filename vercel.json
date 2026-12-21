@@ -5,7 +5,7 @@
       "schedule": "0 0 * * *"
     },
     {
-      "path": "/api/push?cron=duty",
+      "path": "/api/announce?svc=push&cron=duty",
       "schedule": "0 11 * * *"
     }
   ],
@@ -13,5 +13,11 @@
     "api/reminders.js": {
       "maxDuration": 60
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/push",
+      "destination": "/api/announce?svc=push"
+    }
+  ]
 }
