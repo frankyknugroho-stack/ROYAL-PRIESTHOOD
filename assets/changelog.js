@@ -2,6 +2,18 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.1.0', stage: 'release', date: '2026-12-21', title: ['Profil lengkap & rekaman latihan', 'Full profiles & rehearsal recordings'],
+    items: [
+      ['n', 'Profil anggota dengan tab Profil, Papan, Kudos, dan Badge', 'Member profiles with Profile, Board, Kudos and Badge tabs'],
+      ['n', 'Papan profil: ucapan ulang tahun dan catatan dari rekan, terlihat seluruh tim; pengirim, pemilik profil, atau RPM bisa menghapus', 'Profile board: birthday wishes and notes from teammates, visible to the whole team; the sender, the profile owner or RPM can delete'],
+      ['n', 'Tulis catatan untuk rekan kapan saja, disertai notifikasi', 'Write a note to a teammate any time, with a notification'],
+      ['n', 'Koleksi kudos yang diterima tampil di profil', 'Kudos received are collected on the profile'],
+      ['n', 'Ulang tahun minggu ini tampil di atas RP TEAM, dengan tombol ucapan dan papan', "This week's birthdays at the top of RP TEAM, with wish and board buttons"],
+      ['n', 'Setlist: Rekaman Latihan di bawah YouTube Playlist; link YouTube atau Google Drive bisa diputar langsung', 'Setlist: Rehearsal Recordings below the YouTube Playlist; YouTube or Google Drive links play inline'],
+      ['u', 'Ucapan ulang tahun kini tampil di papan profil penerimanya', 'Birthday wishes now appear on the recipient\'s profile board']
+    ]
+  },
+  {
     v: '1.0.0', stage: 'launch', date: '2026-12-21', title: ['Peluncuran resmi', 'Official launch'],
     items: [
       ['n', 'Direktori Pembicara, Hamba Tuhan bertugas (pembuka & penutup ibadah), dan Tim tambahan di luar member; status Internal MDC / Eksternal, catatan teknis, foto', 'Directory of speakers, pastors on duty (opening & closing the service) and additional non-member team; MDC internal / external status, technical notes, photo'],
@@ -129,6 +141,7 @@ const RP_VERSIONS = [
   }
 ];
 const RP_APP_VERSION = RP_VERSIONS[0].v;
+const vsStage = st => st === 'launch' ? 'Launch' : st === 'beta' ? 'Beta' : 'Release';
 
 function renderVersionTab() {
   const en = typeof i18nLang === 'string' && i18nLang === 'en';
@@ -141,8 +154,8 @@ function renderVersionTab() {
       const list = r.items.filter(x => x[0] === k);
       return list.length ? `<div class="vs-group"><span class="vs-kind ${cls}">${label}</span><ul>${list.map(x => `<li>${escapeHtml(en ? x[2] : x[1])}</li>`).join('')}</ul></div>` : '';
     }).join('');
-    const head = `<span class="vs-tag ${r.stage === 'launch' ? 'is-launch' : ''}">v${r.v}</span>
-      <span class="min-w-0 flex-1"><b class="block">${L(r.title)}</b><small>${date(r.date)} • ${r.stage === 'launch' ? 'Launch' : 'Beta'} • ${r.items.length} ${en ? 'changes' : 'perubahan'}</small></span>`;
+    const head = `<span class="vs-tag ${r.stage !== 'beta' ? 'is-launch' : ''}">v${r.v}</span>
+      <span class="min-w-0 flex-1"><b class="block">${L(r.title)}</b><small>${date(r.date)} • ${vsStage(r.stage)} • ${r.items.length} ${en ? 'changes' : 'perubahan'}</small></span>`;
     return i < 2
       ? `<article class="vs-card apple-card p-4 sm:p-5"><div class="vs-head">${head}</div>${body}</article>`
       : `<details class="vs-card apple-card p-4 sm:p-5"><summary class="vs-head">${head}<span class="vs-chev" aria-hidden="true">▾</span></summary>${body}</details>`;
@@ -150,7 +163,7 @@ function renderVersionTab() {
   return `<div class="space-y-4 max-w-3xl mx-auto" data-no-i18n>
     <section class="apple-card p-5 sm:p-6 vs-hero">
       <div class="text-xs font-bold uppercase tracking-widest text-rpGold">${en ? 'App version' : 'Versi aplikasi'}</div>
-      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-1">v${latest.v} <span class="vs-tag is-launch align-middle">${latest.stage === 'launch' ? 'Launch' : 'Beta'}</span></h2>
+      <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-1">v${latest.v} <span class="vs-tag is-launch align-middle">${vsStage(latest.stage)}</span></h2>
       <p class="text-sm opacity-80 mt-2">${en ? 'Released' : 'Dirilis'} ${date(latest.date)}. ${en ? `From the first beta on ${date('2026-11-24')} until launch: ${RP_VERSIONS.length} versions and ${RP_VERSIONS.reduce((a, r) => a + r.items.length, 0)} recorded changes.` : `Sejak beta pertama ${date('2026-11-24')} hingga peluncuran: ${RP_VERSIONS.length} versi dan ${RP_VERSIONS.reduce((a, r) => a + r.items.length, 0)} perubahan tercatat.`}</p>
     </section>
     <div class="vs-timeline">${RP_VERSIONS.map(card).join('')}</div>

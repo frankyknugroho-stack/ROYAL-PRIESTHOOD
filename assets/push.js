@@ -365,12 +365,20 @@ async function pushSyncQuiet() {
   } catch {} finally { window.__pushSyncing = false; }
 }
 
-// ---- Membuka bagian yang dituju notifikasi (?open=announce | weekly | sop | schedule&date=YYYY-MM-DD) ----
+// ---- Membuka bagian yang dituju notifikasi (?open=announce | weekly | sop | profile | schedule&date=YYYY-MM-DD) ----
 function pushOpenTarget(href) {
   let u;
   try { u = new URL(href, location.origin); } catch { return false; }
   const open = u.searchParams.get('open'), date = u.searchParams.get('date') || '';
-  if (!['announce', 'weekly', 'schedule', 'sop'].includes(open)) return false;
+  if (!['announce', 'weekly', 'schedule', 'sop', 'profile'].includes(open)) return false;
+  // Catatan/ucapan baru: buka papan di profil saya sendiri
+  if (open === 'profile') {
+    const me = typeof funMe === 'function' ? funMe() : null;
+    if (typeof isAppModalOpen === 'function' && isAppModalOpen()) closeModal();
+    navigateTo('team');
+    if (me) setTimeout(() => openMemberDetailModal(me.id, 'board'), 50);
+    return true;
+  }
   if (open === 'schedule' && /^\d{4}-\d{2}-\d{2}$/.test(date) && typeof goToCalendarMonth === 'function') goToCalendarMonth(date.slice(0, 7), date);
   if (typeof isAppModalOpen === 'function' && isAppModalOpen()) closeModal();
   // Pengingat SOP: yang tidak punya menu SOP diarahkan ke Setlist

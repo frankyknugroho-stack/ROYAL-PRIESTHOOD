@@ -181,7 +181,7 @@ function funWishLoad(force) {
   fetch('/api/points?view=wishes').then(r => r.json()).then(j => {
     if (!j.success) throw 0;
     Object.assign(s, { data: j, at: Date.now() });
-    if (APP_STATE.activeTab === 'weekly' && !(typeof isAppModalOpen === 'function' && isAppModalOpen())) renderCurrentView();
+    if (['weekly', 'team'].includes(APP_STATE.activeTab) && !(typeof isAppModalOpen === 'function' && isAppModalOpen())) renderCurrentView();
   }).catch(() => { s.failAt = Date.now(); }).finally(() => { s.loading = false; });
 }
 const funWishText = m => `Selamat ulang tahun, ${m.nickname || m.fullName}! 🎂 Tuhan Yesus memberkati, memberi kesehatan, sukacita, dan semakin dipakai dalam pelayanan-Nya.`;
@@ -237,7 +237,8 @@ function openWishModal(memberId, days = 0) {
   if (!m) return;
   const quick = [funWishText(m), 'Selamat ulang tahun! Kiranya kasih karunia Tuhan selalu menyertai langkahmu 🙏', 'Happy birthday! Tetap semangat melayani, God bless you 🎉'];
   openModal(`Ucapan untuk ${m.nickname || m.fullName}`, `<div class="space-y-3 text-sm">
-    <p class="opacity-75">${days > 0 ? `Ucapan disimpan dan baru muncul di dashboard ${escapeHtml(m.nickname || m.fullName)} pada hari ulang tahunnya, disertai notifikasi pagi hari.` : `Ucapan dikirim lewat RP HUB dan muncul di dashboard ${escapeHtml(m.nickname || m.fullName)}, disertai notifikasi bila notifikasinya aktif.`}</p>
+    <p class="opacity-75">${days > 0 ? `Ucapan disimpan dan baru muncul di papan profil ${escapeHtml(m.nickname || m.fullName)} pada hari ulang tahunnya, disertai notifikasi pagi hari.` : `Ucapan dikirim lewat RP HUB dan muncul di papan profil ${escapeHtml(m.nickname || m.fullName)}, disertai notifikasi bila notifikasinya aktif.`}</p>
+    <p class="text-xs opacity-70">Papan profil bisa dibaca seluruh tim.</p>
     <div class="flex flex-col gap-1.5">${quick.map(q => `<button type="button" onclick="document.getElementById('whMsg').value=this.textContent" class="text-left px-3 py-2 rounded-xl bg-white/[0.07] hover:bg-white/15 text-xs">${escapeHtml(q)}</button>`).join('')}</div>
     <textarea id="whMsg" rows="4" maxlength="300" placeholder="Tulis ucapan Anda" aria-label="Ucapan ulang tahun" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-sm focus:border-rpGold focus:outline-none"></textarea>
     <p id="whErr" class="hidden p-3 rounded-xl bg-rose-500/20 text-sm" role="alert"></p>
@@ -254,6 +255,7 @@ async function sendWish(memberId) {
     const j = await r.json().catch(() => ({}));
     if (!j.success) return fail(j.message || 'Ucapan belum terkirim. Coba lagi.');
     Object.assign(window.__wish, { data: j, at: Date.now() });
+    if (window.__prof?.[memberId]) window.__prof[memberId].at = 0;
     closeModal();
     rpCelebrate('🎂');
     showToast(j.sent?.find(x => x.to === memberId) && (funBirthdays().find(x => x.m.id === memberId)?.days || 0) > 0 ? 'Ucapan tersimpan dan akan muncul pada hari ulang tahunnya.' : 'Ucapan terkirim. Terima kasih sudah memberkati!');
