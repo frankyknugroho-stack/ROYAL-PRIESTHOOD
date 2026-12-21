@@ -3040,5 +3040,20 @@ window.RP_EN = {
   "Kudos untuk {} rekan": "Kudos for {} teammates",
   "Pesan yang sama dikirim ke semua rekan yang dipilih.": "The same message goes to every selected teammate.",
   "💛 Kirim kudos ({})": "💛 Send kudos ({})",
-  "Kudos terkirim ke {} rekan. Terima kasih sudah saling menguatkan!": "Kudos sent to {} teammates. Thank you for encouraging one another!"
+  "Kudos terkirim ke {} rekan. Terima kasih sudah saling menguatkan!": "Kudos sent to {} teammates. Thank you for encouraging one another!",
+  "Kirim Briefing": "Send Briefing",
+  "Unduh PDF": "Download PDF",
+  "Info & Crew": "Info & Crew",
+  "Impor lagu dari Setlist": "Import songs from Setlist",
+  "Pakai template umum": "Use the general template",
+  "Buat rundown baru": "Create a new rundown",
+  "Pembicara & tim tambahan": "Speakers & additional team",
+  "Print": "Print",
+  "Ucapan": "Wishes",
+  "Ulang tahun {*}": "Birthday {}",
+  "besok": "tomorrow",
+  "Ucapan disimpan dan baru muncul di dashboard {*} pada hari ulang tahunnya, disertai notifikasi pagi hari.": "Your wishes are saved and will appear on {}'s dashboard on their birthday, with a morning notification.",
+  "Ucapan tersimpan dan akan muncul pada hari ulang tahunnya.": "Wishes saved. They will appear on the birthday.",
+  "Ucapan bisa dikirim mulai 7 hari sebelum sampai 3 hari sesudah ulang tahun.": "Wishes can be sent from 7 days before until 3 days after the birthday.",
+  "🎂 Ulang tahun": "🎂 Birthday"
 };

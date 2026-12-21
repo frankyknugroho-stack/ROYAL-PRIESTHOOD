@@ -217,3 +217,19 @@ html.light .bd-tile, html.light .bd-ch li, html.light .kd-chip { background: rgb
 button.kd-chip[aria-pressed="true"] { background: rgba(229,181,103,.28); border-color: #E5B567; color: #F5D9A8; }
 .kd-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 999px; background: rgba(20,18,12,.92); border: 1px solid rgba(229,181,103,.5); box-shadow: 0 10px 30px rgba(0,0,0,.45); backdrop-filter: blur(8px); }
 html.light .kd-bar { background: rgba(255,250,240,.95); }
+.fun-bday-who { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 2px; border-radius: 12px; }
+.fun-bday-who:hover b { color: #E5B567; }
+.fun-bday-who:focus-visible { outline: 2px solid #E5B567; outline-offset: 2px; }
+
+/* Service Rundown: pilihan jadwal + aksi ringkas */
+.rd-actions { display: grid; gap: 10px; width: 100%; }
+@media (min-width: 1024px) { .rd-actions { width: auto; max-width: 560px; justify-items: end; } }
+.rd-pick { width: 100%; padding: 10px 16px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15); font-size: 13px; font-weight: 600; }
+.rd-more { position: relative; }
+.rd-more > summary { list-style: none; cursor: pointer; }
+.rd-more > summary::-webkit-details-marker { display: none; }
+.rd-more-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 240px; display: grid; gap: 2px; padding: 6px; border-radius: 16px; background: #131824; border: 1px solid rgba(229,181,103,.3); box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+.rd-more-menu button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.rd-more-menu button:hover, .rd-more-menu button:focus-visible { background: rgba(229,181,103,.15); }
+html.light .rd-more-menu { background: #fff; border-color: rgba(0,0,0,.1); }
+html.light .rd-pick { background: rgba(0,0,0,.04); border-color: rgba(0,0,0,.12); }
