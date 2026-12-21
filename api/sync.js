@@ -8,6 +8,8 @@
  *   - v2/services/YYYY-MM.json  (schedules, setlists, rundowns per bulan)
  */
 
+import { notify, newEventInvites, eventInviteJob, createR2Store } from './_push.js';
+
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const LEGACY_KEY = 'rp_master_data.json';
 const BACKUP_KEY = 'rp_master_data_backup.json';
@@ -148,6 +150,18 @@ function assembleStateFromV2(manifest, core, community, loadedServicesMap) {
     lastUpdated: manifest?.lastUpdated || core?.updatedAt || new Date().toISOString(),
     updatedBy: manifest?.updatedBy || core?.updatedBy || 'RPM'
   };
+}
+
+// Notifikasi ke HP anggota yang baru diundang ke event. Tidak pernah membuat sinkron gagal.
+async function pushNewInvites(oldByMonth, services, members) {
+  try {
+    const found = Object.keys(oldByMonth).flatMap(mk => newEventInvites(oldByMonth[mk], services?.[mk]?.schedules, members || []));
+    if (!found.length) return;
+    const store = await createR2Store();
+    await Promise.race([notify(store, found.map(eventInviteJob)), new Promise(r => setTimeout(r, 8000))]);
+  } catch (err) {
+    console.error('Invite push error', err?.message);
+  }
 }
 
 export default async function handler(req, res) {
@@ -534,6 +548,16 @@ export default async function handler(req, res) {
         const prevSnapshot = assembleStateFromV2(manifest, bundle.core, bundle.community, bundle.services);
         await writeSafetyBackups(prevSnapshot);
 
+        // Jadwal lama tiap bulan yang berubah, untuk mencari undangan event yang baru
+        const oldSchedulesByMonth = {};
+        if (changes.services && typeof changes.services === 'object') {
+          for (const mk of Object.keys(changes.services)) {
+            if (!/^\d{4}-\d{2}$/.test(mk)) continue;
+            const prev = bundle.services?.[mk] || await readJsonFromR2(v2ServiceKey(mk));
+            oldSchedulesByMonth[mk] = Array.isArray(prev?.schedules) ? prev.schedules : [];
+          }
+        }
+
         const writes = [];
         if (changes.core) {
           const nextCore = { ...changes.core, updatedAt: nowIso, updatedBy };
@@ -582,6 +606,7 @@ export default async function handler(req, res) {
         writes.push(writeJsonToR2(LEGACY_KEY, nextAssembled));
 
         await Promise.all(writes);
+        await pushNewInvites(oldSchedulesByMonth, changes.services, bundle.core?.teamMembers);
         return res.status(200).json({
           success: true,
           cloud: true,

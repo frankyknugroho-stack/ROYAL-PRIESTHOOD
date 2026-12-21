@@ -9,6 +9,7 @@
  */
 import crypto from 'crypto';
 import { readSessionEmail, renewSession } from './_session.js';
+import { notify, announceJobs } from './_push.js';
 
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const KEY = 'v2/announce.json';
@@ -74,7 +75,7 @@ function cleanItem(body, prev, email, at) {
   };
 }
 
-async function run(body, access, email, store) {
+async function run(body, access, email, store, core) {
   const at = new Date().toISOString();
   if (!email) throw new Fail(401, 'LOGIN', 'Masuk dengan Google dulu.');
   if (body.op === 'read') {
@@ -89,6 +90,7 @@ async function run(body, access, email, store) {
   }
   if (!access.rpm) throw new Fail(403, 'ROLE', 'Hanya RPM yang bisa membuat atau mengubah pengumuman.');
   if (body.op === 'save') {
+    let fresh = null;
     await store.update(KEY, EMPTY, d => {
       const prev = body.id ? d.items.find(x => x.id === body.id) : null;
       if (body.id && !prev) throw new Fail(404, 'GONE', 'Pengumuman ini sudah dihapus. Muat ulang halaman.');
@@ -101,7 +103,10 @@ async function run(body, access, email, store) {
       // Pengumuman yang diubah isinya dianggap baru lagi bila RPM memintanya; penulisnya selalu dihitung sudah membaca
       if (prev && body.resetReads) delete d.reads[prev.id];
       if (access.me && (!prev || body.resetReads)) d.reads[item.id] = { ...(d.reads[item.id] || {}), [access.me.id]: at };
+      fresh = !prev || body.resetReads ? structuredClone(item) : null;
     });
+    // Kabar ke HP anggota yang dituju; gagal kirim tidak membatalkan pengumuman
+    if (fresh) await pushQuietly(store, announceJobs(fresh, core?.teamMembers || [], email));
     return;
   }
   if (body.op === 'remove') {
@@ -112,6 +117,11 @@ async function run(body, access, email, store) {
     return;
   }
   throw new Fail(400, 'INPUT', 'Permintaan tidak dikenal.');
+}
+
+async function pushQuietly(store, jobs) {
+  try { await Promise.race([notify(store, jobs), new Promise(r => setTimeout(r, 8000))]); }
+  catch (err) { console.error('Announce push error', err?.message); }
 }
 
 export async function handle(req, res, store) {
@@ -125,7 +135,7 @@ export async function handle(req, res, store) {
     store = store || await createStore();
     const { data: core } = await store.read('v2/core.json');
     const access = accessFor(email, core);
-    if (req.method === 'POST') await run(body, access, email, store);
+    if (req.method === 'POST') await run(body, access, email, store, core);
     const d = (await store.read(KEY)).data || EMPTY;
     const myId = access.me?.id || '';
     return res.status(200).json({
