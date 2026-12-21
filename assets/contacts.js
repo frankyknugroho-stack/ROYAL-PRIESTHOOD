@@ -50,7 +50,8 @@ function ctPageHtml() {
         <p class="text-xs opacity-80"><span>Ketua</span> <b data-no-i18n>${escapeHtml(c.leader)}</b></p></div>
         <span class="ct-count" title="Pelayan RP di Contact ini">👥 ${ms.length}</span></div>
       <ul class="ct-meta"><li>🗓️ <span>${escapeHtml(c.day)}</span>${c.time ? ` <span data-no-i18n>${escapeHtml(c.time.replace(':', '.'))}</span>` : ''}</li><li>📍 <span data-no-i18n>${escapeHtml(c.location)}</span></li></ul>
-      ${isRPM() && ms.length ? `<p class="text-[11px] opacity-70 truncate" data-no-i18n>${escapeHtml(ms.map(m => m.nickname || m.fullName).join(', '))}</p>` : ''}
+      ${isRPM() && ms.length ? `<div class="ct-people">${ms.map(m => { const n = m.nickname || m.fullName || 'RP';
+        return `<button onclick="openMemberDetailModal('${escapeJsArg(m.id)}')" class="ct-person" title="${escapeHtml(m.fullName || n)}"><img src="${escapeHtml(getMemberPhotoUrl(m, n))}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(getMemberAvatarFallbackUrl(n))}'" /><span data-no-i18n>${escapeHtml(n)}</span></button>`; }).join('')}</div>` : ''}
       <div class="flex flex-wrap gap-1.5 mt-auto pt-1">
         ${wa ? `<a href="${escapeHtml(wa)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full wa-green-btn text-[11px] font-bold">💬 WA ketua</a>` : ''}
         ${me ? (isMine ? '<span class="px-3 py-1.5 rounded-full bg-rpGold/20 text-rpGold text-[11px] font-bold">✓ Contact saya</span>'
@@ -85,7 +86,9 @@ function ctPageHtml() {
     </div>
     ${rows.length ? `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">${rows.map(card).join('')}</div>` : `<p class="apple-card p-6 text-center text-xs opacity-75">${list.length ? 'Tidak ada Contact yang cocok.' : 'Daftar Contact masih kosong. Tambahkan yang pertama.'}</p>`}
     ${notYetList.length ? `<details class="apple-card-soft px-4 py-3"><summary class="cursor-pointer text-xs font-bold"><span>Belum ikut Contact</span> <span class="opacity-70">${notYetList.length}</span> <span class="opacity-60 font-normal">(hanya terlihat RPM)</span></summary>
-      <div class="flex flex-wrap gap-1.5 mt-2">${notYetList.map(m => { const wa = normalizeWaNumber(m.phone); return wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold" data-no-i18n>${escapeHtml(m.nickname || m.fullName)}</a>` : `<span class="px-2.5 py-1 rounded-full bg-white/5 text-[11px] opacity-80" data-no-i18n>${escapeHtml(m.nickname || m.fullName)}</span>`; }).join('')}</div></details>` : ''}
+      <p class="text-[11px] opacity-70 mt-2">Ketuk nama untuk membuka profilnya; 💬 untuk mengirim WhatsApp.</p>
+      <div class="ct-people mt-2">${notYetList.map(m => { const n = m.nickname || m.fullName || 'RP', wa = normalizeWaNumber(m.phone);
+        return `<span class="inline-flex items-center gap-1"><button onclick="openMemberDetailModal('${escapeJsArg(m.id)}')" class="ct-person" title="${escapeHtml(m.fullName || n)}"><img src="${escapeHtml(getMemberPhotoUrl(m, n))}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(getMemberAvatarFallbackUrl(n))}'" /><span data-no-i18n>${escapeHtml(n)}</span></button>${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener" aria-label="WhatsApp ${escapeHtml(n)}" class="w-7 h-7 grid place-items-center rounded-full wa-green-btn text-[11px]">💬</a>` : ''}</span>`; }).join('')}</div></details>` : ''}
   </div>`;
 }
 async function ctJoin(contactId, btn) {

@@ -3168,4 +3168,5 @@ window.RP_EN = {
   "(hanya terlihat RPM)": "(visible to RPM only)",
   "Ketua": "Leader",
   "Contact": "Contact",
+  "Ketuk nama untuk membuka profilnya; 💬 untuk mengirim WhatsApp.": "Tap a name to open their profile; 💬 to send a WhatsApp message.",
 };

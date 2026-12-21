@@ -2,6 +2,13 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.2.2', stage: 'release', date: '2026-12-22', title: ['Foto anggota di Contact', 'Member photos in Contact'],
+    items: [
+      ['u', 'Daftar Contact menampilkan foto profil anggota yang ikut, bisa diketuk untuk membuka profilnya (RPM)', 'The Contact list shows profile photos of members who joined, tap to open their profile (RPM)'],
+      ['u', 'Daftar Belum ikut Contact juga dengan foto, profil, dan tombol WhatsApp', 'The Not in a Contact yet list also has photos, profiles and a WhatsApp button']
+    ]
+  },
+  {
     v: '1.2.1', stage: 'release', date: '2026-12-22', title: ['Foto pembicara tersimpan', 'Speaker photos save correctly'],
     items: [
       ['f', 'Foto yang diunggah untuk Pembicara, Hamba Tuhan & Tim Tambahan kini ikut tersimpan', 'Photos uploaded for Speakers, Pastors & Additional Team are now saved']
