@@ -180,6 +180,7 @@ function renderPerformanceTab() {
         ${ready ? `<section class="apple-card p-4 sm:p-5 min-w-0"><h3 class="text-lg font-bold">Kehadiran di gereja</h3>${days.length ? `<ul class="pf-duties">${days.map(d => abDayHtml(d, true)).join('')}</ul>` : '<p class="text-sm opacity-75 mt-2">Belum ada ibadah yang berjalan bulan ini.</p>'}</section>
         <section class="apple-card p-4 sm:p-5 min-w-0"><h3 class="text-lg font-bold">Contact</h3>${abMyContactHtml(me, abContactOf(me.id), abPerson(me.id, v.mk), true)}</section>` : ''}
         ${pfTrendHtml(v.mk, null, me.id)}
+        ${typeof ptBoardHtml === 'function' ? ptBoardHtml() : ''}
       </div>${note}</div>`;
   }
 
@@ -205,6 +206,7 @@ function renderPerformanceTab() {
         ${prayer.length ? `<section class="apple-card p-4 sm:p-5"><h3 class="text-lg font-bold">Ibadah doa</h3><p class="text-sm opacity-75">Persentase dari ${st.prayerTotal} ibadah doa bulan ini.</p>${pfListHtml(prayer, 'allPrayer', st.prayerTotal, 0, 'prayer')}</section>` : ''}
         ${abPerformanceHtml(v.mk, team?.pos)}
         ${pfTrendHtml(v.mk, team?.pos)}
+        ${typeof ptBoardHtml === 'function' ? ptBoardHtml() : ''}
       </div>
       <div class="space-y-4 min-w-0">
         <section class="apple-card p-4 sm:p-5"><h3 class="text-lg font-bold">Catat kehadiran</h3>

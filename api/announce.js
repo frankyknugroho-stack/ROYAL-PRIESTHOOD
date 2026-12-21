@@ -11,6 +11,7 @@ import crypto from 'crypto';
 import { readSessionEmail, renewSession } from './_session.js';
 import { notify, announceJobs } from './_push.js';
 import { handle as pushHandle } from './_push-api.js';
+import { handle as pointsHandle } from './_points.js';
 
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const KEY = 'v2/announce.json';
@@ -152,5 +153,8 @@ export async function handle(req, res, store) {
   }
 }
 
-// /api/push memakai fungsi ini juga (rewrite di vercel.json menambahkan ?svc=push)
-export default function handler(req, res) { return req.query?.svc === 'push' ? pushHandle(req, res) : handle(req, res); }
+// /api/push dan /api/points memakai fungsi ini juga (rewrite di vercel.json menambahkan ?svc=)
+export default function handler(req, res) {
+  const svc = req.query?.svc;
+  return svc === 'push' ? pushHandle(req, res) : svc === 'points' ? pointsHandle(req, res) : handle(req, res);
+}

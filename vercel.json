@@ -18,6 +18,10 @@
     {
       "source": "/api/push",
       "destination": "/api/announce?svc=push"
+    },
+    {
+      "source": "/api/points",
+      "destination": "/api/announce?svc=points"
     }
   ],
   "headers": [
