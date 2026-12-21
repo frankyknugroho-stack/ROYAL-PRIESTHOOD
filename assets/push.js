@@ -36,13 +36,48 @@ async function pushRegister(sub) {
   return j;
 }
 
+// Browser komputer yang layanan push-nya sering gagal: Opera (gangguan dari Opera sendiri) dan Brave (dimatikan bawaan)
+function pushBrowser() {
+  const ua = navigator.userAgent || '';
+  if (navigator.brave) return 'Brave';
+  if (/OPR\/|Opera|OPX\//.test(ua) && !pwaIsMobile()) return 'Opera';
+  return '';
+}
+const PUSH_FAIL_KEY = 'RP_PUSH_FAIL';
+function pushFailInfo() { try { return JSON.parse(localStorage.getItem(PUSH_FAIL_KEY) || 'null'); } catch { return null; } }
+function pushSetFail(kind) {
+  try { kind ? localStorage.setItem(PUSH_FAIL_KEY, JSON.stringify({ kind, at: Date.now() })) : localStorage.removeItem(PUSH_FAIL_KEY); } catch {}
+}
+// Gagal dari ajakan di pojok: tampilkan penjelasan lengkap di jendela Notifikasi, bukan hanya pesan singkat
+function pushShowResult() {
+  document.getElementById('pushNotice')?.remove();
+  if (document.getElementById('pushStatus')) pushRenderSettings(); else pushOpenSettings();
+}
+function pushBusy(on) {
+  document.querySelectorAll('[data-push-on]').forEach(b => {
+    b.disabled = on;
+    if (on) { b.dataset.label = b.dataset.label || b.innerHTML; b.textContent = 'Memproses…'; }
+    else if (b.dataset.label) b.innerHTML = b.dataset.label;
+  });
+}
+
 async function pushEnable() {
   if (!APP_STATE.currentUser?.isLoggedIn) return showToast('Masuk dengan Google dulu.');
   if (pushNeedsInstall()) { closeModal(); return pwaOpenGuide(); }
   if (!pushSupported()) return showToast('Browser ini belum mendukung notifikasi. Pakai Chrome, Edge, atau Safari terbaru.');
-  // Izin harus diminta langsung dari ketukan, sebelum menunggu apa pun
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') { pushRenderSettings(); return showToast(perm === 'denied' ? 'Notifikasi diblokir. Ikuti langkah di layar untuk mengizinkannya.' : 'Notifikasi belum diizinkan.'); }
+  if (window.__pushSubscribing) return;
+  pushBusy(true);
+  // Izin harus diminta langsung dari ketukan, sebelum menunggu apa pun.
+  // Sebagian browser tidak pernah menjawab bila jendela izinnya disembunyikan, jadi dibatasi 20 detik.
+  const perm = await Promise.race([
+    Notification.requestPermission().catch(() => Notification.permission),
+    new Promise(r => setTimeout(() => r('timeout'), 20000))
+  ]);
+  if (perm !== 'granted') {
+    pushBusy(false);
+    pushSetFail(perm === 'denied' ? null : 'prompt');
+    return pushShowResult();
+  }
   return pushSubscribeGranted();
 }
 
@@ -50,8 +85,6 @@ async function pushEnable() {
 async function pushSubscribeGranted() {
   if (window.__pushSubscribing) return;
   window.__pushSubscribing = true;
-  const btn = document.getElementById('pushOnBtn');
-  if (btn) btn.disabled = true;
   try {
     const { publicKey } = await pushCall();
     const reg = await pushReg();
@@ -65,10 +98,15 @@ async function pushSubscribeGranted() {
       await pushRegister(sub);
     }
     document.getElementById('pushNotice')?.remove();
+    pushSetFail(null);
     showToast('Notifikasi aktif di perangkat ini.');
   } catch (err) {
-    showToast(err.message || 'Notifikasi belum bisa diaktifkan. Coba lagi.');
+    // Layanan push browser menolak (mis. Opera komputer): jelaskan dan tawarkan jalan lain
+    const browserFault = (err instanceof DOMException || typeof err.code !== 'string') && /push service|Registration failed|AbortError|NotAllowedError|InvalidStateError/i.test(`${err.name} ${err.message}`);
+    if (browserFault) { pushSetFail('service'); pushShowResult(); }
+    else showToast(err.message || 'Notifikasi belum bisa diaktifkan. Coba lagi.');
   } finally {
+    pushBusy(false);
     window.__pushSubscribing = false;
     pushRenderSettings();
   }
@@ -123,13 +161,17 @@ async function pushRenderSettings() {
     html = note('bg-white/[0.06] border border-white/10', 'Browser ini belum mendukung notifikasi. Pakai Chrome, Edge, atau Safari terbaru.');
   } else if (pushPermission() === 'denied') {
     html = pushBlockedHtml(BTN);
+  } else if (pushPermission() !== 'granted' && pushFailInfo()?.kind === 'prompt') {
+    html = pushPromptHtml(BTN);
+  } else if (pushFailInfo()?.kind === 'service' && !(await pushCurrent())) {
+    html = pushServiceHtml(BTN);
   } else {
     const sub = pushPermission() === 'granted' ? await pushCurrent() : null;
     html = sub
       ? note('bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-semibold', '✓ Notifikasi aktif di perangkat ini.')
         + `<div class="flex flex-wrap gap-2"><button id="pushTestBtn" onclick="pushTest()" class="gold-pill-btn ${BTN}">Kirim notifikasi uji</button><button onclick="pushDisable()" class="${BTN} bg-white/10 hover:bg-white/20">Matikan di perangkat ini</button></div>`
       : note('bg-white/[0.06] border border-white/10', 'Notifikasi belum aktif di perangkat ini.')
-        + `<button id="pushOnBtn" onclick="pushEnable()" class="gold-pill-btn w-full ${BTN}">🔔 Aktifkan notifikasi</button>`;
+        + `<button id="pushOnBtn" data-push-on onclick="pushEnable()" class="gold-pill-btn w-full ${BTN}">🔔 Aktifkan notifikasi</button>`;
   }
   if (document.getElementById('pushStatus') === box) box.innerHTML = html;
 }
@@ -168,6 +210,43 @@ function pushBlockedHtml(BTN) {
     </div>
     <button onclick="pushRecheck(true)" class="gold-pill-btn w-full ${BTN}">Saya sudah mengizinkan, cek lagi</button>`;
 }
+// Jendela izin tertutup tanpa pilihan, atau tidak muncul sama sekali
+function pushPromptHtml(BTN) {
+  const b = t => `<b>${t}</b>`;
+  const steps = pwaIsMobile()
+    ? [`Tekan ${b('Aktifkan notifikasi')} di bawah.`, `Saat muncul pertanyaan izin, pilih ${b('Izinkan')}.`, `Bila pertanyaan itu tidak muncul, ketuk ikon di ${b('kiri alamat situs')}, lalu izinkan ${b('Notifikasi')}.`]
+    : [`Klik ${b('Aktifkan notifikasi')} di bawah.`, `Jendela izin muncul di dekat alamat situs (kiri atas). Pilih ${b('Izinkan')}.`, `Bila jendela itu tidak muncul, klik ikon ${b('lonceng')} atau ${b('gembok')} di alamat situs, lalu izinkan ${b('Notifikasi')}.`];
+  return `<div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/40 space-y-3">
+      <div class="font-bold text-amber-100">⏳ Izin notifikasi belum dipilih</div>
+      <p class="text-xs opacity-85">Jendela izinnya tertutup atau tidak terlihat. Coba sekali lagi:</p>
+      ${pwaStepsHtml(steps)}
+    </div>
+    <button id="pushOnBtn" data-push-on onclick="pushEnable()" class="gold-pill-btn w-full ${BTN}">🔔 Aktifkan notifikasi</button>`;
+}
+// Izin sudah ada tetapi layanan push browser menolak mendaftar
+function pushServiceHtml(BTN) {
+  const br = pushBrowser(), b = t => `<b>${t}</b>`;
+  let body;
+  if (br === 'Brave') body = `<p class="text-xs opacity-85">Brave mematikan layanan notifikasi secara bawaan. Nyalakan sekali:</p>
+      ${pwaStepsHtml([`Buka ${b('brave://settings/privacy')} di kolom alamat.`, `Nyalakan ${b('Use Google services for push messaging')}, lalu tutup dan buka lagi Brave.`, `Kembali ke sini dan tekan ${b('Coba lagi')}.`])}`;
+  else body = `<p class="text-xs opacity-85">${br === 'Opera'
+      ? 'Opera di komputer sedang bermasalah dengan notifikasi. Gangguannya ada di browser Opera, bukan di RP HUB.'
+      : 'Browser ini menolak mendaftarkan notifikasi.'} Supaya tetap dapat kabar:</p>
+      ${pwaStepsHtml([`Buka RP HUB di ${b('Google Chrome')} atau ${b('Microsoft Edge')}, lalu aktifkan notifikasi di sana.`, `Atau aktifkan di ${b('HP')}: pasang aplikasinya ke Layar Utama, lalu buka menu Notifikasi.`, 'Pengumuman dan undangan tetap muncul di dalam aplikasi walaupun notifikasi tidak aktif.'])}`;
+  return `<div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/40 space-y-3">
+      <div class="font-bold text-amber-100">⚠️ Notifikasi belum bisa aktif di ${escapeHtml(br || 'browser ini')}</div>
+      ${body}
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button onclick="pushCopyLink()" class="gold-pill-btn flex-1 ${BTN}">🔗 Salin tautan RP HUB</button>
+      <button id="pushOnBtn" data-push-on onclick="pushEnable()" class="flex-1 ${BTN} bg-white/10 hover:bg-white/20">Coba lagi</button>
+    </div>`;
+}
+async function pushCopyLink() {
+  const url = location.origin + '/';
+  try { await navigator.clipboard.writeText(url); showToast('Tautan disalin. Tempel di Chrome atau Edge.'); }
+  catch { prompt('Salin tautan ini lalu buka di Chrome atau Edge:', url); }
+}
 async function pushRecheck(manual) {
   const perm = pushPermission();
   // Aktif otomatis hanya bila sebelumnya diblokir; yang sengaja dimatikan tetap mati
@@ -197,7 +276,7 @@ function pushLater() {
 }
 function pushCheckNotice() {
   if (window.__pushNoticeShown || !APP_STATE.currentUser?.isLoggedIn || !window.__hasLoadedCloudData) return;
-  if (!pushSupported() || pushNeedsInstall() || pushPermission() !== 'default' || pushRecentlyDeferred()) return;
+  if (!pushSupported() || pushNeedsInstall() || pushPermission() !== 'default' || pushRecentlyDeferred() || pushFailInfo()?.kind === 'service') return;
   // Di HP yang belum memasang aplikasi, ajakan memasang didahulukan
   if (pwaIsMobile() && !pwaStandalone()) return;
   const modalOpen = !document.getElementById('appModal')?.classList.contains('hidden');
@@ -211,7 +290,7 @@ function pushCheckNotice() {
       <button onclick="document.getElementById('pushNotice').remove()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 shrink-0 text-sm font-bold">✕</button>
     </div>
     <div class="flex gap-2">
-      <button onclick="pushEnable()" class="gold-pill-btn flex-1 px-4 py-2.5 rounded-full text-xs font-bold">Aktifkan</button>
+      <button data-push-on onclick="pushEnable()" class="gold-pill-btn flex-1 px-4 py-2.5 rounded-full text-xs font-bold">Aktifkan</button>
       <button onclick="pushLater()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Nanti</button>
     </div>
   </div>`);
