@@ -16,6 +16,7 @@
  */
 
 import { readSessionEmail } from './_session.js';
+import { notify, createR2Store, vapidKeys } from './_push.js';
 
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const LEGACY_KEY = 'rp_master_data.json';
@@ -106,6 +107,7 @@ function computeDailyDigests(state, todayIso, appUrl) {
   });
 
   const digests = new Map(); // wa -> { name, wa, roles:Set, items:[] }
+  const pushes = new Map();  // email anggota -> { name, items:[{ title, when, unit }] }
   const missing = [];        // penerima tanpa nomor WA valid
 
   for (const u of units.values()) {
@@ -130,13 +132,13 @@ function computeDailyDigests(state, todayIso, appUrl) {
       }
 
       const recips = [];
-      const add = (name, phone, role) => { if (name) recips.push({ name, phone, role }); };
+      const add = (name, phone, role, member) => { if (name) recips.push({ name, phone, role, email: String(member?.email || '').toLowerCase() }); };
       stage.recipients.forEach(role => {
-        if (role === 'WL') wl.forEach(n => add(n, findMember(n)?.phone, 'WL'));
-        if (role === 'MD') md.forEach(n => add(n, findMember(n)?.phone, 'MD'));
-        if (role === 'TEAM') team.forEach(n => add(n, findMember(n)?.phone, 'Tim'));
+        if (role === 'WL') wl.forEach(n => add(n, findMember(n)?.phone, 'WL', findMember(n)));
+        if (role === 'MD') md.forEach(n => add(n, findMember(n)?.phone, 'MD', findMember(n)));
+        if (role === 'TEAM') team.forEach(n => add(n, findMember(n)?.phone, 'Tim', findMember(n)));
         if (role === 'RPM') members.filter(m => m.role === 'RPM' || (m.email && rpmEmails.includes(m.email.toLowerCase())))
-          .forEach(m => add(m.nickname || m.fullName, m.phone, 'RPM'));
+          .forEach(m => add(m.nickname || m.fullName, m.phone, 'RPM', m));
         if (role === 'MEDIA') (settings.mediaContacts || []).forEach(c => add(c.name, c.phone, 'Media'));
         if (role === 'EO') (settings.eoContacts || []).forEach(c => add(c.name, c.phone, 'EO'));
       });
@@ -150,6 +152,15 @@ function computeDailyDigests(state, todayIso, appUrl) {
         stageKey: stage.key,
         text: `${stage.icon} *${stage.title}*\n   ${when}\n   📅 Ibadah: ${fmtDate(u.date)} • 📍 ${label}\n   🎤 WL: ${wl.join(', ') || '-'} | 🎹 MD: ${md.join(', ') || '-'}\n   → ${stage.action}`
       };
+
+      // Notifikasi push ke HP anggota (tidak butuh nomor WA)
+      const pushItem = { key: `${stage.key}|${u.setlistId}`, title: stage.title, icon: stage.icon, diff, unit: `${fmtDate(u.date, false)} • ${label}` };
+      recips.forEach(r => {
+        if (!r.email) return;
+        if (!pushes.has(r.email)) pushes.set(r.email, { name: r.name, items: [] });
+        const pg = pushes.get(r.email);
+        if (!pg.items.some(x => x.key === pushItem.key)) pg.items.push(pushItem);
+      });
 
       recips.forEach(r => {
         const wa = normalizeWa(r.phone);
@@ -184,7 +195,21 @@ function computeDailyDigests(state, todayIso, appUrl) {
   const missUniq = [];
   const seen = new Set();
   missing.forEach(m => { const k = m.name + '|' + m.role; if (!seen.has(k)) { seen.add(k); missUniq.push(m); } });
-  return { messages, missing: missUniq, unitCount: units.size };
+  const when = (d, lang) => d < 0 ? (lang === 'en' ? 'overdue' : 'belum selesai') : d === 0 ? (lang === 'en' ? 'today' : 'hari ini') : (lang === 'en' ? `in ${d} days` : `${d} hari lagi`);
+  const pushJobs = [...pushes.entries()].map(([email, pg]) => ({
+    email, key: `sop:${todayIso}:${email}`, ttl: 43200,
+    payload: lang => {
+      const first = pg.items[0];
+      return {
+        title: pg.items.length > 1
+          ? (lang === 'en' ? `📋 Setlist SOP: ${pg.items.length} reminders` : `📋 SOP Setlist: ${pg.items.length} pengingat`)
+          : `${first.icon} ${first.title} (${when(first.diff, lang)})`,
+        body: pg.items.map(it => pg.items.length > 1 ? `${it.icon} ${it.title} (${when(it.diff, lang)}) • ${it.unit}` : `${lang === 'en' ? 'Service' : 'Ibadah'} ${it.unit}`).join('\n').slice(0, 300),
+        url: '/?open=sop', tag: `sop-${todayIso}`
+      };
+    }
+  }));
+  return { messages, missing: missUniq, unitCount: units.size, pushJobs };
 }
 
 async function sendViaFonnte(token, wa, message) {
@@ -300,14 +325,20 @@ export default async function handler(req, res) {
       if (CRON_SECRET && req.headers.authorization !== `Bearer ${CRON_SECRET}`) {
         return res.status(401).json({ success: false, message: 'Unauthorized' });
       }
-      if (!FONNTE_TOKEN) return res.status(200).json({ success: false, message: 'FONNTE_TOKEN belum diset.' });
       const state = await loadState(todayIso);
       if (!state) return res.status(200).json({ success: false, message: 'Data belum tersedia.' });
-      if (!state.monthlyTheme?.sopSettings?.autoSendEnabled) {
-        return res.status(200).json({ success: true, message: 'Kirim otomatis nonaktif (aktifkan di tab SOP & DEADLINE).' });
+      const settings = state.monthlyTheme?.sopSettings || {};
+      // 1) Notifikasi push ke HP (selalu, kecuali dimatikan RPM). Kunci harian mencegah kiriman ganda.
+      let push = { skipped: true };
+      if (settings.pushEnabled !== false && vapidKeys()) {
+        try { push = await notify(await createR2Store(), computeDailyDigests(state, todayIso, APP_URL).pushJobs); }
+        catch (err) { push = { error: err.message }; }
       }
+      // 2) WhatsApp lewat Fonnte (bila token ada dan diaktifkan RPM)
+      if (!FONNTE_TOKEN) return res.status(200).json({ success: true, push, whatsapp: 'FONNTE_TOKEN belum diset.' });
+      if (!settings.autoSendEnabled) return res.status(200).json({ success: true, push, whatsapp: 'Kirim otomatis WA nonaktif (aktifkan di tab SOP & DEADLINE).' });
       const summary = await runSend(state);
-      return res.status(200).json({ success: true, ...summary });
+      return res.status(200).json({ success: true, push, ...summary });
     }
 
     // ----- POST dari app (khusus RPM) -----
@@ -324,8 +355,8 @@ export default async function handler(req, res) {
       }
 
       if (body.action === 'preview') {
-        const { messages, missing, unitCount } = computeDailyDigests(state, todayIso, APP_URL);
-        return res.status(200).json({ success: true, today: todayIso, unitCount, messages, missing });
+        const { messages, missing, unitCount, pushJobs } = computeDailyDigests(state, todayIso, APP_URL);
+        return res.status(200).json({ success: true, today: todayIso, unitCount, messages, missing, push: pushJobs.map(j => ({ email: j.email, ...j.payload('id') })) });
       }
 
       if (!FONNTE_TOKEN) return res.status(200).json({ success: false, message: 'FONNTE_TOKEN belum diset di Vercel.' });

@@ -484,6 +484,30 @@ function openWeeklyEdifikasiReader(schId, idx = 0, draft = null) {
   });
 }
 
+// Materi dibaca langsung di halaman (tanpa jendela baru); "Layar penuh" tetap tersedia
+function ezInlineOpen(schId, tab) {
+  const box = document.querySelector(`[data-ez-inline="${CSS.escape(schId)}"]`);
+  const sch = APP_STATE.schedules.find(s => s.id === schId);
+  if (!box || !sch) return openWeeklyEdifikasiReader(schId, tab);
+  const pages = ezWeeklyPages(getEdifikasiForView(schId), sch);
+  const idx = Math.max(0, pages.findIndex(p => p.tab === tab));
+  const week = box.closest('.ez-week');
+  const same = !box.hidden && box.dataset.tab === pages[idx]?.tab;
+  week.querySelectorAll('[data-ez-tab]').forEach(b => b.setAttribute('aria-expanded', String(!same && b.dataset.ezTab === pages[idx]?.tab)));
+  if (same || !pages.length) { box.hidden = true; box.dataset.tab = ''; box.innerHTML = ''; return; }
+  const id = escapeJsArg(schId), next = pages[idx + 1];
+  box.dataset.tab = pages[idx].tab;
+  box.innerHTML = `
+    <div class="ez-inline-bar">
+      <nav class="ez-inline-tabs" aria-label="Isi materi">${pages.map((p, i) => `<button onclick="ezInlineOpen('${id}','${escapeJsArg(p.tab)}')" aria-current="${i === idx}">${ezE(p.tab)}</button>`).join('')}</nav>
+      <div class="ez-inline-actions"><button class="ez-btn" onclick="openWeeklyEdifikasiReader('${id}','${escapeJsArg(pages[idx].tab)}')">Layar penuh</button><button class="ez-btn" onclick="ezInlineOpen('${id}','${escapeJsArg(pages[idx].tab)}')" aria-label="Tutup materi">Tutup</button></div>
+    </div>
+    ${pages[idx].html}
+    <div class="ez-inline-foot">${next ? `<button class="ez-btn is-main" onclick="ezInlineOpen('${id}','${escapeJsArg(next.tab)}')">Lanjut: ${ezE(next.tab)} →</button>` : `<button class="ez-btn" onclick="ezInlineOpen('${id}','${escapeJsArg(pages[idx].tab)}')">Selesai</button>`}</div>`;
+  box.hidden = false;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 // Hari doa yang berjalan; Hari 1 = hari ibadahnya. -1 bila minggu itu belum/sudah lewat.
 function ezTodayPrayerIndex(guide, iso) {
   const day = Math.round((parseIsoDate(isoDate(new Date())) - parseIsoDate(iso)) / 864e5) + 1;
@@ -545,10 +569,11 @@ function renderEdifikasiTeaserHtml(sch, ed, editable, opts = {}) {
       </div>
       <div class="ez-week-grid ${prayer ? '' : 'is-single'}">
         <nav class="ez-week-toc" aria-label="Isi materi">
-          ${pages.filter(p => about[p.tab]).map(p => `<button onclick="openWeeklyEdifikasiReader('${id}','${p.tab}')"><span><strong>${p.tab}</strong><span>${ezE(about[p.tab])}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}
+          ${pages.filter(p => about[p.tab]).map(p => `<button data-ez-tab="${ezE(p.tab)}" aria-expanded="false" onclick="ezInlineOpen('${id}','${p.tab}')"><span><strong>${p.tab}</strong><span>${ezE(about[p.tab])}</span></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}
         </nav>
         ${prayer ? `<div id="ezPrayerPanel" class="ez-week-prayer">${prayer}</div>` : `<p class="ez-week-note">${(ed.weeklyPrayerGuide || []).length ? 'Tuntunan doa harian ada di tombol <strong>Doa minggu ini</strong>.' : ''}</p>`}
       </div>
+      <div class="ez-inline" data-ez-inline="${ezE(sch.id)}" hidden></div>
       ${editable ? `<div class="ez-week-edit">
         <p>${missing.length ? `<strong>${EZ_SECTIONS.length - missing.length} dari ${EZ_SECTIONS.length} bagian terisi.</strong> Belum ada: ${missing.map(s => s.title.toLowerCase()).join(', ')}.` : '<strong>Semua bagian materi sudah terisi.</strong>'}</p>
         <button onclick="openEditEdifikasiSetlistModal('${id}')" class="ez-btn">${missing.length ? 'Isi materi' : 'Edit materi'}</button>

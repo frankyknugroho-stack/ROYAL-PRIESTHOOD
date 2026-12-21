@@ -365,15 +365,16 @@ async function pushSyncQuiet() {
   } catch {} finally { window.__pushSyncing = false; }
 }
 
-// ---- Membuka bagian yang dituju notifikasi (?open=announce | weekly | schedule&date=YYYY-MM-DD) ----
+// ---- Membuka bagian yang dituju notifikasi (?open=announce | weekly | sop | schedule&date=YYYY-MM-DD) ----
 function pushOpenTarget(href) {
   let u;
   try { u = new URL(href, location.origin); } catch { return false; }
   const open = u.searchParams.get('open'), date = u.searchParams.get('date') || '';
-  if (!['announce', 'weekly', 'schedule'].includes(open)) return false;
+  if (!['announce', 'weekly', 'schedule', 'sop'].includes(open)) return false;
   if (open === 'schedule' && /^\d{4}-\d{2}-\d{2}$/.test(date) && typeof goToCalendarMonth === 'function') goToCalendarMonth(date.slice(0, 7), date);
   if (typeof isAppModalOpen === 'function' && isAppModalOpen()) closeModal();
-  navigateTo(open);
+  // Pengingat SOP: yang tidak punya menu SOP diarahkan ke Setlist
+  navigateTo(open === 'sop' && !(typeof canAccessSopTab === 'function' && canAccessSopTab()) ? 'setlist' : open);
   return true;
 }
 (function pushHandleLaunch() {
