@@ -4,6 +4,9 @@
  */
 
 // Super Admin yang berhak memodifikasi whitelist
+import { readSessionEmail, renewSession } from './_session.js';
+import { resolveAccess } from './_access.js';
+
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 
 // Default master fallback whitelist jika Cloudflare R2 belum disetup
@@ -16,13 +19,6 @@ const DEFAULT_WHITELIST = [
 
 export default async function handler(req, res) {
   // CORS & Anti-Cache Headers
-  res.setHeader('Access-Control-Allow-Credentials', true);
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization'
-  );
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
@@ -55,18 +51,22 @@ export default async function handler(req, res) {
   const BUCKET = R2_BUCKET_NAME || 'rp-mdc-vault';
   const KEY = 'cdm_vault_whitelist.json';
 
-  // Helper untuk membaca dari Cloudflare R2
+  // Helper untuk membaca dari Cloudflare R2. Daftar bawaan hanya dipakai bila berkasnya memang belum ada;
+  // gangguan baca lain harus gagal supaya whitelist yang tersimpan tidak tertimpa daftar bawaan.
+  async function readJson(Key) {
+    const { GetObjectCommand } = await import('@aws-sdk/client-s3');
+    try {
+      const data = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key }));
+      return JSON.parse(await data.Body.transformToString());
+    } catch (err) {
+      if (err?.name === 'NoSuchKey' || err?.$metadata?.httpStatusCode === 404) return null;
+      throw err;
+    }
+  }
   async function getWhitelistData() {
     if (!s3) return DEFAULT_WHITELIST;
-    try {
-      const { GetObjectCommand } = await import('@aws-sdk/client-s3');
-      const data = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: KEY }));
-      const str = await data.Body.transformToString();
-      return JSON.parse(str);
-    } catch (err) {
-      console.warn('R2 read fallback to default:', err.message);
-      return DEFAULT_WHITELIST;
-    }
+    const list = await readJson(KEY);
+    return Array.isArray(list) ? list : DEFAULT_WHITELIST;
   }
 
   // Helper untuk menulis ke Cloudflare R2
@@ -87,20 +87,34 @@ export default async function handler(req, res) {
     }
   }
 
+  // Identitas dari sesi Google yang diverifikasi. RPM melihat seluruh daftar; anggota hanya datanya sendiri.
+  const sessionEmail = String(readSessionEmail(req) || '').trim().toLowerCase();
+  if (sessionEmail) renewSession(req, res, sessionEmail);
+  let list, core = null;
+  try {
+    list = await getWhitelistData();
+    if (s3 && sessionEmail) core = await readJson('v2/core.json');
+  } catch (err) {
+    console.error('Whitelist read error:', err?.name, err?.message);
+    return res.status(503).json({ success: false, message: 'Whitelist sedang tidak bisa dibuka. Coba lagi.' });
+  }
+  const access = resolveAccess(sessionEmail, core, list);
+
   if (req.method === 'GET') {
-    const data = await getWhitelistData();
-    return res.status(200).json({ success: true, count: data.length, whitelist: data });
+    const visible = access.rpm ? list : list.filter(x => sessionEmail && String(x.email || '').toLowerCase() === sessionEmail);
+    return res.status(200).json({ success: true, count: visible.length, whitelist: visible, full: access.rpm });
   }
 
   if (req.method === 'POST') {
-    const { action, email, name, role, requesterEmail } = req.body || {};
-
-    // Validasi otorisasi Super Admin atau RPM
-    let list = await getWhitelistData();
-    const isSuper = requesterEmail && requesterEmail.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
-    const isRpm = requesterEmail && list.some(x => x.email && x.email.toLowerCase() === requesterEmail.toLowerCase() && (x.role === 'RPM' || x.role === 'SUPER_ADMIN'));
-    if (!isSuper && !isRpm) {
-      return res.status(403).json({ success: false, message: 'Hanya Super Admin (' + SUPER_ADMIN_EMAIL + ') atau RPM yang berhak mengelola whitelist.' });
+    const { action, email, name, role } = req.body || {};
+    if (!sessionEmail) {
+      return res.status(401).json({ success: false, code: 'LOGIN', message: 'Konfirmasi akun Google dulu.' });
+    }
+    if (!access.rpm) {
+      return res.status(403).json({ success: false, code: 'ROLE', message: 'Hanya Super Admin atau RPM yang berhak mengelola whitelist.' });
+    }
+    if (role && !['RPM', 'WL_MD', 'SERVICE_COORD', 'GENERAL', 'GUEST'].concat(sessionEmail === SUPER_ADMIN_EMAIL ? ['SUPER_ADMIN'] : []).includes(role)) {
+      return res.status(400).json({ success: false, message: 'Peran tidak valid.' });
     }
 
     if (action === 'add') {

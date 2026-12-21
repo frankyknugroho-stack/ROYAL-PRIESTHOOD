@@ -130,6 +130,12 @@ const RP_GUIDE_SECTIONS = [
     ["Saat Edit formasi,", "anggota yang tidak bisa tidak dapat dicentang. Bila sudah tercentang sebelumnya, kotaknya diberi tanda merah supaya bisa diganti."],
     ["Belum mengisi?", "Ingatkan lewat WA dari daftar Belum mengisi. RPM dan Service Coordinator juga bisa mengisikan untuk anggota yang mengabari langsung."]
   ] },
+  { who: "rpm", icon: "🔒", title: "Keamanan dan cadangan data", tab: "schedule", label: "Buka SCHEDULE", steps: [
+    ["Cadangan otomatis", "dibuat setiap hari sekitar pukul 18.00 (seluruh data aplikasi) dan setiap jam saat ada perubahan jadwal atau anggota."],
+    ["Unduh cadangan data lengkap", "di menu Kelola pada SCHEDULE. Simpan file-nya di tempat aman, misalnya Google Drive pribadi, karena berisi data pribadi anggota."],
+    ["Hak mengubah data", "diperiksa di server: jadwal, formasi, event, posisi, cabang, banner, dan daftar RPM hanya oleh RPM; profil hanya oleh pemiliknya atau RPM."],
+    ["Bila muncul Konfirmasi akun Google,", "tekan sekali dan pilih akun yang sama. Perubahan tetap tersimpan di perangkat sampai terkirim."]
+  ] },
   { who: "rpm", icon: "📢", title: "Membuat pengumuman", tab: "announce", label: "Buka ANNOUNCEMENT", steps: [
     ["Buat pengumuman", "lewat menu garis tiga (☰), lalu 📢 ANNOUNCEMENT. Tulis judul dan isinya; format WA seperti *tebal* dan link bisa dipakai, gambar boleh ditambahkan."],
     ["Pilih penerimanya.", "Seluruh tim, atau hanya posisi dan cabang tertentu. Tandai Penting, sematkan di MY DASHBOARD, atau atur tanggal berakhirnya."],

@@ -131,7 +131,7 @@ function i18nApply() {
 function i18nLoad(done) {
   if (window.RP_EN) return done(true);
   const s = document.createElement('script');
-  s.src = 'assets/i18n-en.js?v=10';
+  s.src = 'assets/i18n-en.js?v=11';
   s.onload = () => done(true);
   s.onerror = () => { s.remove(); done(false); };
   document.head.append(s);

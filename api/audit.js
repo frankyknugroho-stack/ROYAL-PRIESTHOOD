@@ -3,6 +3,8 @@
  * Tracing aktivitas user, riwayat masuk, efektivitas penggunaan, dan feedback untuk Super Admin.
  */
 
+import { readSessionEmail } from './_session.js';
+
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const MAX_EVENTS_PER_MONTH = 2500;
 const MAX_FEEDBACK_ITEMS = 1000;
@@ -94,10 +96,11 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'GET') {
-    const requesterEmail = String(req.query?.requesterEmail || '').trim().toLowerCase();
+    // Hanya sesi Google Super Admin yang diverifikasi; email di alamat permintaan tidak dipercaya
+    const requesterEmail = String(readSessionEmail(req) || '').trim().toLowerCase();
     if (!isSuperAdminEmail(requesterEmail)) {
-      return res.status(403).json({
-        success: false,
+      return res.status(requesterEmail ? 403 : 401).json({
+        success: false, code: requesterEmail ? 'ROLE' : 'LOGIN',
         message: 'Akses ditolak: Hanya Super Admin yang dapat melihat tracing & dashboard penggunaan.'
       });
     }
@@ -166,8 +169,9 @@ export default async function handler(req, res) {
     }
 
     if (mode === 'feedback_status') {
-      if (!isSuperAdminEmail(body.requesterEmail)) {
-        return res.status(403).json({ success: false, message: 'Hanya Super Admin yang dapat memperbarui status feedback.' });
+      const sessionEmail = String(readSessionEmail(req) || '').trim().toLowerCase();
+      if (!isSuperAdminEmail(sessionEmail)) {
+        return res.status(sessionEmail ? 403 : 401).json({ success: false, code: sessionEmail ? 'ROLE' : 'LOGIN', message: 'Hanya Super Admin yang dapat memperbarui status feedback.' });
       }
       const id = String(body.id || '').trim();
       const status = ['open', 'reviewed', 'resolved', 'delete'].includes(String(body.status))

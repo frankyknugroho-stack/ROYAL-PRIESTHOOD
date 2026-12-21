@@ -15,6 +15,8 @@
  * Logika tahap & tanggal HARUS sama dengan RP_SOP_STAGES di index.html.
  */
 
+import { readSessionEmail } from './_session.js';
+
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const LEGACY_KEY = 'rp_master_data.json';
 const V2_MANIFEST_KEY = 'v2/manifest.json';
@@ -311,7 +313,9 @@ export default async function handler(req, res) {
     // ----- POST dari app (khusus RPM) -----
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-      const requester = String(body.requesterEmail || '').trim().toLowerCase();
+      // Identitas dari sesi Google yang diverifikasi, bukan dari isi permintaan
+      const requester = String(readSessionEmail(req) || '').trim().toLowerCase();
+      if (!requester) return res.status(401).json({ success: false, code: 'LOGIN', message: 'Konfirmasi akun Google dulu.' });
       const state = await loadState(todayIso);
       if (!state) return res.status(200).json({ success: false, message: 'Data belum tersedia di Cloud.' });
       const rpmList = (state.rpmEmails || []).map(e => String(e).toLowerCase());
