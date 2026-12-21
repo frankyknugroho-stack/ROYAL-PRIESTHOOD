@@ -39,19 +39,20 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=5" />
-  <script src="assets/i18n.js?v=26"></script>
+  <script src="assets/i18n.js?v=27"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=11"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
-  <link rel="stylesheet" href="assets/performance.css?v=11" />
+  <link rel="stylesheet" href="assets/performance.css?v=12" />
   <script src="assets/performance.js?v=7"></script>
   <script src="assets/points.js?v=2"></script>
   <script src="assets/people.js?v=1"></script>
   <script src="assets/badges.js?v=2"></script>
-  <script src="assets/fun.js?v=3"></script>
+  <script src="assets/fun.js?v=4"></script>
+  <script src="assets/board.js?v=1"></script>
   <script src="assets/rundown-pdf.js?v=1"></script>
-  <script src="assets/changelog.js?v=1"></script>
+  <script src="assets/changelog.js?v=2"></script>
   <script src="assets/events.js?v=6"></script>
   <script src="assets/absensi.js?v=9"></script>
   <script src="assets/profile.js?v=3"></script>
@@ -62,7 +63,7 @@
   <script src="assets/announce.js?v=3"></script>
   <script src="assets/availability.js?v=4"></script>
   <script src="assets/pwa.js?v=2"></script>
-  <script src="assets/push.js?v=6"></script>
+  <script src="assets/push.js?v=7"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -2245,6 +2246,7 @@ function mergeSetlistRecordThreeWay(bSl, lSl, cSl) {
   if (!lSl) return structuredClone(cSl);
   return mergeByFieldDiff(bSl, lSl, cSl, {
     songs: (bSongs, lSongs, cSongs) => applyLocalReorderThreeWay(bSongs, lSongs, cSongs, mergeIdArrayThreeWay(bSongs, lSongs, cSongs)),
+    rehearsals: (bR, lR, cR) => mergeIdArrayThreeWay(bR, lR, cR),
     sop: (bS, lS, cS) => mergeByFieldDiff(bS, lS, cS),
     edifikasi: (bEd, lEd, cEd) => mergeByFieldDiff(bEd, lEd, cEd, {
       dresscode: (bDc, lDc, cDc) => mergeByFieldDiff(bDc, lDc, cDc),
@@ -8045,6 +8047,19 @@ function getYoutubeEmbedUrl(url) {
   return '';
 }
 
+// Link file Google Drive (https://drive.google.com/file/d/ID/view atau ...open?id=ID) → player pratinjau Drive
+function getDriveEmbedUrl(url) {
+  const raw = String(url || '');
+  if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(raw) || /\/folders\//.test(raw)) return '';
+  const m = raw.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/) || raw.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  return m ? `https://drive.google.com/file/d/${m[1]}/preview` : '';
+}
+function rehearsalMediaKind(url) {
+  if (getYoutubeEmbedUrl(url)) return 'youtube';
+  if (/^https:\/\/(drive|docs)\.google\.com\//i.test(String(url || ''))) return 'drive';
+  return '';
+}
+
 function getYoutubeThumb(url) {
   const vid = extractYoutubeId(url);
   return vid ? `https://img.youtube.com/vi/${vid}/hqdefault.jpg` : APP_ASSETS.HERO_BANNER;
@@ -8372,6 +8387,11 @@ window.__openSongMediaMap = window.__openSongMediaMap || {};
 
 function buildMediaEmbedIframeHtml(kind, url, title) {
   const raw = String(url || '').trim();
+  if (kind === 'drive') {
+    const embed = getDriveEmbedUrl(raw);
+    if (!embed) return `<div class="p-3 rounded-xl bg-black/30 text-[11px] opacity-85 flex flex-wrap items-center justify-between gap-2"><span>Link ini tidak bisa diputar langsung. Pakai link file Google Drive (bukan folder) atau YouTube.</span><a href="${escapeHtml(raw)}" target="_blank" rel="noopener noreferrer" class="text-rpGold font-bold underline shrink-0">Buka Tab ↗</a></div>`;
+    return `<div class="aspect-video w-full rounded-xl overflow-hidden bg-black/70 border border-white/10"><iframe src="${escapeHtml(embed)}" title="Google Drive - ${escapeHtml(title)}" class="w-full h-full border-0" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>`;
+  }
   if (kind === 'spotify') {
     const info = extractSpotifyEmbedInfo(raw);
     if (!info) {
@@ -9791,6 +9811,8 @@ function renderSetlistTab() {
           ` : ''}
         </div>
 
+        ${renderSetlistRehearsalsHtml(sch, sl, editable)}
+
         <!-- PROGRESS TO RUNDOWN BAR -->
         <div class="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-black/30 border border-white/10">
           <div class="text-xs">
@@ -10805,6 +10827,76 @@ function clearSetlistYoutubePlaylist(schId) {
   saveState();
   renderCurrentView();
   showToast('Link YouTube Playlist dihapus.');
+}
+
+// ---- Rekaman latihan (biasanya Rabu sebelum ibadah Minggu): YouTube atau Google Drive, diputar langsung ----
+function rehearsalDefaultDate(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return isoDate(new Date());
+  const d = parseIsoDate(dateStr);
+  d.setDate(d.getDate() - (((d.getDay() - 3 + 7) % 7) || 7));
+  return isoDate(d);
+}
+function renderSetlistRehearsalsHtml(sch, sl, editable) {
+  const list = (Array.isArray(sl.rehearsals) ? sl.rehearsals : []).filter(r => r && /^https:\/\//i.test(String(r.url || ''))).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  if (!list.length && !editable) return '';
+  const kForm = `rehearsal:${sch.id}`;
+  const lang = typeof i18nLang === 'string' && i18nLang === 'en' ? 'en-GB' : 'id-ID';
+  const row = r => {
+    const key = `slreh_${sch.id}_${r.id}`, kind = rehearsalMediaKind(r.url), open = !!window.__openSongMediaMap[key];
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')) ? parseIsoDate(r.date) : null;
+    const title = r.label || 'Rekaman latihan';
+    return `<li class="rh-item space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0"><div class="text-xs font-bold truncate" data-no-i18n>${kind === 'drive' ? '📁' : '🎬'} ${escapeHtml(title)}</div>
+          <div class="text-[11px] opacity-70">${d ? `<span>${escapeHtml(d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'short' }))}</span>` : ''}${r.by ? ` • <span data-no-i18n>${escapeHtml(r.by)}</span>` : ''}</div></div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${kind ? `<button type="button" onclick="toggleSongMediaAccordion('${escapeJsArg(key)}', '${kind}', '${escapeJsArg(r.url)}', '${escapeJsArg(title)}')" class="px-3.5 py-1.5 rounded-full bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition"><span>▶ Putar di Sini</span> <span data-media-chevron="${escapeHtml(key)}">${open ? '▲' : '▼'}</span></button>` : ''}
+          <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold transition">Buka Tab ↗</a>
+          ${editable ? `<button type="button" onclick="removeSetlistRehearsal('${escapeJsArg(sch.id)}', '${escapeJsArg(r.id)}')" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-semibold" aria-label="Hapus rekaman">Hapus</button>` : ''}
+        </div></div>
+      ${kind ? `<div data-media-body="${escapeHtml(key)}" class="${open ? 'block' : 'hidden'}">${open ? buildMediaEmbedIframeHtml(kind, r.url, title) : ''}</div>` : ''}
+    </li>`;
+  };
+  return `<div class="no-print p-3.5 sm:p-4 rounded-2xl bg-sky-500/[0.06] border border-sky-500/25 space-y-2.5">
+    <div class="flex items-center gap-2 ${editable ? 'cursor-pointer select-none' : ''}" ${editable ? `onclick="toggleSlSection('${escapeJsArg(kForm)}', ${!list.length}, event)"` : ''}>
+      ${editable ? slChevronHtml(kForm, !list.length) : ''}
+      <span class="text-base">🎙️</span>
+      <div><div class="text-xs font-extrabold text-sky-300">Rekaman Latihan</div>
+        <div class="text-[11px] opacity-75">Rekaman latihan sebelum ibadah (biasanya Rabu). Link YouTube atau Google Drive bisa diputar langsung di sini.</div></div>
+    </div>
+    ${list.length ? `<ul class="space-y-2">${list.map(row).join('')}</ul>` : ''}
+    ${editable ? `<div ${slBodyAttrs(kForm, !list.length, 'grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2')}>
+      <input id="rhDate_${sch.id}" type="date" value="${escapeHtml(rehearsalDefaultDate(sch.date))}" aria-label="Tanggal latihan" class="px-3 py-2 rounded-xl bg-black/30 border border-white/15 text-xs focus:border-rpGold focus:outline-none" />
+      <input id="rhLabel_${sch.id}" type="text" maxlength="80" placeholder="Keterangan, mis. Latihan full band" aria-label="Keterangan rekaman" class="px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 text-xs focus:border-rpGold focus:outline-none" />
+      <input id="rhUrl_${sch.id}" type="url" placeholder="https://youtu.be/... atau https://drive.google.com/file/d/..." aria-label="Link rekaman" class="sm:col-span-2 px-3.5 py-2 rounded-xl bg-black/30 border border-white/15 text-xs focus:border-rpGold focus:outline-none" />
+      <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] opacity-70">Untuk Google Drive: atur akses file ke "Siapa saja yang memiliki link".</span>
+        <button type="button" onclick="addSetlistRehearsal('${escapeJsArg(sch.id)}')" class="gold-pill-btn px-4 py-2 rounded-xl text-xs font-bold">+ Tambah Rekaman</button>
+      </div>
+    </div>` : ''}
+  </div>`;
+}
+function addSetlistRehearsal(schId) {
+  const url = (document.getElementById(`rhUrl_${schId}`)?.value || '').trim();
+  const label = (document.getElementById(`rhLabel_${schId}`)?.value || '').trim().slice(0, 80);
+  const date = document.getElementById(`rhDate_${schId}`)?.value || '';
+  if (!/^https:\/\//i.test(url)) return showToast('Masukkan link YouTube atau Google Drive (diawali https://).');
+  if (/drive\.google\.com\/.*\/folders\//i.test(url)) showToast('Link folder Drive hanya bisa dibuka di tab baru. Pakai link file supaya bisa diputar di sini.');
+  const sl = ensureSetlistRecord(schId);
+  if (!Array.isArray(sl.rehearsals)) sl.rehearsals = [];
+  if (sl.rehearsals.some(r => r.url === url)) return showToast('Rekaman ini sudah ada.');
+  sl.rehearsals.push({ id: 'rh-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), url, label, date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '', by: APP_STATE.currentUser?.nickname || '', at: new Date().toISOString() });
+  saveState();
+  renderCurrentView();
+  showToast('Rekaman latihan ditambahkan.');
+}
+function removeSetlistRehearsal(schId, id) {
+  if (!confirm('Hapus rekaman latihan ini?')) return;
+  const sl = ensureSetlistRecord(schId);
+  sl.rehearsals = (sl.rehearsals || []).filter(r => r.id !== id);
+  saveState();
+  renderCurrentView();
+  showToast('Rekaman latihan dihapus.');
 }
 
 // 1. BUAT SETLIST BARU MODAL
@@ -13809,6 +13901,8 @@ function renderTeamTab() {
         </div>
       </div>
 
+      ${typeof prTeamBirthdaysHtml === 'function' ? prTeamBirthdaysHtml() : ''}
+
       <div class="space-y-2">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           <span class="text-[10px] font-bold uppercase opacity-60 shrink-0 mr-1">Cabang:</span>
@@ -13849,24 +13943,25 @@ function setTeamFilterPos(pos) {
   renderCurrentView();
 }
 
-function openMemberDetailModal(memberId) {
+function openMemberDetailModal(memberId, tab = 'profil') {
   const m = APP_STATE.teamMembers.find(x => x.id === memberId);
   if (!m) return;
   const uEmail = (APP_STATE.currentUser?.email || '').toLowerCase();
   const canEdit = isRPM() || (uEmail && (m.email || '').toLowerCase() === uEmail);
 
   const detailPhoto = getMemberPhotoUrl(m, m.nickname || m.fullName || 'Member');
-  openModal(`${m.nickname} — ${m.fullName}`, `
+  const hasBoard = typeof prProfileShell === 'function';
+  const profilHtml = `
     <div class="space-y-4 text-xs sm:text-sm">
-      <div class="flex items-center gap-3.5">
+      ${hasBoard ? '' : `<div class="flex items-center gap-3.5">
         <img src="${escapeHtml(detailPhoto)}" alt="${escapeHtml(m.nickname)}" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(m.nickname || 'RP'))}';" class="w-16 h-16 rounded-full object-cover border-2 border-rpGold/60 shadow-md shrink-0" />
         <div class="flex flex-wrap gap-1.5">
           ${(m.positions || []).map(p => `<span class="px-3 py-1 rounded-full bg-rpGold/20 text-rpGold text-xs font-bold">${escapeHtml(p)}</span>`).join('')}
         </div>
-      </div>
+      </div>`}
       ${mbLinks(m).length ? `<div class="flex flex-wrap gap-2">${mbLinksHtml(m, false)}</div>` : ''}
       ${typeof funProfileWishHtml === 'function' ? funProfileWishHtml(m) : ''}
-      ${typeof bdProfileHtml === 'function' ? bdProfileHtml(m.id) : ''}
+      ${!hasBoard && typeof bdProfileHtml === 'function' ? bdProfileHtml(m.id) : ''}
       ${mbDetailMonthHtml(m)}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 apple-card-soft p-4 text-xs">
         <div><span class="opacity-60 block">Nama Lengkap</span><strong>${escapeHtml(m.fullName || '-')}</strong></div>
@@ -13898,7 +13993,8 @@ function openMemberDetailModal(memberId) {
         ` : ''}
       </div>
     </div>
-  `);
+  `;
+  openModal(`${m.nickname} — ${m.fullName}`, hasBoard ? prProfileShell(m, profilHtml, tab) : profilHtml);
 }
 
 function renderMemberAvatarPickerHtml(prefix = 'mf', m = {}) {

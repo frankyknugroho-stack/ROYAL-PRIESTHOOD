@@ -12,6 +12,10 @@
  * - POST { op: 'wish', to, msg }            → ucapan ulang tahun (7 hari sebelum s.d. 3 hari sesudah). Yang dikirim lebih awal
  *                                              baru terlihat & dinotifikasikan pada hari H (lihat sendScheduledWishes)
  * - GET ?view=wishes                         → ucapan yang saya terima & kirim, jumlah ucapan per anggota
+ * - POST { op: 'note', to, msg }            → catatan/pesan untuk rekan (papan profil), kapan saja
+ * - POST { op: 'board-del', id }            → hapus ucapan/catatan (pengirim, penerima, atau RPM/SC)
+ * - GET ?view=profile&id=<memberId>         → papan profil yang terlihat semua anggota: ucapan ulang tahun (sejak hari H),
+ *                                              catatan, dan kudos yang diterima
  *
  * Penyimpanan: v2/points/checkins.json { days: { [email]: ['YYYY-MM-DD', ...] }, reads: { [email]: { 'YYYY-MM': [schId] } } }
  * Poin = hari aktif + bonus tantangan bulanan yang selesai (lihat _badges.js).
@@ -22,6 +26,7 @@ import { KUDOS_KEY, BADGES_KEY, scoreMonth, challengeProgress, bonusOf, monthsTo
 
 export const POINTS_KEY = 'v2/points/checkins.json';
 export const WISHES_KEY = 'v2/points/wishes.json';
+export const NOTES_KEY = 'v2/points/notes.json';
 const lower = s => String(s || '').trim().toLowerCase();
 class Fail extends Error { constructor(status, code, message) { super(message); Object.assign(this, { status, code }); } }
 
@@ -144,6 +149,68 @@ export async function sendScheduledWishes(store, today) {
   return { people: jobs.length, ...(await notify(store, jobs)) };
 }
 
+// ----- Papan profil: ucapan ulang tahun, catatan, dan kudos yang terlihat semua anggota -----
+const isManager = m => !!m && (m.role === 'RPM' || m.role === 'SERVICE_COORD' || (m.positions || []).includes('Service Coordinator'));
+function profileView({ members, wishes, notes, kudos }, id, me, today) {
+  const target = members.find(m => m.id === id);
+  if (!target || isGroupAccount(target)) throw new Fail(404, 'MEMBER', 'Anggota tidak ditemukan.');
+  const name = new Map(members.map(m => [m.id, m.nickname || m.fullName || 'Anggota']));
+  const mod = me.id === id || isManager(me);
+  const row = (x, kind) => ({ id: x.id, kind, from: x.from, fromName: name.get(x.from) || 'Anggota', msg: x.msg || '', at: x.at,
+    ...(kind === 'wish' ? { year: x.year, bday: x.bday } : {}), ...(kind === 'kudos' ? { schId: x.schId } : {}),
+    ...(kind !== 'kudos' ? { canDelete: mod || x.from === me.id } : {}) });
+  // Ucapan yang dikirim lebih awal tetap tersembunyi sampai hari H, kecuali bagi pengirimnya
+  const w = (wishes?.items || []).filter(x => x.to === id && (!x.bday || x.bday <= today || x.from === me.id))
+    .map(x => ({ ...row(x, 'wish'), scheduled: !!x.bday && x.bday > today }));
+  const n = (notes?.items || []).filter(x => x.to === id).map(x => row(x, 'note'));
+  const k = (kudos?.items || []).filter(x => x.to === id).map(x => row(x, 'kudos'));
+  const desc = (a, b) => String(b.at).localeCompare(String(a.at));
+  return { member: { id }, wishes: w.sort(desc).slice(0, 300), notes: n.sort(desc).slice(0, 300), kudos: k.sort(desc).slice(0, 300),
+    counts: { wishes: w.length, notes: n.length, kudos: k.length, givers: new Set(k.map(x => x.from)).size } };
+}
+async function saveNote(store, members, me, body) {
+  const to = members.find(m => m.id === String(body.to || ''));
+  if (!to || to.id === me.id || isGroupAccount(to)) throw new Fail(400, 'INPUT', 'Pilih rekan yang ingin diberi catatan.');
+  const msg = String(body.msg || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 300);
+  if (!msg) throw new Fail(400, 'INPUT', 'Tulis catatannya dulu.');
+  const at = new Date().toISOString(), day = at.slice(0, 10);
+  const item = { id: 'nt-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: me.id, to: to.id, msg, at };
+  const data = await store.update(NOTES_KEY, { items: [] }, d => {
+    d.items = d.items || [];
+    const todayMine = d.items.filter(x => x.from === me.id && String(x.at).slice(0, 10) === day);
+    if (todayMine.length >= 30) throw new Fail(429, 'LIMIT', 'Batas catatan hari ini tercapai.');
+    if (todayMine.filter(x => x.to === to.id).length >= 3) throw new Fail(429, 'LIMIT', 'Anda sudah menulis 3 catatan untuk rekan ini hari ini.');
+    d.items.push(item);
+    if (d.items.length > 5000) d.items = d.items.slice(-5000);
+  });
+  const from = me.nickname || me.fullName || 'Rekan RP';
+  const job = { email: to.email, key: `note:${item.id}`, ttl: 86400, payload: lang => lang === 'en'
+    ? { title: `📝 A note from ${from}`, body: msg.slice(0, 140), url: '/?open=profile', tag: 'rp-note' }
+    : { title: `📝 Catatan dari ${from}`, body: msg.slice(0, 140), url: '/?open=profile', tag: 'rp-note' } };
+  try { await Promise.race([notify(store, [job]), new Promise(r => setTimeout(r, 6000))]); } catch (err) { console.error('note push', err?.message); }
+  return { data, to: to.id };
+}
+async function deleteBoardItem(store, me, body) {
+  const id = String(body.id || '');
+  const key = id.startsWith('wh-') ? WISHES_KEY : id.startsWith('nt-') ? NOTES_KEY : '';
+  if (!key) throw new Fail(400, 'INPUT', 'Item tidak dikenal.');
+  let to = '';
+  await store.update(key, { items: [] }, d => {
+    d.items = d.items || [];
+    const i = d.items.findIndex(x => x.id === id);
+    if (i < 0) throw new Fail(404, 'GONE', 'Item sudah dihapus.');
+    const x = d.items[i];
+    if (x.from !== me.id && x.to !== me.id && !isManager(me)) throw new Fail(403, 'FORBIDDEN', 'Hanya pengirim, penerima, atau RPM yang bisa menghapus.');
+    to = x.to;
+    d.items.splice(i, 1);
+  });
+  return to;
+}
+async function readBoard(store) {
+  const [wishes, notes, kudos] = await Promise.all([WISHES_KEY, NOTES_KEY, KUDOS_KEY].map(k => store.read(k).then(r => r.data || { items: [] })));
+  return { wishes, notes, kudos };
+}
+
 function kudosView(ctx, me) {
   const idx = new Map(ctx.members.map(m => [m.id, m.nickname || m.fullName || 'Anggota']));
   const items = (ctx.kudos?.items || []).filter(k => k.to === me.id || k.from === me.id).slice(-200).reverse()
@@ -215,6 +282,11 @@ export async function handle(req, res, store) {
     } else if (view === 'wishes') {
       const wishes = (await store.read(WISHES_KEY)).data || { items: [] };
       return res.status(200).json({ success: true, today, me: { id: me?.id }, ...wishesView(wishes, members, me, today) });
+    } else if (view === 'profile' || (req.method === 'POST' && (body.op === 'note' || body.op === 'board-del'))) {
+      let id = String(req.query?.id || '');
+      if (body.op === 'note') id = (await saveNote(store, members, me, body)).to;
+      if (body.op === 'board-del') id = await deleteBoardItem(store, me, body);
+      return res.status(200).json({ success: true, today, me: { id: me?.id }, ...profileView({ members, ...(await readBoard(store)) }, id, me, today) });
     } else if (req.method === 'POST' && body.op !== 'kudos') {
       throw new Fail(400, 'INPUT', 'Aksi tidak dikenal.');
     } else {
