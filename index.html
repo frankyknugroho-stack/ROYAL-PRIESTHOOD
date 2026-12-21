@@ -8,6 +8,11 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/brand/rp-icon-192.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/rp-icon-180.png?v=2" />
   <meta name="theme-color" content="#0D111A" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="RP HUB" />
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Font disimpan di aplikasi sendiri, jadi tampilannya sama di semua perangkat -->
   <link rel="preload" href="assets/fonts/PlusJakartaSans-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -34,21 +39,23 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=8"></script>
+  <script src="assets/i18n.js?v=9"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
   <link rel="stylesheet" href="assets/performance.css?v=5" />
   <script src="assets/performance.js?v=5"></script>
-  <script src="assets/events.js?v=4"></script>
+  <script src="assets/events.js?v=5"></script>
   <script src="assets/absensi.js?v=7"></script>
   <script src="assets/profile.js?v=2"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
-  <script src="assets/guide.js?v=5"></script>
+  <script src="assets/guide.js?v=6"></script>
   <script src="assets/members.js?v=2"></script>
   <script src="assets/announce.js?v=3"></script>
+  <script src="assets/availability.js?v=1"></script>
+  <script src="assets/pwa.js?v=1"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -342,6 +349,7 @@
     .rp-dot.is-plan { background: transparent; box-shadow: inset 0 0 0 1.5px rgb(var(--c)); }
     .rp-bar { --c: var(--sun); width: 4px; align-self: stretch; border-radius: 4px; background: rgb(var(--c)); flex: none; }
     .rp-bar.rp-ev-pray { --c: var(--pray); } .rp-bar.rp-ev-holy { --c: var(--holy); } .rp-bar.rp-ev-event { --c: var(--event); }
+    .av-cal-badge { display: inline-block; padding: 0 4px; border-radius: 6px; background: rgba(244, 63, 94, .22); color: #fda4af; font-size: 9px; font-weight: 800; line-height: 14px; }
     .rp-seg { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(127, 140, 165, .18); }
     .rp-seg button { padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; }
     .rp-seg button[aria-pressed="true"] { background: var(--accent-gold); color: #090C11; }
@@ -723,7 +731,7 @@ function ensureBrandBannerSet() {
     <div class="relative z-10 w-full pb-2">
       <div id="widescreenBannerWrapper" class="relative w-full overflow-hidden border-y border-rpGold/40 shadow-2xl bg-[#070A0F] flex items-center justify-center group touch-pan-y">
         <div id="widescreenBannerBackdrop" class="absolute inset-0 bg-cover bg-center blur-2xl scale-110 opacity-45 pointer-events-none"></div>
-        <img id="widescreenBannerImg" src="" alt="Royal Priesthood Banner" decoding="async" onload="adjustWidescreenBannerLayout()" onerror="if (this.src !== APP_ASSETS.HERO_BANNER) this.src = APP_ASSETS.HERO_BANNER;" class="relative z-[1] w-full h-auto max-h-[260px] sm:max-h-[360px] lg:max-h-[420px] xl:max-h-[460px] object-cover object-center transition-opacity duration-700 select-none block" />
+        <img id="widescreenBannerImg" src="" alt="Royal Priesthood Banner" decoding="async" onload="window.adjustWidescreenBannerLayout&&adjustWidescreenBannerLayout()" onerror="if (this.src !== APP_ASSETS.HERO_BANNER) this.src = APP_ASSETS.HERO_BANNER;" class="relative z-[1] w-full h-auto max-h-[260px] sm:max-h-[360px] lg:max-h-[420px] xl:max-h-[460px] object-cover object-center transition-opacity duration-700 select-none block" />
         <div id="widescreenBannerShade" class="absolute inset-0 z-[2] bg-gradient-to-t from-black/80 via-black/15 to-black/25 pointer-events-none transition-opacity duration-500"></div>
         
         <div id="widescreenBannerCaption" class="absolute bottom-2.5 left-4 right-4 sm:bottom-6 sm:left-10 sm:right-10 max-w-7xl mx-auto text-white z-10 pointer-events-none space-y-0.5">
@@ -4194,6 +4202,14 @@ function renderNavigationMenu() {
         <span>MY DASHBOARD</span>
         <span class="text-xs opacity-50">→</span>
       </button>
+      <button onclick="toggleMobileDrawer(); avOpenForm();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+        <span>🗓️ AVAILABILITY</span>
+        <span class="text-xs opacity-50">→</span>
+      </button>
+      <button onclick="pwaOpenGuide();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+        <span>📲 INSTALL APP</span>
+        <span class="text-xs opacity-50">→</span>
+      </button>
       <button onclick="navigateTo('announce'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
         <span class="inline-flex items-center gap-2">📢 ANNOUNCEMENT <span data-an-badge hidden class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[18px] text-center"></span></span>
         <span class="text-xs opacity-50">→</span>
@@ -5880,6 +5896,8 @@ function renderTopPersonalSection() {
       </details>` : ''}
     </section>
 
+    ${isLogged && typeof avDashboardHtml === 'function' ? avDashboardHtml() : ''}
+
     ${evInviteSectionHtml(allDuties)}
 
     ${isLogged ? abMySummaryHtml(isoDate(new Date()).slice(0, 7), true) : ''}
@@ -6639,6 +6657,8 @@ function renderScheduleTab() {
                 ${rpm ? menuItem(`openNewSessionModal('${v.date}')`, 'Tambah ibadah khusus / event')
                   + menuItem(`openSmartCalendarGeneratorModal('${mk}')`, 'Plot jadwal rutin otomatis')
                   + menuItem(`openCreateMonthlyThemeModal('${mk}')`, `${theme ? 'Edit' : 'Buat'} tema ${label}`) : ''}
+                ${typeof avCanManage === 'function' && avCanManage() ? menuItem(`avOpenTeam('${mk}')`, `Ketersediaan tim ${label}`) : ''}
+                ${menuItem(`avOpenForm('${mk < isoDate(new Date()).slice(0, 7) ? shiftMonthKey(isoDate(new Date()).slice(0, 7), 1) : mk}')`, 'Isi ketersediaan saya')}
                 ${menuItem('openSwapModal()', 'Ajukan tukar jadwal')}
                 ${menuItem('shareFullMonthWhatsApp()', `Share teks jadwal ${label} ke WA`)}
                 ${menuItem('openMonthArchiveManagerModal()', 'Arsip bulan')}
@@ -6665,7 +6685,8 @@ function renderScheduleTab() {
 
       ${v.mode === 'month' ? `
         ${renderScheduleFoldHtml('sched:theme', `Tema & edifikasi ${label}`, theme ? escapeHtml(theme.title) : 'Belum ditentukan', renderThemeSectionHtml(mk))}
-        ${renderScheduleFoldHtml('sched:list', `Semua jadwal ${label}`, `${monthSessions.length} sesi`, renderMonthAgendaHtml(days))}` : ''}
+        ${renderScheduleFoldHtml('sched:list', `Semua jadwal ${label}`, `${monthSessions.length} sesi`, renderMonthAgendaHtml(days))}
+        ${typeof avScheduleFoldHtml === 'function' ? avScheduleFoldHtml(mk) : ''}` : ''}
       ${renderScheduleFoldHtml('sched:swap', 'Tukar jadwal', pendingSwaps ? `${pendingSwaps} menunggu persetujuan` : `${swaps.length} pengajuan`, `
         <div class="space-y-3">
           <button onclick="openSwapModal()" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Ajukan tukar jadwal</button>
@@ -6755,7 +6776,7 @@ function renderCalendarMonthHtml(mk, days, selected, today) {
     const count = (d?.sessions.length || 0) + (d?.plans.length || 0);
     cells += `
       <button type="button" onclick="selectCalendarDate('${iso}', event)" aria-label="${RP_DAY_NAMES[dt.getDay()]}, ${getIndonesianDateLabel(iso)}${d?.holiday ? ', ' + d.holiday.short : ''}${count ? `, ${count} acara` : ''}${mine ? ', ada tugas atau undangan Anda' : ''}" ${iso === selected ? 'aria-current="date"' : ''} class="rp-cal-cell ${d || iso.startsWith(mk) ? '' : 'is-out'} ${iso === selected ? 'is-selected' : ''}">
-        <span class="rp-cal-top">${mine ? myAvatarHtml('rp-cal-me') : ''}<span class="rp-cal-num ${iso === today ? 'is-today' : ''}">${dt.getDate()}</span></span>
+        <span class="rp-cal-top">${mine ? myAvatarHtml('rp-cal-me') : ''}${d && typeof avCalBadge === 'function' ? avCalBadge(iso) : ''}<span class="rp-cal-num ${iso === today ? 'is-today' : ''}">${dt.getDate()}</span></span>
         ${shown.map(e => `<span class="rp-ev rp-ev-${e.kind} ${e.cls}" ${e.id ? `data-sch="${escapeHtml(e.id)}"` : ''}>${escapeHtml(e.text)}</span>`).join('')}
         ${evs.length > shown.length ? `<span class="rp-ev is-more" style="background:none">+${evs.length - shown.length} lagi</span>` : ''}
         <span class="rp-ev-dots">${evs.slice(0, 4).map(e => `<i class="rp-dot rp-ev-${e.kind} ${e.cls === 'is-plan' ? 'is-plan' : ''}"></i>`).join('')}</span>
@@ -6828,6 +6849,7 @@ function renderCalendarDayHtml(iso, d) {
         ${empty ? '<p class="text-sm opacity-75 py-2">Tidak ada ibadah atau event pada tanggal ini.</p>' : ''}
         ${hidden.map(p => `<div class="flex items-center justify-between gap-2 text-xs"><span class="opacity-75">${escapeHtml(getBranchShortName(p.branchId))} ${escapeHtml(p.time)} ditiadakan</span><button onclick="setPlannedServiceHidden('${p.key}', false)" class="underline font-bold">Pulihkan</button></div>`).join('')}
       </div>
+      ${typeof avDayPanelHtml === 'function' ? avDayPanelHtml(iso) : ''}
       ${rpm || d.sessions.some(s => !isGathering(s)) ? `<div class="flex flex-wrap gap-2 pt-1">
         ${rpm ? `<button onclick="openNewSessionModal('${iso}')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">+ Ibadah khusus / event</button>` : ''}
         ${d.sessions.some(s => !isGathering(s)) ? `<button onclick="shareScheduleWhatsApp('${iso}')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold">Share WA</button>` : ''}
@@ -7171,7 +7193,7 @@ async function openNewSessionModal(dateIso) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1">Tanggal (Calendar Picker)</label>
-          <input id="sessDate" type="date" value="${defDate}" onchange="if (this.value && evFormIsService()) document.getElementById('sessWeek').value = getDefaultWeekLabel(this.value)" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
+          <input id="sessDate" type="date" value="${defDate}" onchange="if (this.value && evFormIsService()) document.getElementById('sessWeek').value = getDefaultWeekLabel(this.value); if (typeof avDecorateFormation === 'function') avDecorateFormation(this.value)" class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15" />
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">${evBoth('Jam Ibadah (Pilih / Manual)', 'Jam acara')}</label>
@@ -7210,6 +7232,7 @@ async function openNewSessionModal(dateIso) {
     </div>
   `);
   evInitForm();
+  if (typeof avDecorateFormation === 'function') avDecorateFormation(document.getElementById('sessDate')?.value);
 }
 
 function formatIndoDate(isoStr) {
@@ -7285,6 +7308,7 @@ function openEditScheduleModal(schId) {
     </div>
   `);
   evInitForm();
+  if (typeof avDecorateFormation === 'function') avDecorateFormation(sch.date);
 }
 
 function saveEditedSchedule(schId) {
@@ -7574,6 +7598,8 @@ function submitSwapRequest() {
   const { requester, replacement, fromSch, fromDate, fromSession, branchName, toDate, toSession, reason, positionsText } = data;
 
   if (requester === replacement) return showToast('Pilih anggota pengganti yang berbeda.');
+  const repMember = typeof avMemberByName === 'function' ? avMemberByName(replacement) : null;
+  if (repMember && fromSch?.date && avStatus(repMember.id, fromSch.date) === 'no') return showToast(`${replacement} sudah memberi tahu tidak bisa bertugas pada tanggal itu. Pilih pengganti lain.`);
 
   const previewEl = document.getElementById('swapWaPreview');
   const announcementText = (previewEl && previewEl.value.trim()) ? previewEl.value.trim() : buildSwapAnnouncementText(data);
