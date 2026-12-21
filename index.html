@@ -14334,25 +14334,23 @@ function getActiveSopReminders() {
 }
 
 // Tab SOP & Deadline hanya untuk pihak terkait: RPM, WL, MD (posisi/role/penugasan), serta kontak Media & EO.
+// Menu SOP & DEADLINE hanya untuk RPM, Service Coordinator, Worship Leader, dan Music Director
 function canAccessSopTab() {
   const u = APP_STATE.currentUser || {};
   if (!u.isLoggedIn) return false;
   if (isRPM()) return true;
-  if (u.role === 'WL_MD') return true;
+  if (u.role === 'WL_MD' || u.role === 'SERVICE_COORD') return true;
   const names = [u.nickname, u.name].filter(Boolean).map(x => String(x).trim().toLowerCase());
   const email = (u.email || '').toLowerCase();
   const member = (APP_STATE.teamMembers || []).find(m => email && (m.email || '').toLowerCase() === email);
   if (member) {
-    if (member.role === 'WL_MD') return true;
+    if (member.role === 'WL_MD' || member.role === 'SERVICE_COORD') return true;
     [member.nickname, member.fullName].filter(Boolean).forEach(n => names.push(String(n).trim().toLowerCase()));
   }
-  const isWlMdPos = p => /worship\s*leader|music\s*director|^wl$|^md$/i.test(String(p || '').trim());
-  if ((member?.positions || []).some(isWlMdPos)) return true;
-  const assigned = getServiceSchedules().some(sch => Object.entries(sch.assignments || {})
-    .some(([pos, arr]) => isWlMdPos(pos) && (arr || []).some(n => names.includes(String(n || '').trim().toLowerCase()))));
-  if (assigned) return true;
-  const s = getSopSettings();
-  return [...(s.mediaContacts || []), ...(s.eoContacts || [])].some(c => names.includes(String(c.name || '').trim().toLowerCase()));
+  const isSopPos = p => /worship\s*leader|music\s*director|service\s*coord|^wl$|^md$/i.test(String(p || '').trim());
+  if ((member?.positions || []).some(isSopPos)) return true;
+  return getServiceSchedules().some(sch => Object.entries(sch.assignments || {})
+    .some(([pos, arr]) => isSopPos(pos) && (arr || []).some(n => names.includes(String(n || '').trim().toLowerCase()))));
 }
 
 function isCurrentUserSopRecipient(unit, stage) {
