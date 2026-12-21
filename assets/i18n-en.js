@@ -2736,5 +2736,10 @@ window.RP_EN = {
   "⚠️ Notifikasi belum bisa aktif di browser ini": "⚠️ Notifications can't be turned on in this browser yet",
   "⚠️ Notifikasi belum bisa aktif di {*}": "⚠️ Notifications can't be turned on in {} yet",
   "🔗 Salin tautan RP HUB": "🔗 Copy RP HUB link",
-  "Tautan disalin. Tempel di Chrome atau Edge.": "Link copied. Paste it in Chrome or Edge."
+  "Tautan disalin. Tempel di Chrome atau Edge.": "Link copied. Paste it in Chrome or Edge.",
+  "Naikkan urutan": "Move up",
+  "Turunkan urutan": "Move down",
+  "Seret untuk memindah": "Drag to move",
+  "Urutan di sini sama dengan urutan tampil. Pakai ▲ ▼, atau seret barisnya di komputer.": "This order is the display order. Use ▲ ▼, or drag a row on a computer.",
+  "Hanya RPM Admin yang dapat mengatur urutan slide banner.": "Only RPM Admins can reorder banner slides."
 };

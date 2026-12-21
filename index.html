@@ -39,7 +39,7 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=15"></script>
+  <script src="assets/i18n.js?v=16"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
@@ -15454,16 +15454,21 @@ function resetBannerTimer() {
 function openManageBannersModal() {
   if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengelola slide banner.');
   const banners = getWidescreenBanners();
+  const last = banners.length - 1;
+  const arrow = (idx, to, icon, label) => `<button onclick="moveBannerSlide(${idx}, ${to})" ${to < 0 || to > last ? 'disabled' : ''} aria-label="${label}" title="${label}" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 disabled:cursor-default font-bold text-[11px] cursor-pointer">${icon}</button>`;
   const listRows = banners.map((b, idx) => `
-    <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/[0.05] border border-white/10 text-xs">
+    <div data-banner-row="${idx}" ${banners.length > 1 ? `draggable="true" ondragstart="bannerDragStart(event, ${idx})" ondragover="bannerDragOver(event)" ondragleave="this.classList.remove('ring-2','ring-rpGold')" ondrop="bannerDrop(event, ${idx})"` : ''} class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/[0.05] border border-white/10 text-xs transition ${window.__bannerMovedId === b.id ? 'ring-2 ring-rpGold' : ''}">
       <div class="flex items-center gap-3 min-w-0">
-        <img src="${escapeHtml(b.imageUrl)}" alt="${escapeHtml(b.title || 'Slide')}" class="w-24 h-10 object-cover rounded-xl border border-white/15 shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
+        ${banners.length > 1 ? `<span class="hidden sm:inline cursor-grab opacity-40 text-base leading-none select-none" aria-hidden="true" title="Seret untuk memindah">⠿</span>` : ''}
+        <span class="w-6 h-6 rounded-full bg-rpGold/20 text-rpGold font-bold text-[11px] flex items-center justify-center shrink-0">${idx + 1}</span>
+        <img src="${escapeHtml(b.imageUrl)}" alt="${escapeHtml(b.title || 'Slide')}" class="w-16 h-7 sm:w-24 sm:h-10 object-cover rounded-lg sm:rounded-xl border border-white/15 shrink-0" onerror="this.src=APP_ASSETS.HERO_BANNER;" />
         <div class="min-w-0">
           <div class="font-bold text-white truncate">${escapeHtml(b.title || ('Slide Banner ' + (idx + 1)))}</div>
           <div class="text-[10px] opacity-60 truncate">${escapeHtml(b.subtitle || '1920 × 600 px')}</div>
         </div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
+        ${banners.length > 1 ? arrow(idx, idx - 1, '▲', 'Naikkan urutan') + arrow(idx, idx + 1, '▼', 'Turunkan urutan') : ''}
         ${banners.length > 1 ? `<button onclick="removeBannerSlide(${idx})" class="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold text-[10px] cursor-pointer">Hapus</button>` : '<span class="text-[10px] opacity-50">Utama</span>'}
       </div>
     </div>
@@ -15510,7 +15515,8 @@ function openManageBannersModal() {
 
       <div class="space-y-2">
         <div class="font-bold text-xs opacity-75">Daftar Slide Aktif (${banners.length} Banner)</div>
-        <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+        ${banners.length > 1 ? '<p class="text-[11px] opacity-60">Urutan di sini sama dengan urutan tampil. Pakai ▲ ▼, atau seret barisnya di komputer.</p>' : ''}
+        <div id="bannerListBox" class="space-y-2 max-h-72 overflow-y-auto pr-1">
           ${listRows}
         </div>
       </div>
@@ -15631,6 +15637,48 @@ async function addNewBannerSlide() {
   renderWidescreenBanner();
   openManageBannersModal();
   showToast('✓ Slide banner berhasil disimpan & disinkronkan ke Cloud!');
+}
+
+// Atur urutan slide: tombol ▲ ▼ (semua perangkat) atau seret baris (komputer)
+function moveBannerSlide(from, to) {
+  if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengatur urutan slide banner.');
+  const banners = getWidescreenBanners();
+  if (from === to || from < 0 || to < 0 || from >= banners.length || to >= banners.length) return;
+  const outerBox = () => document.getElementById('bannerListBox')?.closest('.overflow-y-auto:not(#bannerListBox)') || document.getElementById('bannerListBox')?.parentElement?.parentElement;
+  const scroll = document.getElementById('bannerListBox')?.scrollTop || 0;
+  const outerScroll = outerBox()?.scrollTop || 0;
+  const [item] = banners.splice(from, 1);
+  banners.splice(to, 0, item);
+  APP_STATE.widescreenBanners = banners;
+  saveState();
+  syncStateToCloud();
+  __wsBannerIdx = to;
+  renderWidescreenBanner();
+  window.__bannerMovedId = item.id;
+  openManageBannersModal();
+  window.__bannerMovedId = null;
+  const box = document.getElementById('bannerListBox');
+  if (box) {
+    const ob = outerBox();
+    if (ob) ob.scrollTop = outerScroll;
+    box.scrollTop = scroll;
+    box.querySelector(`[data-banner-row="${to}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+}
+function bannerDragStart(e, idx) {
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', String(idx));
+}
+function bannerDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  e.currentTarget.classList.add('ring-2', 'ring-rpGold');
+}
+function bannerDrop(e, to) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('ring-2', 'ring-rpGold');
+  const from = Number(e.dataTransfer.getData('text/plain'));
+  if (Number.isInteger(from)) moveBannerSlide(from, to);
 }
 
 function removeBannerSlide(idx) {
