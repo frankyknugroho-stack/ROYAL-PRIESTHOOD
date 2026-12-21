@@ -6,7 +6,7 @@
  * - GET                     → statistik saya + peringkat (bulan ini & sepanjang waktu), tanpa email
  *
  * - POST { op: 'read', schId }               → catat materi edifikasi yang dibuka (tantangan bulanan)
- * - POST { op: 'kudos', to, schId, msg }     → apresiasi untuk anggota yang bertugas di ibadah itu
+ * - POST { op: 'kudos', items: [{to, schId}], msg } → apresiasi untuk satu atau banyak anggota yang bertugas
  * - GET ?view=badges                         → badge bulan ini (sementara), riwayat per bulan, kumulatif, pencapaian
  * - GET ?view=kudos                          → kudos yang saya terima & kirim
  * - POST { op: 'wish', to, msg }            → ucapan ulang tahun (hari H s.d. 3 hari sesudahnya) + notifikasi push
@@ -132,25 +132,30 @@ function kudosView(ctx, me) {
   return { received: items.filter(k => k.to === me.id), sent: items.filter(k => k.from === me.id) };
 }
 
+// Satu kali kirim bisa untuk banyak rekan: body.items = [{ to, schId }] (atau to + schId untuk satu orang)
 async function saveKudos(store, ctx, me, body, today) {
-  const to = ctx.members.find(m => m.id === String(body.to || ''));
-  if (!to || to.id === me.id || isGroupAccount(to)) throw new Fail(400, 'INPUT', 'Pilih rekan yang ingin diapresiasi.');
+  const raw = Array.isArray(body.items) ? body.items : [{ to: body.to, schId: body.schId }];
+  if (!raw.length || raw.length > 60) throw new Fail(400, 'INPUT', 'Pilih rekan yang ingin diapresiasi.');
   const msg = String(body.msg || '').replace(/\s+/g, ' ').trim().slice(0, 160);
-  const schId = String(body.schId || '').slice(0, 80);
-  let sch = null;
-  for (const mk of [monthOf(today), prevMonth(monthOf(today))]) {
-    sch = ((await store.read(svcKey(mk))).data?.schedules || []).find(s => s.id === schId);
-    if (sch) break;
-  }
-  if (!sch || sch.date > today || sch.date < addDaysIso(today, -21)) throw new Fail(400, 'SCHEDULE', 'Kudos bisa diberikan sampai 3 minggu setelah ibadah.');
+  const schedules = new Map();
+  for (const mk of [monthOf(today), prevMonth(monthOf(today))]) ((await store.read(svcKey(mk))).data?.schedules || []).forEach(s => schedules.set(s.id, s));
   const idx = memberIndex(ctx.members);
-  if (!Object.values(sch.assignments || {}).flat().some(n => idx.name(n)?.id === to.id)) throw new Fail(400, 'SCHEDULE', 'Rekan ini tidak bertugas di ibadah tersebut.');
+  const seen = new Set(), wanted = [];
+  for (const it of raw) {
+    const to = ctx.members.find(m => m.id === String(it?.to || '')), schId = String(it?.schId || '').slice(0, 80);
+    if (!to || to.id === me.id || isGroupAccount(to)) throw new Fail(400, 'INPUT', 'Pilih rekan yang ingin diapresiasi.');
+    const sch = schedules.get(schId);
+    if (!sch || sch.date > today || sch.date < addDaysIso(today, -21)) throw new Fail(400, 'SCHEDULE', 'Kudos bisa diberikan sampai 3 minggu setelah ibadah.');
+    if (!Object.values(sch.assignments || {}).flat().some(n => idx.name(n)?.id === to.id)) throw new Fail(400, 'SCHEDULE', 'Rekan ini tidak bertugas di ibadah tersebut.');
+    if (!seen.has(`${to.id}|${schId}`)) { seen.add(`${to.id}|${schId}`); wanted.push({ to: to.id, schId }); }
+  }
   const nowIso = new Date().toISOString();
   return store.update(KUDOS_KEY, { items: [] }, d => {
     d.items = d.items || [];
-    if (d.items.some(k => k.from === me.id && k.to === to.id && k.schId === schId)) throw new Fail(409, 'DUPLICATE', 'Anda sudah memberi kudos untuk rekan ini di ibadah tersebut.');
-    if (d.items.filter(k => k.from === me.id && String(k.at).slice(0, 10) === nowIso.slice(0, 10)).length >= 30) throw new Fail(429, 'LIMIT', 'Batas kudos hari ini tercapai.');
-    d.items.push({ id: 'kd-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: me.id, to: to.id, schId, msg, at: nowIso });
+    const fresh = wanted.filter(w => !d.items.some(k => k.from === me.id && k.to === w.to && k.schId === w.schId));
+    if (!fresh.length) throw new Fail(409, 'DUPLICATE', 'Anda sudah memberi kudos untuk rekan ini di ibadah tersebut.');
+    if (d.items.filter(k => k.from === me.id && String(k.at).slice(0, 10) === nowIso.slice(0, 10)).length + fresh.length > 100) throw new Fail(429, 'LIMIT', 'Batas kudos hari ini tercapai.');
+    fresh.forEach(w => d.items.push({ id: 'kd-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: me.id, to: w.to, schId: w.schId, msg, at: nowIso }));
     if (d.items.length > 5000) d.items = d.items.slice(-5000);
   });
 }
