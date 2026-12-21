@@ -18,8 +18,8 @@ const RP_GUIDE_SECTIONS = [
     ["Alamat dan kontak terdekat bersifat pribadi.", "Hanya Anda dan RPM yang bisa melihatnya."]
   ] },
   { who: "all", icon: "🏠", title: "MY DASHBOARD: tugas dan undangan Anda", tab: "weekly", label: "Buka MY DASHBOARD", steps: [
-    ["Pengumuman yang disematkan", "RPM tampil paling atas. Pengumuman baru menyapa lewat pop-up saat Anda membuka aplikasi."],
-    ["Jadwal Tugas Anda", "menampilkan tugas terdekat paling atas, lengkap dengan hitungan harinya, tempat, posisi, formasi tim, dan jam latihan. Tugas yang sudah lewat dilipat di bagian bawah."],
+    ["Jadwal Tugas Anda", "tampil langsung di bawah sapaan. Tugas terdekat paling atas, lengkap dengan hitungan harinya, tempat, posisi, formasi tim, dan jam latihan. Tugas yang sudah lewat dilipat di bagian bawah."],
+    ["Pengumuman yang disematkan", "RPM tampil di bawah jadwal tugas. Pengumuman baru menyapa lewat pop-up saat Anda membuka aplikasi."],
     ["Bagian Perjalanan saya", "merangkum pelayanan, ibadah, dan Contact Anda bulan ini. Pilih tanggal yang belum diisi untuk mengisi absensi."],
     ["Undangan event", "muncul bila Anda diundang ke acara tim di luar ibadah. Acaranya bisa disimpan ke Google Calendar."],
     ["Undangan baru", "langsung diberitahukan saat Anda membuka aplikasi. Untuk acara online, tekan tombol gabung untuk masuk ke meeting."]
@@ -34,23 +34,52 @@ const RP_GUIDE_SECTIONS = [
     ["Ibadah Anda terbuka otomatis.", "Setlist dan rundown terbuka pada ibadah tempat Anda bertugas dalam dua minggu ke depan. Bila tidak ada, yang terbuka ibadah raya terdekat. Ganti lewat pilihan jadwal di atas."],
     ["Lihat Lirik & Chord", "membuka lirik, chord, dan pemutar YouTube atau Spotify. Anda bisa mengganti kunci, memakai notasi angka, atau membuka Presenter. Perubahan ini hanya untuk tampilan Anda."],
     ["Perhatikan tanda di kartu lagu.", "OVERTONE berarti naik kunci di tengah lagu, MEDLEY berarti disambung dengan lagu di dekatnya, dan HANYA berarti cuma bagian itu yang dinyanyikan."],
-    ["Dresscode dan materi edifikasi", "ada di bagian atas halaman. Ayat yang ditampilkan bisa dibuka untuk dibaca lengkap."]
+    ["Dresscode dan materi edifikasi", "ada di bagian atas halaman. Ayat yang ditampilkan bisa dibuka untuk dibaca lengkap."],
+    ["Rekaman Latihan", "ada di bawah YouTube Playlist. Rekaman latihan sebelum ibadah (biasanya Rabu) dari YouTube atau Google Drive bisa diputar langsung di sini."]
   ] },
   { who: "all", icon: "✅", title: "PRESENCE TRACKING dan CONTACT", tab: "absensi", label: "Buka PRESENCE TRACKING", steps: [
     ["Isi sendiri kehadiran Anda.", "Pilih tanggal, lalu Beribadah atau Pelayanan pada ibadah yang Anda hadiri. Bila ibadah di tempat lain, tulis nama tempatnya. Anda juga bisa menandai tidak hadir."],
     ["Tanggal yang belum tiba", "belum bisa diisi. Absensi dibuka mulai hari itu."],
-    ["Contact adalah kelompok cell Anda.", "Pilih dari daftar. Bila belum ada, tambahkan nama, ketua, nomor WhatsApp ketua, lokasi, dan hari rutinnya."],
+    ["Contact adalah kelompok cell Anda.", "Pilih dari daftar. Bila belum ada, tambahkan nama, ketua, nomor WhatsApp ketua, lokasi, dan hari rutinnya. Semua Contact bisa dilihat di RP TEAM → Contact."],
     ["Siapa yang bisa melihat?", "Anda dan RPM."]
   ] },
   { who: "all", icon: "📊", title: "PERFORMANCE: catatan pelayanan", tab: "performance", label: "Buka PERFORMANCE", steps: [
     ["Setiap anggota", "melihat catatannya sendiri: jumlah pelayanan, kehadiran, Contact, dan perbandingan antarbulan."],
     ["RPM", "melihat semua tim dan mengisi Catat kehadiran setelah ibadah."],
+    ["Hall of Fame", "menampilkan pemenang badge bulan ini dan bulan-bulan sebelumnya."],
     ["Cara menghitung:", "angka pelayanan diambil dari formasi di SCHEDULE. Sesi gabungan seperti 08.00 & 10.30 dihitung dua ibadah, dan ibadah doa dihitung terpisah."]
   ] },
   { who: "all", icon: "👥", title: "RP TEAM: mengenal anggota", tab: "team", label: "Buka RP TEAM", steps: [
+    ["Tiga bagian:", "Anggota, Pembicara & Tim Tambahan, dan Contact. Angka di setiap tab dan filter menunjukkan jumlah datanya."],
+    ["Ulang tahun minggu ini", "tampil di atas daftar anggota. Kirim ucapan atau buka papannya langsung dari kartu tersebut."],
     ["Hubungi langsung", "lewat ikon WhatsApp, Instagram, atau TikTok di kartu anggota."],
     ["Jadwal bulan ini", "tampil di setiap kartu. Kotak emas berarti bertugas, ungu berarti ibadah doa."],
-    ["Pilih nama", "di RP TEAM atau di formasi jadwal untuk melihat profil dan daftar tugasnya bulan ini."]
+    ["Pilih nama", "di RP TEAM atau di formasi jadwal untuk membuka profilnya: tab Profil, Papan, Kudos, dan Badge."],
+    ["Pembicara & Tim Tambahan", "berisi pembicara, Hamba Tuhan bertugas, dan tim di luar member yang dipakai di rundown dan briefing."]
+  ] },
+  { who: "all", icon: "📌", title: "Papan profil: ucapan, catatan, dan kudos", tab: "team", label: "Buka RP TEAM", steps: [
+    ["Tulis catatan", "di tab Papan pada profil rekan, kapan saja: terima kasih, semangat, atau doa. Pemilik profil mendapat notifikasi."],
+    ["Ucapan ulang tahun", "bisa dikirim mulai 7 hari sebelum sampai 3 hari sesudah ulang tahunnya. Ucapan yang dikirim lebih awal baru tampil pada hari ulang tahunnya."],
+    ["Terlihat seluruh tim.", "Ucapan dan catatan di papan bisa dibaca semua anggota. Pengirim, pemilik profil, atau RPM bisa menghapusnya."],
+    ["Tab Kudos", "mengumpulkan semua kudos yang pernah diterima beserta pesannya."]
+  ] },
+  { who: "all", icon: "🌱", title: "Contact: bertumbuh bersama", tab: "team", label: "Buka RP TEAM", steps: [
+    ["Buka RP TEAM, lalu Contact", "untuk melihat semua kelompok Contact: ketua, hari, lokasi, dan jumlah pelayan RP di dalamnya. Saring per hari atau cari nama dan lokasinya."],
+    ["Belum ikut Contact?", "Tekan WA ketua untuk berkenalan, lalu Saya ikut Contact ini setelah bergabung."],
+    ["Hubungi CS RP", "untuk dicarikan Contact yang cocok dengan lokasi, genre, dan usia Anda."],
+    ["Contact belum ada di daftar?", "Tekan + Tambah Contact, lalu isi nama, ketua, nomor WhatsApp ketua, lokasi, dan hari rutinnya."]
+  ] },
+  { who: "all", icon: "🏅", title: "Poin, badge, dan kudos", tab: "weekly", label: "Buka MY DASHBOARD", steps: [
+    ["Poin harian", "bertambah setiap hari Anda membuka aplikasi. Hari berturut-turut membentuk streak."],
+    ["Tantangan bulanan", "memberi bonus poin, misalnya aktif 20 hari, memberi kudos, membaca materi edifikasi, dan mendoakan pokok doa."],
+    ["Badge bulanan bergilir", "dihitung ulang setiap bulan. Jumlah yang pernah diraih tampil di profil, dan pemenangnya di Hall of Fame (PERFORMANCE)."],
+    ["Kudos", "diberikan setelah ibadah untuk rekan yang bertugas. Pilih beberapa orang sekaligus, lalu kirim sekali."]
+  ] },
+  { who: "all", icon: "📖", title: "Ayat hari ini dan RP Wrapped", tab: "weekly", label: "Buka MY DASHBOARD", steps: [
+    ["Ayat hari ini", "berganti setiap hari dan bisa dibagikan lewat WhatsApp atau sebagai gambar."],
+    ["Bagikan gambar", "membuka pratinjau dengan pilihan Salin gambar (tempel sekali di WhatsApp), Bagikan, atau Unduh."],
+    ["RP Wrapped", "merangkum pelayanan Anda setahun dan bisa dibagikan sebagai gambar. Tersedia di bulan Desember dan Januari."],
+    ["Setelah bertugas,", "kartu Terima kasih sudah melayani muncul di MY DASHBOARD untuk mengingatkan memberi kudos dan mengisi absensi."]
   ] },
   { who: "all", icon: "📢", title: "ANNOUNCEMENT dari RPM", tab: "announce", label: "Buka ANNOUNCEMENT", steps: [
     ["Pengumuman baru", "muncul sebagai pop-up di tengah layar saat Anda membuka aplikasi. Semua pengumuman bisa dibuka lagi lewat menu garis tiga (☰), lalu 📢 ANNOUNCEMENT."],
@@ -80,7 +109,8 @@ const RP_GUIDE_SECTIONS = [
   { who: "all", icon: "🌐", title: "Bahasa, tampilan, dan bantuan", tab: "", label: "", steps: [
     ["Bahasa:", "pilih ID atau EN di bagian atas, atau di menu ☰ pada HP. Lirik, ayat, dan materi edifikasi tetap dalam bahasa aslinya."],
     ["Tampilan:", "ukuran huruf A- / A+ dan mode terang atau gelap ada di tempat yang sama."],
-    ["Butuh bantuan?", "Tombol WhatsApp hijau langsung menghubungi CS, dan bisa digeser bila menutupi sesuatu. Saran dikirim lewat ikon 💡."]
+    ["Butuh bantuan?", "Tombol WhatsApp hijau langsung menghubungi CS, dan bisa digeser bila menutupi sesuatu. Saran dikirim lewat ikon 💡."],
+    ["Menu VERSION", "di menu ☰ berisi catatan perubahan setiap versi aplikasi."]
   ] },
   { who: "all", icon: "☁️", title: "Memastikan data tersimpan", tab: "", label: "", steps: [
     ["Cloud Synced (hijau)", "berarti perubahan sudah tersimpan dan terlihat oleh tim."],
@@ -94,7 +124,8 @@ const RP_GUIDE_SECTIONS = [
     ["Tujuan, nuansa, dan penekanan", "terisi dari kerangka lagu edifikasi sesuai segmennya, dan boleh disesuaikan."],
     ["Kelola kata", "di bawah pilihan nuansa untuk menambah, mengubah, atau menghapus kata. Perubahannya berlaku untuk seluruh tim."],
     ["Simpan Key", "menetapkan kunci hasil transpose untuk seluruh tim."],
-    ["SHARE SETLIST", "mengirim setlist ke WhatsApp."]
+    ["SHARE SETLIST", "mengirim setlist ke WhatsApp."],
+    ["Tambah rekaman latihan", "di bagian Rekaman Latihan: isi tanggal, keterangan, dan link YouTube atau file Google Drive. Untuk Drive, atur akses ke Siapa saja yang memiliki link."]
   ] },
   { who: "wl", icon: "📚", title: "SONG BANK dan lagu ganda", tab: "songbank", label: "Buka SONG BANK", steps: [
     ["Cari dengan judul, artis, atau potongan lirik.", "Ejaan yang sedikit berbeda tetap ditemukan."],
@@ -111,7 +142,8 @@ const RP_GUIDE_SECTIONS = [
     ["Mulai dari setlist.", "Pilih Teruskan ke Service Rundown di SETLIST, atau Impor dari Setlist di halaman rundown."],
     ["Jam bergeser otomatis.", "Saat mengubah jam atau durasi satu segmen, centang pergeseran otomatis supaya segmen berikutnya menyesuaikan."],
     ["Tampilan HP atau desktop.", "Tampilan HP menyusun tiap segmen sebagai kartu; tampilan desktop memakai tabel lengkap. Saat dicetak, rundown selalu memakai tabel."],
-    ["Bagikan ke tim", "lewat Kirim Briefing WA, atau cetak dengan Print Rundown."]
+    ["Info & Crew", "mengisi pembicara, Hamba Tuhan pembuka dan penutup ibadah, serta tim tambahan dari RP TEAM → Pembicara & Tim Tambahan."],
+    ["Bagikan ke tim", "lewat Kirim Briefing, atau Unduh PDF (A4 landscape). Print ada di menu Lainnya."]
   ] },
   { who: "wl", icon: "🔔", title: "SOP & DEADLINE setlist", tab: "sop", label: "Buka SOP & DEADLINE", steps: [
     ["Urutan mingguannya:", "WL submit lagu Sabtu (H-8), finalisasi Minggu (H-7), publish Senin (H-6), kirim ke Media Rabu (H-4), dan latihan Kamis (H-3)."],
@@ -149,12 +181,15 @@ const RP_GUIDE_SECTIONS = [
   { who: "rpm", icon: "🛡️", title: "Anggota, akses, dan data tim", tab: "team", label: "Buka RP TEAM", steps: [
     ["Beri akses lewat Whitelist.", "Daftarkan Gmail anggota baru lewat ikon 🛡️ supaya bisa masuk."],
     ["Cocokkan nama yang berbeda.", "Nama di formasi harus sama dengan nama panggilan di RP TEAM. Yang tidak cocok muncul di PERFORMANCE."],
+    ["Hak akses WL dan MD", "dipilih terpisah di Edit Profil (Hak Akses Sistem) atau Whitelist."],
+    ["Pembicara & Tim Tambahan", "dikelola RPM dan Service Coordinator di RP TEAM. Kontaknya hanya terlihat oleh pengelola."],
+    ["Belum ikut Contact", "di RP TEAM → Contact menampilkan siapa saja yang belum punya Contact, lengkap dengan tombol WhatsApp."],
     ["Kelola daftar Contact", "di tab PRESENCE TRACKING untuk merapikan kelompok yang tercatat dua kali."],
     ["Reminder WhatsApp otomatis", "diaktifkan di SOP & DEADLINE."]
   ] }
 ];
 const RP_GUIDE_GROUPS = [['all', 'Untuk semua anggota'], ['wl', 'Khusus WL / MD'], ['rpm', 'Khusus RPM']];
-const RP_GUIDE_NEWS = [["Notifikasi pengumuman, undangan, dan tugas", "notif"], ["Ketersediaan tugas bulan depan", "weekly"], ["Aplikasi bisa dipasang di HP", ""], ["Pengumuman untuk tim", "announce"], ["Tampilan Song Bank dan Rundown", "songbank"], ["Undangan event online dan offline", "schedule"], ["Jadwal bulan ini di setiap anggota", "team"], ["Absensi dan Contact diisi sendiri", "absensi"], ["Profil lengkap dengan foto dan nomor ketua Contact", "team"], ["Catatan pelayanan tiap bulan", "performance"], ["Undangan event di luar ibadah", "weekly"], ["Gambar jadwal untuk WhatsApp", "schedule"], ["Overtone, medley, dan bagian lagu", "setlist"], ["Pencegahan lagu ganda", "songbank"]];
+const RP_GUIDE_NEWS = [["Profil dengan papan ucapan, catatan, dan kudos", "team"], ["Daftar Contact di RP TEAM", "team"], ["Rekaman latihan di SETLIST", "setlist"], ["Pembicara & Tim Tambahan", "team"], ["Poin, badge, dan kudos", "weekly"], ["Rundown bisa diunduh sebagai PDF", "rundown"], ["Catatan versi di menu VERSION", "version"], ["Notifikasi pengumuman, undangan, dan tugas", "notif"], ["Ketersediaan tugas bulan depan", "weekly"], ["Aplikasi bisa dipasang di HP", ""]];
 
 const RP_APPS_FAQ_ITEMS = [
   {
@@ -266,6 +301,10 @@ const RP_APPS_FAQ_ITEMS = [
   { id: "faq-absensi-late", q: "Saya lupa mengisi absensi minggu lalu. Masih bisa?", a: "Bisa. Buka tab PRESENCE TRACKING, pilih tanggalnya di kalender, isi, lalu simpan. Tanggal yang belum diisi diberi garis putus-putus." },
   { id: "faq-contact-missing", q: "Contact saya tidak ada di daftar. Bagaimana?", a: "Pilih Tambah Contact baru, lalu isi nama, ketua, nomor WhatsApp ketua, lokasi, dan hari rutinnya. Anggota lain bisa langsung memilihnya. Data Contact bisa diubah oleh orang yang menambahkannya atau RPM." },
   { id: "faq-song-dup", q: "Saya mau menambah lagu, tetapi muncul pesan lagunya sudah ada. Bagaimana?", a: "Bila memang lagu yang sama, pilih Pakai lagu ini. Chord atau link yang Anda isi akan melengkapi data yang masih kosong. Bila judulnya sama tetapi lagunya berbeda, pilih Simpan sebagai lagu terpisah." },
+  { id: "faq-wa-double", q: "Gambar yang saya kirim ke WhatsApp muncul dua kali. Kenapa?", a: "Pakai tombol Salin gambar di pratinjau, lalu tempel sekali di WhatsApp. Menu salin bawaan HP atau laptop kadang menyimpan dua salinan gambar sekaligus." },
+  { id: "faq-board-visible", q: "Siapa yang bisa membaca ucapan dan catatan di profil saya?", a: "Semua anggota RP TEAM yang masuk. Anda bisa menghapus ucapan atau catatan di papan Anda sendiri." },
+  { id: "faq-contact-find", q: "Saya belum punya Contact. Bagaimana memilih yang cocok?", a: "Buka RP TEAM, lalu Contact. Hubungi ketuanya lewat WA ketua, atau tekan Hubungi CS RP supaya dicarikan Contact yang cocok dengan lokasi, genre, dan usia Anda." },
+  { id: "faq-rehearsal-drive", q: "Rekaman latihan dari Google Drive tidak bisa diputar. Kenapa?", a: "Pastikan yang ditempel adalah link file, bukan folder, dan aksesnya Siapa saja yang memiliki link. Tombol Buka Tab tetap bisa dipakai." },
   { id: "faq-language", q: "Apakah mengganti bahasa memengaruhi anggota lain?", a: "Tidak. Pilihan bahasa hanya berlaku di perangkat Anda." }
 ];
 

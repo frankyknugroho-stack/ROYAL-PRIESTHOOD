@@ -2,6 +2,13 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.2.3', stage: 'release', date: '2026-12-22', title: ['APPS GUIDE diperbarui', 'APPS GUIDE updated'],
+    items: [
+      ['u', 'APPS GUIDE: panduan baru untuk papan profil, Contact, poin/badge/kudos, ayat hari ini & RP Wrapped, rekaman latihan, Pembicara & Tim Tambahan, Unduh PDF rundown, dan menu VERSION', 'APPS GUIDE: new guides for the profile board, Contact, points/badges/kudos, verse of the day & RP Wrapped, rehearsal recordings, Speakers & Additional Team, rundown PDF download and the VERSION menu'],
+      ['u', 'Daftar Yang baru dan FAQ diperbarui (gambar dobel di WhatsApp, papan profil, memilih Contact, rekaman Google Drive)', 'What\'s new list and FAQ updated (duplicate WhatsApp images, profile board, choosing a Contact, Google Drive recordings)']
+    ]
+  },
+  {
     v: '1.2.2', stage: 'release', date: '2026-12-22', title: ['Foto anggota di Contact', 'Member photos in Contact'],
     items: [
       ['u', 'Daftar Contact menampilkan foto profil anggota yang ikut, bisa diketuk untuk membuka profilnya (RPM)', 'The Contact list shows profile photos of members who joined, tap to open their profile (RPM)'],
