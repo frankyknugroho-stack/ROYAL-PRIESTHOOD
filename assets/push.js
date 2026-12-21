@@ -49,8 +49,8 @@ function pushBrowser() {
 }
 const PUSH_FAIL_KEY = 'RP_PUSH_FAIL';
 function pushFailInfo() { try { return JSON.parse(localStorage.getItem(PUSH_FAIL_KEY) || 'null'); } catch { return null; } }
-function pushSetFail(kind) {
-  try { kind ? localStorage.setItem(PUSH_FAIL_KEY, JSON.stringify({ kind, at: Date.now() })) : localStorage.removeItem(PUSH_FAIL_KEY); } catch {}
+function pushSetFail(kind, extra) {
+  try { kind ? localStorage.setItem(PUSH_FAIL_KEY, JSON.stringify({ kind, at: Date.now(), ...extra })) : localStorage.removeItem(PUSH_FAIL_KEY); } catch {}
 }
 // Gagal dari ajakan di pojok: tampilkan penjelasan lengkap di jendela Notifikasi, bukan hanya pesan singkat
 function pushShowResult() {
@@ -74,13 +74,18 @@ async function pushEnable() {
   pushBusy(true);
   // Izin harus diminta langsung dari ketukan, sebelum menunggu apa pun.
   // Sebagian browser tidak pernah menjawab bila jendela izinnya disembunyikan, jadi dibatasi 20 detik.
+  const askedAt = Date.now();
   const perm = await Promise.race([
     Notification.requestPermission().catch(() => Notification.permission),
     new Promise(r => setTimeout(() => r('timeout'), 20000))
   ]);
   if (perm !== 'granted') {
     pushBusy(false);
-    pushSetFail(perm === 'denied' ? null : 'prompt');
+    // Jawaban 'default' yang datang seketika berarti browser menyembunyikan jendela izinnya
+    // (Chrome/Opera/Edge melakukannya setelah jendela izin beberapa kali ditutup)
+    const prev = pushFailInfo();
+    const hidden = perm === 'default' && (Date.now() - askedAt < 1500 || prev?.kind === 'prompt');
+    pushSetFail(perm === 'denied' ? null : 'prompt', { hidden });
     return pushShowResult();
   }
   return pushSubscribeGranted();
@@ -244,16 +249,33 @@ function pushBlockedHtml(BTN) {
 }
 // Jendela izin tertutup tanpa pilihan, atau tidak muncul sama sekali
 function pushPromptHtml(BTN) {
-  const b = t => `<b>${t}</b>`;
-  const steps = pwaIsMobile()
-    ? [`Tekan ${b('Aktifkan notifikasi')} di bawah.`, `Saat muncul pertanyaan izin, pilih ${b('Izinkan')}.`, `Bila pertanyaan itu tidak muncul, ketuk ikon di ${b('kiri alamat situs')}, lalu izinkan ${b('Notifikasi')}.`]
+  const b = t => `<b>${t}</b>`, br = pushBrowser();
+  const hidden = !!pushFailInfo()?.hidden;
+  const ua = navigator.userAgent || '';
+  const page = br === 'Opera' ? 'opera://settings/content/notifications' : br === 'Brave' ? 'brave://settings/content/notifications'
+    : /Edg\//.test(ua) ? 'edge://settings/content/notifications' : /Chrome\//.test(ua) && !/Firefox|FxiOS|SamsungBrowser/.test(ua) ? 'chrome://settings/content/notifications' : '';
+  let steps;
+  if (pwaIsMobile()) steps = hidden
+    ? [`Ketuk ikon di ${b('kiri alamat situs')} (gembok atau ikon pengaturan).`, `Ketuk ${b('Izin')} atau ${b('Notifikasi')}, lalu pilih ${b('Izinkan')}.`, 'Kembali ke RP HUB. Notifikasi langsung aktif.']
+    : [`Tekan ${b('Aktifkan notifikasi')} di bawah.`, `Saat muncul pertanyaan izin, pilih ${b('Izinkan')}.`, `Bila pertanyaan itu tidak muncul, ketuk ikon di ${b('kiri alamat situs')}, lalu izinkan ${b('Notifikasi')}.`];
+  else steps = hidden
+    ? [`Klik ikon di ${b('kiri alamat situs')} (gembok atau ikon pengaturan), di sebelah kiri ${b(escapeHtml(location.host))}.`,
+       `Pada ${b('Notifikasi')}, pilih ${b('Izinkan')}. Bila tidak ada, klik ${b('Setelan situs')} lalu ubah ${b('Notifikasi')} menjadi ${b('Izinkan')}.`,
+       'Kembali ke halaman ini. Notifikasi langsung aktif.']
     : [`Klik ${b('Aktifkan notifikasi')} di bawah.`, `Jendela izin muncul di dekat alamat situs (kiri atas). Pilih ${b('Izinkan')}.`, `Bila jendela itu tidak muncul, klik ikon ${b('lonceng')} atau ${b('gembok')} di alamat situs, lalu izinkan ${b('Notifikasi')}.`];
   return `<div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/40 space-y-3">
-      <div class="font-bold text-amber-100">⏳ Izin notifikasi belum dipilih</div>
-      <p class="text-xs opacity-85">Jendela izinnya tertutup atau tidak terlihat. Coba sekali lagi:</p>
+      <div class="font-bold text-amber-100">${hidden ? '🙈 Browser menyembunyikan jendela izin' : '⏳ Izin notifikasi belum dipilih'}</div>
+      <p class="text-xs opacity-85">${hidden
+        ? 'Jendela izin sudah beberapa kali ditutup, jadi browser berhenti menampilkannya. Izinkan secara manual sekali saja:'
+        : 'Jendela izinnya tertutup atau tidak terlihat. Coba sekali lagi:'}</p>
       ${pwaStepsHtml(steps)}
+      ${hidden && page ? `<p class="text-[11px] opacity-75">Masih belum bisa? Salin ${b(page)} ke kolom alamat, lalu pada ${b('Diizinkan (Allowed)')} tambahkan ${b(escapeHtml(location.origin))}.</p>` : ''}
     </div>
-    <button id="pushOnBtn" data-push-on onclick="pushEnable()" class="gold-pill-btn w-full ${BTN}">🔔 Aktifkan notifikasi</button>`;
+    ${br === 'Opera' ? `<p class="text-xs p-3 rounded-xl bg-white/[0.05] border border-white/10">⚠️ Catatan: Opera di komputer sering gagal mengirim notifikasi walaupun izinnya sudah diberikan (gangguan dari Opera). Paling andal: aktifkan di ${b('HP')}, atau buka RP HUB di ${b('Chrome')} / ${b('Edge')}.</p>` : ''}
+    <div class="flex flex-wrap gap-2">
+      <button id="pushOnBtn" data-push-on onclick="${hidden ? 'pushRecheck(true)' : 'pushEnable()'}" class="gold-pill-btn flex-1 ${BTN}">${hidden ? 'Saya sudah mengizinkan, cek lagi' : '🔔 Aktifkan notifikasi'}</button>
+      ${br === 'Opera' ? `<button onclick="pushCopyLink()" class="flex-1 ${BTN} bg-white/10 hover:bg-white/20">🔗 Salin tautan RP HUB</button>` : ''}
+    </div>`;
 }
 // Izin sudah ada tetapi layanan push browser menolak mendaftar
 function pushServiceHtml(BTN) {
@@ -288,7 +310,7 @@ async function pushRecheck(manual) {
   }
   if (perm === window.__pushShownPerm && !manual) return;
   pushRenderSettings();
-  if (manual) showToast(perm === 'default' ? 'Izin sudah dibuka. Tekan Aktifkan notifikasi.' : 'Notifikasi masih diblokir. Ikuti langkah di layar, lalu kembali ke sini.');
+  if (manual) showToast(perm === 'default' ? (pushFailInfo()?.hidden ? 'Notifikasi belum diizinkan. Ikuti langkah di layar, lalu cek lagi.' : 'Izin sudah dibuka. Tekan Aktifkan notifikasi.') : 'Notifikasi masih diblokir. Ikuti langkah di layar, lalu kembali ke sini.');
 }
 // Mengawasi perubahan izin: saat pengguna kembali dari pengaturan, notifikasi diaktifkan otomatis
 (function pushWatchPermission() {
