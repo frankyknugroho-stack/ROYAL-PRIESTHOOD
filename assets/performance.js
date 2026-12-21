@@ -1,5 +1,5 @@
 // Dashboard pelayanan: berapa kali tiap anggota melayani, pembagian per tim, dan kehadiran.
-// Kehadiran disimpan di jadwalnya (sch.attendance[anggota] = hadir|telat|absen); ketua tim di anggota (member.leads = [id tim]).
+// Kehadiran disimpan di jadwalnya (sch.attendance[anggota] = hadir|telat|absen).
 const PF_TEAMS = [
   { id: 'wl', name: 'Worship Leader', pos: ['Worship Leader'] },
   { id: 'md', name: 'Music Director', pos: ['Music Director'] },
@@ -20,13 +20,14 @@ function pfMe() {
   const email = (u?.email || '').toLowerCase();
   return u?.isLoggedIn && email ? (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === email) || null : null;
 }
-const pfLeadTeams = () => isRPM() ? pfTeams() : pfTeams().filter(t => (pfMe()?.leads || []).includes(t.id));
+// Rekap per tim dan pencatatan kehadiran hanya untuk RPM
+const pfLeadTeams = () => isRPM() ? pfTeams() : [];
 const pfIsPrayer = s => getScheduleKind(s) === 'pray';
 // "08.00 & 10.30" adalah dua ibadah
 const pfWeight = s => Math.max(1, (String(s.time || '').match(/\d{1,2}[.:]\d{2}/g) || []).length);
 const pfPct = (n, total) => total ? `${Math.round(n / total * 100)}%` : '-';
 
-// Status kehadiran tugas: catatan ketua tim, atau absensi yang diisi orangnya sendiri
+// Status kehadiran tugas: catatan RPM, atau absensi yang diisi orangnya sendiri
 function pfStatusOf(s, key) {
   if (PF_STATUS[s.attendance?.[key]]) return s.attendance[key];
   const rec = abState().months[getScheduleMonthKey(s)]?.entries[key]?.ibadah?.[s.date];
@@ -165,7 +166,7 @@ function renderPerformanceTab() {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div><h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Performance pelayanan</h2><p class="text-sm opacity-75 mt-1">${label}, dihitung dari formasi di Schedule</p></div>
         <div class="flex flex-wrap items-center gap-2">${nav(-1, 'Bulan sebelumnya', 'M15 18l-6-6 6-6')}<span class="text-sm font-bold min-w-[8.5rem] text-center">${label}</span>${nav(1, 'Bulan berikutnya', 'M9 18l6-6-6-6')}
-          ${isRPM() ? '<button onclick="openTeamLeadsModal()" class="h-9 px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Atur ketua tim</button>' : ''}</div>
+</div>
       </div>
       ${tabs.length > 1 ? `<div class="flex gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Pilih tim">${tabs.map(([id, name]) => `<button onclick="pfGo({team:'${escapeJsArg(id)}'})" aria-pressed="${v.team === id}" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold ${v.team === id ? 'bg-rpGold text-[#090C11]' : 'bg-white/10 hover:bg-white/20'}">${escapeHtml(name)}</button>`).join('')}</div>` : ''}
     </section>`;
@@ -240,7 +241,7 @@ function canRecordAttendance(sch) {
 
 function openAttendanceModal(schId) {
   const sch = (APP_STATE.schedules || []).find(s => s.id === schId);
-  if (!canRecordAttendance(sch)) return showToast('Kehadiran diisi oleh RPM atau ketua tim, mulai hari ibadahnya.');
+  if (!canRecordAttendance(sch)) return showToast('Kehadiran diisi oleh RPM, mulai hari ibadahnya.');
   const people = pfPeople(sch, pfLeadTeams().flatMap(t => t.pos));
   openModal('Catat kehadiran', `<div class="pf space-y-3 text-sm">
     <div class="flex flex-wrap items-center justify-between gap-2"><p><b>${pfDate(sch.date)}</b>, ${escapeHtml(pfPlace(sch))}</p>
@@ -260,27 +261,6 @@ function saveAttendance(schId) {
   closeModal();
   renderCurrentView();
   showToast('Kehadiran tersimpan.');
-}
-
-// ----- Ketua tim (RPM) -----
-function openTeamLeadsModal() {
-  if (!isRPM()) return;
-  const members = (APP_STATE.teamMembers || []).filter(m => !/^tim\s/i.test(m.nickname || '')).sort((a, b) => String(a.nickname).localeCompare(String(b.nickname)));
-  openModal('Atur ketua tim', `<div class="pf space-y-3 text-sm"><p class="opacity-80">Ketua tim melihat rekap timnya dan mengisi kehadiran. Anggota lain hanya melihat catatannya sendiri.</p>
-    <div class="space-y-2">${pfTeams().map(t => {
-      const leads = members.filter(m => (m.leads || []).includes(t.id));
-      return `<div class="p-3 rounded-xl bg-white/[0.06]"><div class="flex flex-wrap items-center justify-between gap-2"><b>${escapeHtml(t.name)}</b><select aria-label="Tambah ketua ${escapeHtml(t.name)}" onchange="setTeamLead(this.value,'${escapeJsArg(t.id)}',true)" class="px-3 py-2 rounded-xl bg-black/25 border border-white/15 text-xs max-w-full"><option value="">Tambah ketua</option>${members.filter(m => !leads.includes(m)).map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.nickname || m.fullName)}</option>`).join('')}</select></div>
-        <div class="flex flex-wrap gap-1.5 mt-2">${leads.map(m => `<button onclick="setTeamLead('${escapeJsArg(m.id)}','${escapeJsArg(t.id)}',false)" aria-label="Hapus ${escapeHtml(m.nickname)} dari ketua ${escapeHtml(t.name)}" class="px-3 py-1.5 rounded-full bg-rpGold text-[#090C11] text-xs font-bold">${escapeHtml(m.nickname || m.fullName)} ✕</button>`).join('') || '<span class="text-xs opacity-75">Belum ada ketua</span>'}</div></div>`;
-    }).join('')}</div></div>`);
-}
-
-function setTeamLead(memberId, teamId, on) {
-  const m = isRPM() && (APP_STATE.teamMembers || []).find(x => x.id === memberId);
-  if (!m) return;
-  m.leads = [...(m.leads || []).filter(x => x !== teamId), ...(on ? [teamId] : [])];
-  saveState();
-  renderCurrentView();
-  openTeamLeadsModal();
 }
 
 // ----- Mencocokkan nama di formasi dengan RP TEAM (RPM) -----

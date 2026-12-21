@@ -113,7 +113,7 @@ export default async function handler(req, res) {
     if (!access.rpm) {
       return res.status(403).json({ success: false, code: 'ROLE', message: 'Hanya Super Admin atau RPM yang berhak mengelola whitelist.' });
     }
-    if (role && !['RPM', 'WL_MD', 'SERVICE_COORD', 'GENERAL', 'GUEST'].concat(sessionEmail === SUPER_ADMIN_EMAIL ? ['SUPER_ADMIN'] : []).includes(role)) {
+    if (role && !['RPM', 'WL', 'MD', 'WL_MD', 'SERVICE_COORD', 'GENERAL', 'GUEST'].concat(sessionEmail === SUPER_ADMIN_EMAIL ? ['SUPER_ADMIN'] : []).includes(role)) {
       return res.status(400).json({ success: false, message: 'Peran tidak valid.' });
     }
 

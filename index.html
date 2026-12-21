@@ -39,29 +39,29 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=5" />
-  <script src="assets/i18n.js?v=30"></script>
+  <script src="assets/i18n.js?v=31"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=11"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
   <link rel="stylesheet" href="assets/performance.css?v=14" />
-  <script src="assets/performance.js?v=7"></script>
+  <script src="assets/performance.js?v=8"></script>
   <script src="assets/points.js?v=2"></script>
   <script src="assets/people.js?v=2"></script>
   <script src="assets/badges.js?v=2"></script>
   <script src="assets/fun.js?v=5"></script>
   <script src="assets/board.js?v=1"></script>
   <script src="assets/rundown-pdf.js?v=1"></script>
-  <script src="assets/changelog.js?v=5"></script>
+  <script src="assets/changelog.js?v=6"></script>
   <script src="assets/events.js?v=6"></script>
-  <script src="assets/absensi.js?v=9"></script>
+  <script src="assets/absensi.js?v=10"></script>
   <script src="assets/profile.js?v=3"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
-  <script src="assets/guide.js?v=9"></script>
+  <script src="assets/guide.js?v=10"></script>
   <script src="assets/members.js?v=2"></script>
   <script src="assets/announce.js?v=3"></script>
-  <script src="assets/availability.js?v=4"></script>
+  <script src="assets/availability.js?v=5"></script>
   <script src="assets/pwa.js?v=2"></script>
   <script src="assets/push.js?v=7"></script>
   <style>
@@ -3488,10 +3488,10 @@ function renderOnlineUsersModalListHtml() {
     const photoUrl = (mem && (mem.hasCustomAvatar || mem.avatarMode === 'custom' || mem.avatarMode === 'initials'))
       ? getMemberPhotoUrl(mem, displayNick)
       : (u.photo || getMemberPhotoUrl(mem, displayNick));
-    const roleLabel = u.role === 'RPM' ? 'RPM' : (u.role === 'WL_MD' ? 'WL / MD' : (u.role === 'SERVICE_COORD' ? 'Service Coord' : 'Member'));
+    const roleLabel = u.role === 'RPM' ? 'RPM' : (isWlMdRole(u.role) ? roleShortLabel(u.role, mem?.positions) : (u.role === 'SERVICE_COORD' ? 'Service Coord' : 'Member'));
     const roleCls = u.role === 'RPM'
       ? 'bg-rpGold/20 text-rpGold border-rpGold/35'
-      : (u.role === 'WL_MD' ? 'bg-amber-500/15 text-amber-300 border-amber-400/30' : 'bg-white/10 text-gray-300 border-white/15');
+      : (isWlMdRole(u.role) ? 'bg-amber-500/15 text-amber-300 border-amber-400/30' : 'bg-white/10 text-gray-300 border-white/15');
     const tabLabel = formatPresenceTabLabel(u.activeTab);
     const agoLabel = formatPresenceAgo(u.lastSeen, serverTime);
 
@@ -4089,7 +4089,7 @@ function canOpenRundownFlow(schId) {
   if (!u || !u.isLoggedIn) return false;
   const email = (u.email || '').toLowerCase();
   const member = (APP_STATE.teamMembers || []).find(m => email && (m.email || '').toLowerCase() === email);
-  if (u.role === 'WL_MD' || member?.role === 'WL_MD') return true;
+  if (isWlMdRole(u.role) || isWlMdRole(member?.role)) return true;
   if ((member?.positions || []).some(p => p === 'Worship Leader' || p === 'Music Director')) return true;
   const sch = (APP_STATE.schedules || []).find(s => s.id === schId);
   const names = [u.nickname, u.name, member?.nickname, member?.fullName].filter(Boolean).map(n => n.trim().toLowerCase());
@@ -4100,7 +4100,7 @@ function canEditRundown(schId) {
   if (isRPM()) return true;
   const u = APP_STATE.currentUser;
   if (!u || !u.isLoggedIn) return false;
-  return u.role === "SERVICE_COORD" || u.role === "WL_MD";
+  return u.role === "SERVICE_COORD" || isWlMdRole(u.role);
 }
 
 function applyAssetsAndTheme() {
@@ -4394,7 +4394,7 @@ function renderAuthHeader() {
   const isLogged = !!(u && u.isLoggedIn && u.email);
   const roleBadge = isRPM()
     ? 'RPM'
-    : (u?.role === 'WL_MD' ? 'WL / MD' : (u?.role === 'SERVICE_COORD' ? 'Service Coord' : (u?.role === 'GUEST' ? 'Tamu' : 'General')));
+    : roleShortLabel(u?.role, (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === (u?.email || '').toLowerCase())?.positions);
 
   if (!isLogged) {
     slot.innerHTML = `
@@ -4545,7 +4545,7 @@ function initGoogleOAuth() {
               nickname: preferredNick,
               email: email,
               role: role,
-              positions: role === 'WL_MD' ? ['Worship Leader', 'Singers'] : ['Singers'],
+              positions: role === 'MD' ? ['Music Director'] : isWlMdRole(role) ? ['Worship Leader', 'Singers'] : ['Singers'],
               phone: '',
               birthday: '',
               hobby: '',
@@ -4965,7 +4965,8 @@ function renderWlListView() {
             <option value="ALL" ${__wlRoleFilter === 'ALL' ? 'selected' : ''}>Semua Role</option>
             <option value="SUPER_ADMIN" ${__wlRoleFilter === 'SUPER_ADMIN' ? 'selected' : ''}>Super Admin</option>
             <option value="RPM" ${__wlRoleFilter === 'RPM' ? 'selected' : ''}>RPM Admin</option>
-            <option value="WL_MD" ${__wlRoleFilter === 'WL_MD' ? 'selected' : ''}>WL / MD</option>
+            <option value="WL" ${__wlRoleFilter === 'WL' ? 'selected' : ''}>Worship Leader (WL)</option>
+            <option value="MD" ${__wlRoleFilter === 'MD' ? 'selected' : ''}>Music Director (MD)</option>
             <option value="SERVICE_COORD" ${__wlRoleFilter === 'SERVICE_COORD' ? 'selected' : ''}>Service Coord</option>
             <option value="GENERAL" ${__wlRoleFilter === 'GENERAL' ? 'selected' : ''}>General Member</option>
           </select>
@@ -5055,7 +5056,7 @@ function renderWlFilteredCards() {
     if (__wlRoleFilter !== 'ALL') {
       if (__wlRoleFilter === 'SUPER_ADMIN') {
         if (!isMaster) return false;
-      } else if (role !== __wlRoleFilter) {
+      } else if (resolveWlMdRole(role, (mem && mem.positions && mem.positions.length) ? mem.positions : (item.positions || [])) !== __wlRoleFilter) {
         return false;
       }
     }
@@ -5141,14 +5142,16 @@ function renderWlCardItem(item) {
   const memPositions = (mem && mem.positions && mem.positions.length) ? mem.positions : (item.positions || []);
   const memBranches = (mem && mem.branches && mem.branches.length) ? mem.branches : (item.branches || []);
 
-  const role = (item.role || 'GENERAL').toUpperCase();
+  const role = resolveWlMdRole((item.role || 'GENERAL').toUpperCase(), memPositions);
   let roleBadge = '';
   if (isMaster) {
     roleBadge = '<span class="px-2 py-0.5 rounded-full bg-rpGold text-black font-extrabold text-[10px] tracking-wide uppercase shadow">👑 Super Admin</span>';
   } else if (role === 'RPM') {
     roleBadge = '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-[10px]">RPM Admin</span>';
-  } else if (role === 'WL_MD') {
-    roleBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">WL / MD</span>';
+  } else if (role === 'WL') {
+    roleBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">WL</span>';
+  } else if (role === 'MD') {
+    roleBadge = '<span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/40 font-bold text-[10px]">MD</span>';
   } else if (role === 'SERVICE_COORD') {
     roleBadge = '<span class="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold text-[10px]">Service Coord</span>';
   } else {
@@ -5264,7 +5267,8 @@ function renderWlAddForm() {
           <label class="block text-[11px] font-bold text-white/80 mb-1">Hak Akses / Role Sistem</label>
           <select id="wlNewRole" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-xs text-white focus:border-rpGold focus:outline-none cursor-pointer">
             <option value="GENERAL">General Member (Pemusik, Singer, Crew Multimedia, dll)</option>
-            <option value="WL_MD">WL / MD (Worship Leader & Music Director)</option>
+            <option value="WL">WL (Worship Leader)</option>
+            <option value="MD">MD (Music Director)</option>
             <option value="SERVICE_COORD">Service Coordinator (Koordinator Rundown Ibadah)</option>
             <option value="RPM">RPM Admin (Pengelola Layanan & Akses Lengkap)</option>
           </select>
@@ -5615,9 +5619,22 @@ function resolveRoleByEmail(email) {
   return found ? (found.role || 'GENERAL') : 'GENERAL';
 }
 
-function getRoleDisplayName(role) {
+// Role WL dan MD terpisah. 'WL_MD' adalah nilai lama: hak aksesnya sama, labelnya mengikuti posisi orangnya.
+const isWlMdRole = r => r === 'WL' || r === 'MD' || r === 'WL_MD';
+function resolveWlMdRole(role, positions) {
+  if (role !== 'WL_MD') return role;
+  const p = positions || [];
+  return p.includes('Music Director') && !p.includes('Worship Leader') ? 'MD' : 'WL';
+}
+function roleShortLabel(role, positions) {
+  const r = resolveWlMdRole(role, positions);
+  return r === 'RPM' ? 'RPM' : r === 'WL' ? 'WL' : r === 'MD' ? 'MD' : r === 'SERVICE_COORD' ? 'Service Coord' : r === 'GUEST' ? 'Tamu' : 'General';
+}
+function getRoleDisplayName(role, positions) {
+  role = resolveWlMdRole(role, positions);
   if (role === 'RPM') return 'Royal Priesthood Manager (RPM)';
-  if (role === 'WL_MD') return 'Worship Leader & Music Director';
+  if (role === 'WL') return 'Worship Leader (WL)';
+  if (role === 'MD') return 'Music Director (MD)';
   if (role === 'SERVICE_COORD') return 'Service Coordinator';
   if (role === 'GUEST') return 'Tamu (Read-Only)';
   return 'General Member';
@@ -14141,7 +14158,8 @@ function buildMemberFormHtml(m = {}) {
             <label class="block text-xs font-semibold mb-1">Hak Akses Sistem (Khusus RPM)</label>
             <select id="mfRole" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15">
               <option value="GENERAL" ${m.role === 'GENERAL' ? 'selected' : ''}>General Member</option>
-              <option value="WL_MD" ${m.role === 'WL_MD' ? 'selected' : ''}>Worship Leader & Music Director</option>
+              <option value="WL" ${resolveWlMdRole(m.role, m.positions) === 'WL' ? 'selected' : ''}>Worship Leader (WL)</option>
+              <option value="MD" ${resolveWlMdRole(m.role, m.positions) === 'MD' ? 'selected' : ''}>Music Director (MD)</option>
               <option value="SERVICE_COORD" ${m.role === 'SERVICE_COORD' ? 'selected' : ''}>Service Coordinator</option>
               <option value="RPM" ${m.role === 'RPM' ? 'selected' : ''}>Royal Priesthood Manager (RPM)</option>
             </select>
@@ -14686,12 +14704,12 @@ function canAccessSopTab() {
   const u = APP_STATE.currentUser || {};
   if (!u.isLoggedIn) return false;
   if (isRPM()) return true;
-  if (u.role === 'WL_MD' || u.role === 'SERVICE_COORD') return true;
+  if (isWlMdRole(u.role) || u.role === 'SERVICE_COORD') return true;
   const names = [u.nickname, u.name].filter(Boolean).map(x => String(x).trim().toLowerCase());
   const email = (u.email || '').toLowerCase();
   const member = (APP_STATE.teamMembers || []).find(m => email && (m.email || '').toLowerCase() === email);
   if (member) {
-    if (member.role === 'WL_MD' || member.role === 'SERVICE_COORD') return true;
+    if (isWlMdRole(member.role) || member.role === 'SERVICE_COORD') return true;
     [member.nickname, member.fullName].filter(Boolean).forEach(n => names.push(String(n).trim().toLowerCase()));
   }
   const isSopPos = p => /worship\s*leader|music\s*director|service\s*coord|^wl$|^md$/i.test(String(p || '').trim());
@@ -15636,7 +15654,7 @@ function commitSmartCalendarSchedules() {
 function buildInviteWhatsAppMessage(email) {
   const m = (APP_STATE.teamMembers || []).find(x => (x.email || '').toLowerCase() === (email || '').toLowerCase()) || {};
   const name = m.nickname || m.fullName || (email ? email.split('@')[0] : 'Pelayan Tuhan');
-  const role = m.role === 'RPM' ? 'RPM Admin' : (m.role === 'WL_MD' ? 'Worship Leader & Music Director' : (m.role === 'SERVICE_COORD' ? 'Service Coordinator' : 'General Member'));
+  const role = m.role === 'RPM' ? 'RPM Admin' : (isWlMdRole(m.role) ? getRoleDisplayName(m.role, m.positions) : (m.role === 'SERVICE_COORD' ? 'Service Coordinator' : 'General Member'));
   const positions = (m.positions && m.positions.length) ? m.positions.join(', ') : 'Pelayan Jemaat';
   const branches = (m.branches && m.branches.length) 
     ? m.branches.map(b => {

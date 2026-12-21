@@ -2,6 +2,13 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.1.4', stage: 'release', date: '2026-12-21', title: ['Role WL dan MD terpisah', 'Separate WL and MD roles'],
+    items: [
+      ['u', 'Hak akses Worship Leader (WL) dan Music Director (MD) kini dipilih terpisah; akun lama WL / MD otomatis tampil sesuai posisinya', 'Worship Leader (WL) and Music Director (MD) access are now chosen separately; existing WL / MD accounts show the role matching their position'],
+      ['u', 'Fitur ketua tim dihapus; rekap tim dan pencatatan kehadiran di PERFORMANCE dikelola RPM', 'Team leads removed; team summaries and attendance recording in PERFORMANCE are handled by RPM']
+    ]
+  },
+  {
     v: '1.1.3', stage: 'release', date: '2026-12-21', title: ['Perbaikan tampilan Song Bank', 'Song Bank layout fix'],
     items: [
       ['f', 'Song Bank: tombol Thumbnail / List tidak lagi melebar menjadi bilah abu-abu sepanjang layar', 'Song Bank: the Thumbnail / List toggle no longer stretches into a full-width grey bar']

@@ -47,7 +47,7 @@ function guardMembers(cur, next, access) {
   if (!out.some(o => lower(o.email) === access.email)) {
     const mine = next.find(n => n && lower(n.email) === access.email && !(cur || []).some(c => c.id === n.id));
     if (mine) {
-      const rec = { ...mine, email: access.email, role: ['WL_MD', 'SERVICE_COORD', 'GENERAL', 'GUEST'].includes(access.role) ? access.role : 'GENERAL' };
+      const rec = { ...mine, email: access.email, role: ['WL', 'MD', 'WL_MD', 'SERVICE_COORD', 'GENERAL', 'GUEST'].includes(access.role) ? access.role : 'GENERAL' };
       delete rec.leads;
       out.push(rec);
     }
