@@ -285,3 +285,8 @@ html.light .pr-note.is-wish { background: rgba(229,181,103,.18); }
 /* Rekaman latihan di Setlist */
 .rh-item { padding: 10px 12px; border-radius: 14px; background: rgba(0,0,0,.2); border: 1px solid rgba(255,255,255,.08); }
 html.light .rh-item { background: rgba(0,0,0,.04); }
+/* Pratinjau gambar sebelum disalin/dibagikan */
+.fun-sheet { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.72); backdrop-filter: blur(4px); }
+.fun-sheet-card { width: min(380px, 100%); max-height: 100%; overflow-y: auto; display: grid; gap: 12px; padding: 16px; border-radius: 24px; background: #10151E; border: 1px solid rgba(229,181,103,.35); color: #F5F7FA; }
+.fun-sheet-img { width: 100%; max-height: 58vh; object-fit: contain; border-radius: 14px; background: #06080D; }
+html.light .fun-sheet-card { background: #FFFFFF; color: #0F172A; }
