@@ -9,9 +9,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/rp-icon-180.png?v=2" />
   <meta name="theme-color" content="#0D111A" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font disimpan di aplikasi sendiri, jadi tampilannya sama di semua perangkat -->
+  <link rel="preload" href="assets/fonts/PlusJakartaSans-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/fonts/fonts.css?v=1">
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -34,19 +34,20 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=4"></script>
+  <script src="assets/i18n.js?v=5"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
   <link rel="stylesheet" href="assets/performance.css?v=5" />
   <script src="assets/performance.js?v=5"></script>
-  <script src="assets/events.js?v=1"></script>
+  <script src="assets/events.js?v=2"></script>
   <script src="assets/absensi.js?v=6"></script>
   <script src="assets/profile.js?v=2"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
-  <script src="assets/guide.js?v=1"></script>
+  <script src="assets/guide.js?v=2"></script>
+  <script src="assets/members.js?v=2"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -245,9 +246,15 @@
       overflow-x: clip;
     }
     html {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      /* HP tidak boleh memperbesar teks sendiri; ukuran diatur lewat A- / A+ */
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      font-synthesis: none;
       font-size: calc(15px * var(--app-font-scale));
       scroll-behavior: smooth;
     }
+    body, input, select, textarea, button { font-family: inherit; }
     body {
       background-color: var(--bg-page);
       color: var(--text-main);
@@ -290,6 +297,14 @@
     .sl-panel-bar svg { width: 16px; height: 16px; flex: none; transition: transform .2s; }
     .sl-panel-bar button[aria-expanded="true"] svg { transform: rotate(180deg); }
     @media (max-width: 640px) { .sl-panel-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sl-panel-bar button { padding: 8px 12px; } }
+    .mb-scope { --sun: 217, 154, 43; --pray: 139, 92, 246; --holy: 225, 72, 84; --event: 14, 150, 190; }
+    .mb-strip { display: flex; flex-wrap: wrap; gap: 4px; }
+    .mb-day { width: 34px; height: 38px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; background: rgba(127, 127, 127, .14); color: var(--text-muted); }
+    .mb-day small { font-size: 9px; font-weight: 600; margin-bottom: 3px; opacity: .85; }
+    .mb-day.is-on { background: rgb(var(--sun)); color: #17120A; }
+    .mb-day.is-pray { background: rgb(var(--pray)); color: #FFFFFF; }
+    .mb-day.is-past { opacity: .45; }
+    .mb-day.is-today { box-shadow: 0 0 0 2px var(--text-main); }
     .rp-cal { --sun: 217, 154, 43; --pray: 139, 92, 246; --holy: 225, 72, 84; --event: 14, 150, 190; }
     .rp-cal-weekdays, .rp-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
     .rp-cal-weekdays span { text-align: right; padding: 6px 10px 6px 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
@@ -6566,7 +6581,7 @@ function renderScheduleTab() {
             <h2 class="text-2xl sm:text-3xl tracking-tight">${v.mode === 'year' ? `<span class="font-extrabold">${yearNum}</span>` : `<span class="font-extrabold">${monthName}</span> <span class="font-normal opacity-80">${yearNum}</span>`}</h2>
             ${v.mode === 'month' ? `<p class="text-sm mt-0.5 ${theme ? 'text-rpGold font-semibold' : 'opacity-75'}">${theme ? escapeHtml(theme.title) : 'Tema belum ditentukan'}</p>` : ''}
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex flex-wrap items-center gap-2">
             <div class="flex items-center gap-1.5">
               ${navBtn('stepCalendar(-1)', `${unit} sebelumnya`, 'M15 18l-6-6 6-6')}
               <button onclick="setCalendarToday()" class="h-9 px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Hari ini</button>
@@ -6581,12 +6596,12 @@ function renderScheduleTab() {
               ${getScheduleBranches().map(b => `<option value="${escapeHtml(b.id)}" ${APP_STATE.activeBranch === b.id ? 'selected' : ''}>${escapeHtml(b.shortName || b.name)}</option>`).join('')}
             </select>
             ${v.mode === 'month' ? `<button onclick="openMonthPosterModal('${mk}')" class="h-9 px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Gambar jadwal</button>` : ''}
-            <details data-menu class="relative">
+            <details data-menu>
               <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer h-9 px-4 rounded-full ${rpm ? 'gold-pill-btn' : 'bg-white/10 hover:bg-white/20'} text-xs font-bold flex items-center gap-1.5">
                 <span>${rpm ? 'Kelola' : 'Lainnya'}</span>
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
               </summary>
-              <div class="absolute right-0 top-full mt-2 z-30 w-64 p-1.5 apple-card-soft shadow-2xl text-sm font-semibold">
+              <div class="absolute right-0 top-full mt-2 z-30 w-64 max-w-full p-1.5 apple-card-soft shadow-2xl text-sm font-semibold">
                 ${rpm ? menuItem(`openNewSessionModal('${v.date}')`, 'Tambah ibadah khusus / event')
                   + menuItem(`openSmartCalendarGeneratorModal('${mk}')`, 'Plot jadwal rutin otomatis')
                   + menuItem(`openCreateMonthlyThemeModal('${mk}')`, `${theme ? 'Edit' : 'Buat'} tema ${label}`) : ''}
@@ -6779,9 +6794,9 @@ function renderCalendarDayHtml(iso, d) {
         ${empty ? '<p class="text-sm opacity-75 py-2">Tidak ada ibadah atau event pada tanggal ini.</p>' : ''}
         ${hidden.map(p => `<div class="flex items-center justify-between gap-2 text-xs"><span class="opacity-75">${escapeHtml(getBranchShortName(p.branchId))} ${escapeHtml(p.time)} ditiadakan</span><button onclick="setPlannedServiceHidden('${p.key}', false)" class="underline font-bold">Pulihkan</button></div>`).join('')}
       </div>
-      ${rpm || d.sessions.length ? `<div class="flex flex-wrap gap-2 pt-1">
+      ${rpm || d.sessions.some(s => !isGathering(s)) ? `<div class="flex flex-wrap gap-2 pt-1">
         ${rpm ? `<button onclick="openNewSessionModal('${iso}')" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">+ Ibadah khusus / event</button>` : ''}
-        ${d.sessions.length ? `<button onclick="shareScheduleWhatsApp('${iso}')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold">Share WA</button>` : ''}
+        ${d.sessions.some(s => !isGathering(s)) ? `<button onclick="shareScheduleWhatsApp('${iso}')" class="px-4 py-2 rounded-full wa-green-btn text-xs font-bold">Share WA</button>` : ''}
       </div>` : ''}
     </aside>`;
 }
@@ -6807,7 +6822,7 @@ function renderScheduleRowHtml(sch, scope, defOpen = false) {
         <span class="rp-bar rp-ev-${getScheduleKind(sch)}"></span>
         <span class="min-w-0 flex-1 text-sm">
           ${isGathering(sch) ? `<span class="block font-bold" style="overflow-wrap:anywhere">${escapeHtml(sch.sessionName)}</span>
-          <span class="block opacity-80">${escapeHtml(getBranchShortName(sch.branchId))} ${escapeHtml(sch.time || '')}</span>
+          <span class="block opacity-80">${escapeHtml(evOnline(sch) ? 'Online' : (sch.eventPlace || getBranchShortName(sch.branchId)))} ${escapeHtml(sch.time || '')}</span>
           <span class="block text-xs opacity-75">Event, ${evInvited(sch).length} orang diundang</span>` : `<span class="block font-bold">${escapeHtml(getBranchShortName(sch.branchId))} <span class="font-semibold opacity-75">${escapeHtml(sch.time || '')}</span></span>
           <span class="block opacity-80 truncate">${escapeHtml(String(sch.sessionName || '').replace(/\s*\([\d.& ]+WIB\)$/, ''))}</span>
           <span class="block text-xs opacity-75 truncate">${wl ? `WL ${escapeHtml(wl)}` : 'Tim belum diplot'}</span>`}
@@ -7596,7 +7611,7 @@ function verifySwapRequest(swapId, status) {
 }
 
 function shareScheduleWhatsApp(dateIso) {
-  const day = APP_STATE.schedules.filter(s => s.date === dateIso), events = day.filter(isGathering).map(evShareText).join('\n');
+  const day = APP_STATE.schedules.filter(s => s.date === dateIso), events = day.filter(isGathering).map(evShareText).join('\n\n');
   const list = day.filter(s => !isGathering(s));
   if (!list.length) return events && window.open(`https://wa.me/?text=${encodeURIComponent(events)}`, '_blank', 'noopener,noreferrer');
   const dateLabel = list[0].dateLabel;
@@ -9628,26 +9643,50 @@ function syncSongsWithFrames(sl, before, after) {
 const splitNuance = text => String(text || '').split(/[,;/•&\n]|\bdan\b/i).map(t => t.replace(/[.\s]+$/, '').trim()).filter(t => t && t !== '-');
 const nuanceKey = t => t.toLowerCase().replace(/^(?:penuh|dengan)\s+/, '').trim();
 
+// Daftar kata bisa diatur WL / MD / RPM untuk seluruh tim. Teks lagu yang sudah tersimpan tidak ikut berubah.
+// monthlyTheme.nuanceVocab = { added: [kata], hidden: [kata], renamed: { kunci lama: kata baru } }
+function getNuanceVocab() {
+  const v = APP_STATE.monthlyTheme?.nuanceVocab || {};
+  return { added: [...(v.added || [])], hidden: [...(v.hidden || [])], renamed: { ...(v.renamed || {}) } };
+}
+function saveNuanceVocab(v) {
+  APP_STATE.monthlyTheme = APP_STATE.monthlyTheme || {};
+  APP_STATE.monthlyTheme.nuanceVocab = v;
+  saveState();
+}
+function nuanceRenamed(word, renamed) {
+  for (let i = 0; i < 5 && renamed[nuanceKey(word)]; i++) word = renamed[nuanceKey(word)];
+  return word;
+}
+
 // Kata nuansa dikumpulkan dari semua materi edifikasi & lagu yang tersimpan, jadi kata baru otomatis ikut muncul
 function getNuanceKeywords(frameKey) {
   const found = new Map();
   const seen = new Set();
+  const vocab = getNuanceVocab();
+  const put = (raw, score) => {
+    const word = nuanceRenamed(raw, vocab.renamed);
+    const id = nuanceKey(word);
+    if (!id) return;
+    const it = found.get(id) || { word: word[0].toUpperCase() + word.slice(1), score: 0 };
+    it.score += score;
+    found.set(id, it);
+  };
   const add = (text, key) => {
     if (!text || seen.has(`${key}|${text}`)) return;
     seen.add(`${key}|${text}`);
     splitNuance(text).forEach(word => {
       if (word.split(/\s+/).length > 4) return;
-      const id = nuanceKey(word);
-      const it = found.get(id) || { word: word[0].toUpperCase() + word.slice(1), score: 0 };
-      it.score += key && key === frameKey ? 10 : 1;
-      found.set(id, it);
+      put(word, key && key === frameKey ? 10 : 1);
     });
   };
+  vocab.added.forEach(w => put(w, 3));
   Object.values(APP_STATE.setlists || {}).forEach(sl => {
     RP_SONG_FRAMES.forEach(([k]) => add(sl?.edifikasi?.songFramework?.[k]?.nuance, k));
     (sl?.songs || []).forEach(s => add(s.nuance, getFrameKeyForSegment(s.segment)));
   });
-  return [...found.entries()].sort((a, b) => b[1].score - a[1].score).map(([id, it]) => ({ id, word: it.word }));
+  const hidden = new Set(vocab.hidden.map(nuanceKey));
+  return [...found.entries()].filter(([id]) => !hidden.has(id)).sort((a, b) => b[1].score - a[1].score).map(([id, it]) => ({ id, word: it.word }));
 }
 
 function buildSongDirectionFieldsHtml(prefix, schId, song = {}) {
@@ -9690,16 +9729,111 @@ function fillSongDirection(prefix, force = false) {
   renderNuanceChips(prefix);
 }
 
+window.__nuanceManage = window.__nuanceManage || {};
+
 function renderNuanceChips(prefix) {
   const box = document.getElementById(prefix + 'NuanceChips');
   if (!box) return;
   const open = box.querySelector('details')?.open;
   const on = new Set(splitNuance(document.getElementById(prefix + 'Nuance').value).map(nuanceKey));
   const words = getNuanceKeywords(getFrameKeyForSegment(document.getElementById(prefix + 'Seg')?.value));
+  const canManage = canEditSetlist(document.getElementById(prefix + 'Direction')?.dataset.sch);
+  const manage = canManage && window.__nuanceManage[prefix];
+  if (manage) return renderNuanceManager(prefix, box, words, manage);
   const chip = w => `<button type="button" aria-pressed="${on.has(w.id)}" onclick="toggleNuanceWord('${prefix}', '${escapeJsArg(w.word)}')" class="px-2.5 py-1 rounded-full border text-[11px] font-semibold transition ${on.has(w.id) ? 'bg-rpGold text-black border-rpGold' : 'bg-white/[0.06] border-white/15 hover:border-rpGold/60'}">${escapeHtml(w.word)}</button>`;
   const rest = words.slice(12);
-  box.innerHTML = `<div class="flex flex-wrap gap-1.5">${words.slice(0, 12).map(chip).join('')}</div>
-    ${rest.length ? `<details class="mt-1.5" ${open ? 'open' : ''}><summary class="text-[11px] font-bold text-rpGold cursor-pointer py-1">${rest.length} kata lainnya</summary><div class="flex flex-wrap gap-1.5 mt-1">${rest.map(chip).join('')}</div></details>` : ''}`;
+  const manageBtn = canManage ? `<button type="button" onclick="setNuanceManage('${prefix}', {})" class="px-2.5 py-1 rounded-full border border-dashed border-rpGold/50 text-rpGold text-[11px] font-bold hover:bg-rpGold/10">✎ Kelola kata</button>` : '';
+  box.innerHTML = `<div class="flex flex-wrap gap-1.5">${words.slice(0, 12).map(chip).join('')}${rest.length ? '' : manageBtn}</div>
+    ${rest.length ? `<details class="mt-1.5" ${open ? 'open' : ''}><summary class="text-[11px] font-bold text-rpGold cursor-pointer py-1">${rest.length} kata lainnya</summary><div class="flex flex-wrap gap-1.5 mt-1">${rest.map(chip).join('')}</div></details><div class="mt-1.5">${manageBtn}</div>` : ''}`;
+}
+
+function setNuanceManage(prefix, state) {
+  window.__nuanceManage[prefix] = state;
+  renderNuanceChips(prefix);
+  if (state?.edit !== undefined) document.getElementById(prefix + 'NuanceEdit')?.focus();
+}
+
+function renderNuanceManager(prefix, box, words, st) {
+  const P = escapeJsArg(prefix);
+  const input = 'flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/25 border border-white/15 text-xs';
+  const hidden = getNuanceVocab().hidden;
+  box.innerHTML = `<div class="p-3 rounded-xl bg-black/25 border border-rpGold/40 space-y-3 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-2"><b class="text-rpGold">Kelola kata nuansa</b><span class="opacity-75">Berlaku untuk seluruh tim</span></div>
+    <div class="flex gap-2"><input id="${prefix}NuanceNew" type="text" maxlength="30" placeholder="Kata baru, misalnya Penuh damai" onkeydown="if (event.key === 'Enter') { event.preventDefault(); addNuanceWord('${P}'); }" class="${input}" /><button type="button" onclick="addNuanceWord('${P}')" class="gold-pill-btn px-4 py-2 rounded-full font-bold shrink-0">Tambah</button></div>
+    ${st.edit !== undefined ? `<div class="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-rpGold/10"><span>Ubah <b data-no-i18n>${escapeHtml(st.edit)}</b> menjadi</span><input id="${prefix}NuanceEdit" type="text" maxlength="30" value="${escapeHtml(st.edit)}" onkeydown="if (event.key === 'Enter') { event.preventDefault(); saveNuanceRename('${P}'); }" class="${input}" style="min-width:140px" /><button type="button" onclick="saveNuanceRename('${P}')" class="gold-pill-btn px-4 py-2 rounded-full font-bold">Simpan</button><button type="button" onclick="setNuanceManage('${P}', {})" class="px-3 py-2 rounded-full bg-white/10 font-semibold">Batal</button></div>` : ''}
+    <div class="flex flex-wrap gap-1.5">${words.map(w => `<span class="inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] overflow-hidden"><span class="pl-2.5 pr-1 py-1 font-semibold" data-no-i18n>${escapeHtml(w.word)}</span><button type="button" onclick="setNuanceManage('${P}', { edit: '${escapeJsArg(w.word)}' })" aria-label="Ubah ${escapeHtml(w.word)}" class="px-1.5 py-1 hover:bg-white/15">✎</button><button type="button" onclick="removeNuanceWord('${P}', '${escapeJsArg(w.word)}')" aria-label="Hapus ${escapeHtml(w.word)}" class="pl-1 pr-2 py-1 text-rose-300 hover:bg-rose-500/25">✕</button></span>`).join('')}</div>
+    ${hidden.length ? `<details><summary class="cursor-pointer font-bold opacity-80">Kata yang dihapus (${hidden.length})</summary><div class="flex flex-wrap gap-1.5 mt-2">${hidden.map(w => `<button type="button" onclick="restoreNuanceWord('${P}', '${escapeJsArg(w)}')" class="px-2.5 py-1 rounded-full border border-dashed border-white/25 hover:border-rpGold/60"><span data-no-i18n>${escapeHtml(w)}</span> <span class="text-rpGold font-bold">↺ Pulihkan</span></button>`).join('')}</div></details>` : ''}
+    <div class="flex justify-end"><button type="button" onclick="setNuanceManage('${P}', null)" class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 font-bold">Selesai</button></div>
+  </div>`;
+}
+
+// Kata harus pendek dan tanpa pemisah yang dipakai untuk memecah nuansa (koma, titik koma, garis miring, "dan")
+function cleanNuanceWord(raw) {
+  const w = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (w.length < 2) return showToast('Tulis katanya dulu.'), '';
+  if (splitNuance(w).length !== 1 || splitNuance(w)[0] !== w.replace(/[.\s]+$/, '')) return showToast('Satu kata atau frasa saja, tanpa koma, garis miring, atau kata "dan".'), '';
+  if (w.split(' ').length > 4) return showToast('Maksimal 4 kata.'), '';
+  return w[0].toUpperCase() + w.slice(1);
+}
+
+function nuanceCanEdit(prefix) {
+  const ok = canEditSetlist(document.getElementById(prefix + 'Direction')?.dataset.sch);
+  if (!ok) showToast('Hanya WL / MD atau RPM yang dapat mengubah daftar kata.');
+  return ok;
+}
+
+function addNuanceWord(prefix) {
+  if (!nuanceCanEdit(prefix)) return;
+  const word = cleanNuanceWord(document.getElementById(prefix + 'NuanceNew')?.value);
+  if (!word) return;
+  const v = getNuanceVocab(), id = nuanceKey(word);
+  const wasHidden = v.hidden.some(w => nuanceKey(w) === id);
+  v.hidden = v.hidden.filter(w => nuanceKey(w) !== id);
+  if (!wasHidden && getNuanceKeywords().some(w => w.id === id)) return showToast(`"${word}" sudah ada di daftar.`);
+  if (!v.added.some(w => nuanceKey(w) === id)) v.added.push(word);
+  saveNuanceVocab(v);
+  setNuanceManage(prefix, {});
+  showToast(`"${word}" ditambahkan.`);
+}
+
+function saveNuanceRename(prefix) {
+  if (!nuanceCanEdit(prefix)) return;
+  const from = window.__nuanceManage[prefix]?.edit;
+  const to = cleanNuanceWord(document.getElementById(prefix + 'NuanceEdit')?.value);
+  if (!from || !to) return;
+  if (to === from) return setNuanceManage(prefix, {});
+  const v = getNuanceVocab(), fromId = nuanceKey(from), toId = nuanceKey(to);
+  const i = v.added.findIndex(w => nuanceKey(w) === fromId);
+  if (i >= 0) v.added[i] = to;
+  v.renamed[fromId] = to;
+  // Hindari putaran A -> B -> A
+  if (toId !== fromId) delete v.renamed[toId];
+  v.hidden = v.hidden.filter(w => nuanceKey(w) !== toId);
+  saveNuanceVocab(v);
+  // Pilihan di kolom Nuansa ikut berganti
+  const el = document.getElementById(prefix + 'Nuance');
+  if (el) el.value = splitNuance(el.value).map(t => nuanceKey(t) === fromId ? to[0].toLowerCase() + to.slice(1) : t).join(', ');
+  setNuanceManage(prefix, {});
+  showToast(`"${from}" diubah menjadi "${to}".`);
+}
+
+function removeNuanceWord(prefix, word) {
+  if (!nuanceCanEdit(prefix)) return;
+  const v = getNuanceVocab(), id = nuanceKey(word);
+  v.added = v.added.filter(w => nuanceKey(w) !== id);
+  if (!v.hidden.some(w => nuanceKey(w) === id)) v.hidden.push(word);
+  saveNuanceVocab(v);
+  setNuanceManage(prefix, window.__nuanceManage[prefix]?.edit === word ? {} : (window.__nuanceManage[prefix] || {}));
+  showToast(`"${word}" dihapus dari daftar.`);
+}
+
+function restoreNuanceWord(prefix, word) {
+  if (!nuanceCanEdit(prefix)) return;
+  const v = getNuanceVocab(), id = nuanceKey(word);
+  v.hidden = v.hidden.filter(w => nuanceKey(w) !== id);
+  saveNuanceVocab(v);
+  setNuanceManage(prefix, window.__nuanceManage[prefix] || {});
+  showToast(`"${word}" dipulihkan.`);
 }
 
 function toggleNuanceWord(prefix, word) {
@@ -13076,6 +13210,7 @@ function renderTeamListHtml() {
     return '<div class="apple-card p-8 text-center text-xs opacity-70">Tidak ada anggota tim yang cocok dengan kata kunci pencarian.</div>';
   }
 
+  const mk = mbMonthKey(), monthDays = mbMonthDays(mk);
   return filtered.map(m => {
     const isSelf = uEmail && (m.email || '').toLowerCase() === uEmail;
     const canEdit = isRPM() || isSelf;
@@ -13085,7 +13220,7 @@ function renderTeamListHtml() {
 
     const branchBadges = (m.branches || ['putat']).map(b => {
       const brObj = (APP_STATE.branches || []).find(x => x.id === b);
-      const label = brObj ? brObj.shortName : b;
+      const label = brObj ? brObj.shortName : getBranchShortName(b);
       return `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold uppercase">${escapeHtml(label)}</span>`;
     }).join('');
 
@@ -13113,15 +13248,19 @@ function renderTeamListHtml() {
           </div>
         </div>
 
-        <div class="space-y-2 pt-1 border-t border-white/[0.06]">
+        <div class="space-y-2.5 pt-1 border-t border-white/[0.06]">
           <div class="flex flex-wrap items-center gap-1.5">
             ${branchBadges}
             ${posBadges}
           </div>
-          ${canEdit ? `
-            <div class="flex items-center justify-end gap-1.5 pt-1">
+          <div class="mb-scope">${mbCardMonthHtml(m, monthDays, mk)}</div>
+          ${mbLinks(m).length || canEdit ? `
+            <div class="flex items-center justify-between gap-1.5 pt-1">
+              <div class="flex items-center gap-1.5">${mbLinksHtml(m, true)}</div>
+              ${canEdit ? `<div class="flex items-center gap-1.5">
               <button onclick="event.stopPropagation(); openEditMemberModal('${escapeJsArg(m.id)}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold">Edit</button>
               ${isRPM() ? `<button onclick="event.stopPropagation(); confirmDeleteMember('${m.id}')" class="px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 text-[11px] font-bold">Hapus</button>` : ''}
+              </div>` : ''}
             </div>
           ` : ''}
         </div>
@@ -13224,6 +13363,8 @@ function openMemberDetailModal(memberId) {
           ${(m.positions || []).map(p => `<span class="px-3 py-1 rounded-full bg-rpGold/20 text-rpGold text-xs font-bold">${escapeHtml(p)}</span>`).join('')}
         </div>
       </div>
+      ${mbLinks(m).length ? `<div class="flex flex-wrap gap-2">${mbLinksHtml(m, false)}</div>` : ''}
+      ${mbDetailMonthHtml(m)}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 apple-card-soft p-4 text-xs">
         <div><span class="opacity-60 block">Nama Lengkap</span><strong>${escapeHtml(m.fullName || '-')}</strong></div>
         <div><span class="opacity-60 block">Nama Panggilan</span><strong>${escapeHtml(m.nickname || '-')}</strong></div>
@@ -13236,7 +13377,7 @@ function openMemberDetailModal(memberId) {
         <div class="sm:col-span-2"><span class="opacity-60 block">Lagu Favorit</span><strong>${escapeHtml(m.favoriteSong || '-')}</strong></div>
         <div class="sm:col-span-2"><span class="opacity-60 block">Cabang Pelayanan</span><strong>${escapeHtml((m.branches || ['putat']).map(b => {
           const brObj = (APP_STATE.branches || []).find(x => x.id === b);
-          return brObj ? brObj.shortName : b;
+          return brObj ? brObj.shortName : getBranchShortName(b);
         }).join(', ') || '-')}</strong></div>
         <div id="abMemberContact" data-id="${escapeHtml(m.id)}" class="sm:col-span-2">${abMemberContactHtml(m.id)}</div>
         <div class="sm:col-span-2"><span class="opacity-60 block">Notes</span><strong>${escapeHtml(m.notes || '-')}</strong></div>

@@ -19,7 +19,8 @@ const RP_GUIDE_SECTIONS = [
   { who: "all", icon: "🏠", title: "MY DASHBOARD: tugas dan undangan Anda", tab: "weekly", label: "Buka MY DASHBOARD", steps: [
     ["Jadwal Tugas Anda", "menampilkan tanggal, tempat, posisi, formasi tim, dan jam latihan. Dari sini Anda bisa langsung membuka setlist untuk latihan."],
     ["Bagian Perjalanan saya", "merangkum pelayanan, ibadah, dan Contact Anda bulan ini. Pilih tanggal yang belum diisi untuk mengisi absensi."],
-    ["Undangan event", "muncul bila Anda diundang ke acara tim di luar ibadah. Acaranya bisa disimpan ke Google Calendar."]
+    ["Undangan event", "muncul bila Anda diundang ke acara tim di luar ibadah. Acaranya bisa disimpan ke Google Calendar."],
+    ["Undangan baru", "langsung diberitahukan saat Anda membuka aplikasi. Untuk acara online, tekan tombol gabung untuk masuk ke meeting."]
   ] },
   { who: "all", icon: "📅", title: "SCHEDULE: jadwal dan tukar jadwal", tab: "schedule", label: "Buka SCHEDULE", steps: [
     ["Lihat tugas Anda.", "Tanggal Anda bertugas ditandai di kalender. Pilih tanggalnya untuk melihat ibadah dan formasinya, atau saring menurut cabang."],
@@ -45,6 +46,11 @@ const RP_GUIDE_SECTIONS = [
     ["RPM", "melihat semua tim dan menunjuk ketua lewat Atur ketua tim."],
     ["Cara menghitung:", "angka pelayanan diambil dari formasi di SCHEDULE. Sesi gabungan seperti 08.00 & 10.30 dihitung dua ibadah, dan ibadah doa dihitung terpisah."]
   ] },
+  { who: "all", icon: "👥", title: "RP TEAM: mengenal anggota", tab: "team", label: "Buka RP TEAM", steps: [
+    ["Hubungi langsung", "lewat ikon WhatsApp, Instagram, atau TikTok di kartu anggota."],
+    ["Jadwal bulan ini", "tampil di setiap kartu. Kotak emas berarti bertugas, ungu berarti ibadah doa."],
+    ["Pilih nama", "di RP TEAM atau di formasi jadwal untuk melihat profil dan daftar tugasnya bulan ini."]
+  ] },
   { who: "all", icon: "🙏", title: "PRAYER WALL: pokok doa", tab: "prayer", label: "Buka PRAYER WALL", steps: [
     ["Ajukan Pokok Doa", "untuk menulis permohonan. Pilih anonim bila tidak ingin nama Anda terlihat."],
     ["Amin, Saya Mendoakan", "memberi tahu bahwa Anda ikut mendoakan. Tandai Terjawab pada doa Anda sendiri bila sudah dijawab."]
@@ -64,6 +70,7 @@ const RP_GUIDE_SECTIONS = [
     ["Ambil Chord & Data", "mengisi judul, lirik, chord, dan link dari PsalmNote. Cukup tempel link lagunya."],
     ["Overtone, medley, dan bagian lagu", "diatur lewat Edit pada kartu lagu. Medley juga bisa dibuat lewat tombol Sambung medley di antara dua lagu."],
     ["Tujuan, nuansa, dan penekanan", "terisi dari kerangka lagu edifikasi sesuai segmennya, dan boleh disesuaikan."],
+    ["Kelola kata", "di bawah pilihan nuansa untuk menambah, mengubah, atau menghapus kata. Perubahannya berlaku untuk seluruh tim."],
     ["Simpan Key", "menetapkan kunci hasil transpose untuk seluruh tim."],
     ["SHARE SETLIST", "mengirim setlist ke WhatsApp."]
   ] },
@@ -89,6 +96,8 @@ const RP_GUIDE_SECTIONS = [
   { who: "rpm", icon: "🛠️", title: "Mengatur jadwal dan event", tab: "schedule", label: "Buka SCHEDULE", steps: [
     ["Plot jadwal rutin otomatis", "di menu Kelola membuat jadwal ibadah satu bulan sekaligus."],
     ["Tambah ibadah khusus / event", "dipakai untuk hari raya, latihan, rapat, atau retreat. Bila bukan ibadah, acaranya menjadi undangan dan Anda memilih siapa yang diundang."],
+    ["Online atau offline.", "Untuk acara online, tempel link Zoom atau Google Meet; tombol gabung muncul di undangan. Untuk acara offline, tulis nama tempatnya."],
+    ["Bagikan undangan", "lewat Kirim undangan WA atau Salin undangan. Isinya sudah lengkap: waktu, tempat atau link, dan keterangan."],
     ["Edit formasi", "mengatur pelayan di setiap posisi. Permintaan tukar jadwal disetujui di bagian Tukar jadwal."]
   ] },
   { who: "rpm", icon: "📤", title: "Materi edifikasi bulanan", tab: "schedule", label: "Buka SCHEDULE", steps: [
@@ -103,7 +112,7 @@ const RP_GUIDE_SECTIONS = [
   ] }
 ];
 const RP_GUIDE_GROUPS = [['all', 'Untuk semua anggota'], ['wl', 'Khusus WL / MD'], ['rpm', 'Khusus RPM']];
-const RP_GUIDE_NEWS = [["Absensi dan Contact diisi sendiri", "absensi"], ["Profil lengkap dengan foto dan nomor ketua Contact", "team"], ["Catatan pelayanan tiap bulan", "performance"], ["Undangan event di luar ibadah", "weekly"], ["Gambar jadwal untuk WhatsApp", "schedule"], ["Overtone, medley, dan bagian lagu", "setlist"], ["Pencegahan lagu ganda", "songbank"]];
+const RP_GUIDE_NEWS = [["Undangan event online dan offline", "schedule"], ["Jadwal bulan ini di setiap anggota", "team"], ["Absensi dan Contact diisi sendiri", "absensi"], ["Profil lengkap dengan foto dan nomor ketua Contact", "team"], ["Catatan pelayanan tiap bulan", "performance"], ["Undangan event di luar ibadah", "weekly"], ["Gambar jadwal untuk WhatsApp", "schedule"], ["Overtone, medley, dan bagian lagu", "setlist"], ["Pencegahan lagu ganda", "songbank"]];
 
 const RP_APPS_FAQ_ITEMS = [
   {
