@@ -97,41 +97,91 @@ function funThanksHtml(pastDuties) {
 }
 function funThanksDone(id) { funLs.set('RP_THANKS', [...funLs.get('RP_THANKS', []), id].slice(-60)); renderCurrentView(); }
 
-// ----- Ulang tahun -----
+// ----- Ulang tahun: ucapan langsung lewat aplikasi (/api/points op 'wish') -----
+window.__wish = window.__wish || { data: null, at: 0, loading: false };
 function funBirthdays() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   return (APP_STATE.teamMembers || []).filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.birthday || '') && !/^tim\s/i.test(m.nickname || '')).map(m => {
     const [, mo, da] = m.birthday.split('-').map(Number);
-    let next = new Date(today.getFullYear(), mo - 1, da);
-    if (next < today) next = new Date(today.getFullYear() + 1, mo - 1, da);
-    return { m, days: Math.round((next - today) / 864e5), next };
-  }).filter(x => x.days <= 7).sort((a, b) => a.days - b.days);
+    let date = new Date(today.getFullYear(), mo - 1, da);
+    let days = Math.round((date - today) / 864e5);
+    if (days < -3) { date = new Date(today.getFullYear() + 1, mo - 1, da); days = Math.round((date - today) / 864e5); }
+    if (days > 360) { date = new Date(today.getFullYear() - 1, mo - 1, da); days = Math.round((date - today) / 864e5); }
+    return { m, days, next: date };
+  }).filter(x => x.days >= -3 && x.days <= 7).sort((a, b) => a.days - b.days);
 }
+function funWishLoad(force) {
+  const s = window.__wish;
+  if (!APP_STATE.currentUser?.isLoggedIn || s.loading || (!force && s.at && Date.now() - s.at < 120000)) return;
+  if (!force && s.failAt && Date.now() - s.failAt < 120000) return;
+  s.loading = true;
+  fetch('/api/points?view=wishes').then(r => r.json()).then(j => {
+    if (!j.success) throw 0;
+    Object.assign(s, { data: j, at: Date.now() });
+    if (APP_STATE.activeTab === 'weekly' && !(typeof isAppModalOpen === 'function' && isAppModalOpen())) renderCurrentView();
+  }).catch(() => { s.failAt = Date.now(); }).finally(() => { s.loading = false; });
+}
+const funWishText = m => `Selamat ulang tahun, ${m.nickname || m.fullName}! 🎂 Tuhan Yesus memberkati, memberi kesehatan, sukacita, dan semakin dipakai dalam pelayanan-Nya.`;
 function funBirthdayHtml() {
-  const list = funBirthdays();
-  if (!list.length) return '';
-  const me = funMe();
-  const mine = list.find(x => x.days === 0 && x.m.id === me?.id);
-  if (mine) {
+  const list = funBirthdays(), me = funMe();
+  const w = window.__wish.data;
+  const received = w?.received || [];
+  if (!list.length && !received.length) return '';
+  funWishLoad();
+  const mine = list.find(x => x.days <= 0 && x.m.id === me?.id);
+  if (mine && mine.days === 0) {
     const k = `RP_BDAY_${isoDate(new Date())}`;
     if (!funLs.get(k, false)) { funLs.set(k, true); setTimeout(() => rpCelebrate('🎂'), 600); }
   }
-  const msg = m => `Selamat ulang tahun, ${m.nickname || m.fullName}! 🎂 Tuhan Yesus memberkati, memberi kesehatan, sukacita, dan semakin dipakai dalam pelayanan-Nya. — Royal Priesthood`;
+  const sent = new Set((w?.sent || []).map(x => x.to));
+  const lang = funIsEn() ? 'en-GB' : 'id-ID';
   const row = ({ m, days, next }) => {
     const wa = typeof normalizeWaNumber === 'function' ? normalizeWaNumber(m.phone) : '';
-    const when = days === 0 ? 'Hari ini' : days === 1 ? 'Besok' : next.toLocaleDateString(funIsEn() ? 'en-GB' : 'id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
-    return `<li class="flex items-center gap-3 ${days === 0 ? 'fun-bday-today' : ''}">
+    const when = days === 0 ? 'Hari ini' : days === 1 ? 'Besok' : days === -1 ? 'Kemarin' : days < 0 ? `${-days} hari lalu` : next.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'short' });
+    const count = w?.counts?.[m.id] || 0;
+    const canWish = days <= 0 && m.id !== me?.id;
+    return `<li class="flex items-center gap-3 ${days <= 0 ? 'fun-bday-today' : ''}">
       <img src="${escapeHtml(getMemberPhotoUrl(m, m.nickname || 'RP'))}" alt="" class="w-9 h-9 rounded-full object-cover border border-rpGold/40 shrink-0" onerror="this.src='${escapeHtml(getMemberAvatarFallbackUrl(m.nickname || 'RP'))}'" />
-      <span class="min-w-0 flex-1"><b class="block truncate" data-no-i18n>${escapeHtml(m.nickname || m.fullName)}</b><small class="opacity-75">${days === 0 ? '🎂 ' : ''}${escapeHtml(when)}</small></span>
-      ${days === 0 && m.id !== me?.id ? (wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(msg(m))}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full wa-green-btn text-[11px] font-bold shrink-0">Kirim ucapan</a>`
-        : `<button onclick="navigator.clipboard?.writeText(this.dataset.msg).then(()=>showToast('Ucapan disalin.'))" data-msg="${escapeHtml(msg(m))}" class="px-3 py-1.5 rounded-full bg-white/10 text-[11px] font-bold shrink-0">Salin ucapan</button>`) : ''}
+      <span class="min-w-0 flex-1"><b class="block truncate" data-no-i18n>${escapeHtml(m.nickname || m.fullName)}</b><small class="opacity-75">${days <= 0 ? '<span aria-hidden="true">🎂 </span>' : ''}<span>${escapeHtml(when)}</span>${count ? ` <span>• 💌 ${count} ucapan</span>` : ''}</small></span>
+      ${canWish ? `<span class="flex items-center gap-1.5 shrink-0">${sent.has(m.id)
+        ? '<span class="px-3 py-1.5 rounded-full bg-rpGold/15 text-rpGold text-[11px] font-bold">💌 Terkirim</span>'
+        : `<button onclick="openWishModal('${escapeJsArg(m.id)}')" class="gold-pill-btn px-3 py-1.5 rounded-full text-[11px] font-bold">💌 Kirim ucapan</button>`}
+        ${wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(funWishText(m))}" target="_blank" rel="noopener" aria-label="Kirim lewat WhatsApp" title="Kirim lewat WhatsApp" class="w-8 h-8 grid place-items-center rounded-full wa-green-btn text-[11px] font-bold">WA</a>` : ''}</span>` : ''}
     </li>`;
   };
   return `<section class="apple-card p-4 sm:p-5 space-y-3">
     ${mine ? `<div class="fun-bday-me"><b>🎉 Selamat ulang tahun, <span data-no-i18n>${escapeHtml(me.nickname || '')}</span>!</b><p class="text-xs opacity-85 mt-0.5">Kiranya Tuhan memberkati tahun yang baru ini dengan sukacita dan kesehatan.</p></div>` : ''}
-    <h3 class="font-bold">🎂 Ulang tahun minggu ini</h3>
-    <ul class="space-y-2.5">${list.map(row).join('')}</ul>
+    ${received.length ? `<div><h4 class="font-bold text-sm mb-2">💌 Ucapan untuk Anda (${received.length})</h4><ul class="space-y-2 max-h-72 overflow-y-auto pr-1">${received.map(x => `<li class="kd-item"><b data-no-i18n>${escapeHtml(x.fromName)}</b><p class="mt-0.5 whitespace-pre-wrap" data-no-i18n>${escapeHtml(x.msg)}</p></li>`).join('')}</ul></div>` : ''}
+    ${list.length ? `<h3 class="font-bold">🎂 Ulang tahun minggu ini</h3><ul class="space-y-2.5">${list.map(row).join('')}</ul>` : ''}
   </section>`;
+}
+function openWishModal(memberId) {
+  const m = (APP_STATE.teamMembers || []).find(x => x.id === memberId);
+  if (!m) return;
+  const quick = [funWishText(m), 'Selamat ulang tahun! Kiranya kasih karunia Tuhan selalu menyertai langkahmu 🙏', 'Happy birthday! Tetap semangat melayani, God bless you 🎉'];
+  openModal(`Ucapan untuk ${m.nickname || m.fullName}`, `<div class="space-y-3 text-sm">
+    <p class="opacity-75">Ucapan dikirim lewat RP HUB dan muncul di dashboard ${escapeHtml(m.nickname || m.fullName)}, disertai notifikasi bila notifikasinya aktif.</p>
+    <div class="flex flex-col gap-1.5">${quick.map(q => `<button type="button" onclick="document.getElementById('whMsg').value=this.textContent" class="text-left px-3 py-2 rounded-xl bg-white/[0.07] hover:bg-white/15 text-xs">${escapeHtml(q)}</button>`).join('')}</div>
+    <textarea id="whMsg" rows="4" maxlength="300" placeholder="Tulis ucapan Anda" aria-label="Ucapan ulang tahun" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-sm focus:border-rpGold focus:outline-none"></textarea>
+    <p id="whErr" class="hidden p-3 rounded-xl bg-rose-500/20 text-sm" role="alert"></p>
+    <div class="flex justify-end gap-2"><button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button><button id="whSend" onclick="sendWish('${escapeJsArg(memberId)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">💌 Kirim ucapan</button></div>
+  </div>`);
+}
+async function sendWish(memberId) {
+  const btn = document.getElementById('whSend'), err = document.getElementById('whErr'), msg = document.getElementById('whMsg').value.trim();
+  const fail = m => { err.textContent = m; err.classList.remove('hidden'); btn.disabled = false; btn.textContent = '💌 Kirim ucapan'; };
+  if (!msg) return fail('Tulis ucapannya dulu.');
+  btn.disabled = true; btn.textContent = 'Mengirim…';
+  try {
+    const r = await fetch('/api/points', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'wish', to: memberId, msg }) });
+    const j = await r.json().catch(() => ({}));
+    if (!j.success) return fail(j.message || 'Ucapan belum terkirim. Coba lagi.');
+    Object.assign(window.__wish, { data: j, at: Date.now() });
+    closeModal();
+    rpCelebrate('🎂');
+    showToast('Ucapan terkirim. Terima kasih sudah memberkati!');
+    renderCurrentView();
+  } catch { fail('Ucapan belum terkirim. Periksa koneksi lalu coba lagi.'); }
 }
 
 // ----- Ayat hari ini -----
