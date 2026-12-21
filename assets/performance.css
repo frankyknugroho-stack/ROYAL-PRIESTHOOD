@@ -214,3 +214,6 @@ html.light .bd-tile, html.light .bd-ch li, html.light .kd-chip { background: rgb
 .fun-w-grid small { opacity: .8; }
 .fun-w-quote { font-size: 18px; font-style: italic; max-width: 360px; }
 @media (prefers-reduced-motion: reduce) { .fun-w-slide { animation: none; } }
+button.kd-chip[aria-pressed="true"] { background: rgba(229,181,103,.28); border-color: #E5B567; color: #F5D9A8; }
+.kd-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 999px; background: rgba(20,18,12,.92); border: 1px solid rgba(229,181,103,.5); box-shadow: 0 10px 30px rgba(0,0,0,.45); backdrop-filter: blur(8px); }
+html.light .kd-bar { background: rgba(255,250,240,.95); }

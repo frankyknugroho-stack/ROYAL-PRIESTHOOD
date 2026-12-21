@@ -101,6 +101,7 @@ function kdRecentSchedules() {
     .map(s => ({ s, mine: Object.values(s.assignments || {}).flat().some(n => String(n).toLowerCase() === myName) }))
     .sort((a, b) => (b.mine - a.mine) || b.s.date.localeCompare(a.s.date)).slice(0, 3).map(x => x.s);
 }
+window.__kdSel = window.__kdSel || new Set(); // 'idAnggota|idJadwal' yang dipilih
 function bdKudosHtml() {
   kdLoad();
   const d = window.__kd.data, meId = d?.me?.id;
@@ -108,40 +109,81 @@ function bdKudosHtml() {
   const recv = (d?.received || []).slice(0, 6);
   const schs = kdRecentSchedules();
   if (!schs.length && !recv.length) return '';
+  sent.forEach(k => window.__kdSel.delete(k));
+  const sel = window.__kdSel;
   const people = s => [...new Map(Object.values(s.assignments || {}).flat().map(n => findMemberByAssignedName(n)).filter(m => m && m.id !== meId && !/^tim\s/i.test(m.nickname || '') && (m.email || '').toLowerCase() !== (APP_STATE.currentUser?.email || '').toLowerCase()).map(m => [m.id, m])).values()];
+  const group = s => {
+    const list = people(s);
+    if (!list.length) return '';
+    const open = list.filter(m => !sent.has(`${m.id}|${s.id}`));
+    return `<div data-kd-group="${escapeHtml(s.id)}"><div class="flex items-center justify-between gap-2 mb-1.5"><h4 class="text-xs font-bold opacity-80">${escapeHtml(s.dateLabel)} • ${escapeHtml(getBranchShortName(s.branchId))}${s.time ? ` (${escapeHtml(s.time)})` : ''}</h4>
+      ${open.length ? `<button onclick="kdSelectAll('${escapeJsArg(s.id)}')" class="text-[11px] font-bold text-rpGold hover:underline shrink-0">Pilih semua</button>` : '<span class="text-[11px] opacity-60">Semua sudah diberi kudos</span>'}</div>
+      <div class="flex flex-wrap gap-1.5">${list.map(m => {
+        const k = `${m.id}|${s.id}`;
+        if (sent.has(k)) return `<span class="kd-chip is-sent">💛 ${escapeHtml(m.nickname || m.fullName)}</span>`;
+        return `<button onclick="kdToggle(this)" data-k="${escapeHtml(k)}" aria-pressed="${sel.has(k)}" class="kd-chip">${sel.has(k) ? '✓' : '🤍'} ${escapeHtml(m.nickname || m.fullName)}</button>`;
+      }).join('')}</div></div>`;
+  };
   return `<section class="apple-card p-4 sm:p-5 space-y-4">
-    <div><h3 class="font-bold">💛 Kudos</h3><p class="text-xs opacity-75">Ucapkan terima kasih kepada rekan yang sudah melayani.</p></div>
+    <div><h3 class="font-bold">💛 Kudos</h3><p class="text-xs opacity-75">Ucapkan terima kasih kepada rekan yang sudah melayani. Pilih beberapa orang sekaligus, lalu kirim sekali.</p></div>
     ${recv.length ? `<div><h4 class="text-sm font-bold mb-2">Untuk Anda</h4><ul class="space-y-2">${recv.map(k => `<li class="kd-item"><b>${escapeHtml(k.fromName)}</b><span class="opacity-70 text-[11px]"> • ${escapeHtml(new Date(k.at).toLocaleDateString(typeof i18nLang === 'string' && i18nLang === 'en' ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short' }))}</span>${k.msg ? `<p class="mt-0.5">“${escapeHtml(k.msg)}”</p>` : ''}</li>`).join('')}</ul></div>` : ''}
-    ${schs.map(s => { const list = people(s); return list.length ? `<div><h4 class="text-xs font-bold opacity-80 mb-1.5">${escapeHtml(s.dateLabel)} • ${escapeHtml(getBranchShortName(s.branchId))}${s.time ? ` (${escapeHtml(s.time)})` : ''}</h4><div class="flex flex-wrap gap-1.5">${list.map(m => {
-      const done = sent.has(`${m.id}|${s.id}`);
-      return `<button ${done ? 'disabled' : `onclick="openKudosModal('${escapeJsArg(m.id)}','${escapeJsArg(s.id)}')"`} class="kd-chip ${done ? 'is-sent' : ''}">${done ? '💛' : '🤍'} ${escapeHtml(m.nickname || m.fullName)}</button>`;
-    }).join('')}</div></div>` : ''; }).join('')}
+    ${schs.map(group).join('')}
+    <div class="kd-bar ${sel.size ? '' : 'hidden'}" data-kd-bar><span class="text-sm font-bold"><span data-kd-count>${sel.size}</span> <span>dipilih</span></span>
+      <span class="flex gap-2"><button onclick="kdClear()" class="px-3.5 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button><button onclick="openKudosModal()" class="gold-pill-btn px-4 py-2 rounded-full text-xs font-bold">💛 Kirim kudos</button></span></div>
   </section>`;
 }
+function kdPaint(btn) {
+  const on = window.__kdSel.has(btn.dataset.k);
+  btn.setAttribute('aria-pressed', String(on));
+  btn.firstChild.textContent = (on ? '✓' : '🤍') + ' ' + btn.firstChild.textContent.replace(/^(✓|🤍)\s*/, '');
+}
+function kdSyncBar() {
+  const bar = document.querySelector('[data-kd-bar]');
+  if (!bar) return;
+  bar.classList.toggle('hidden', !window.__kdSel.size);
+  bar.querySelector('[data-kd-count]').textContent = window.__kdSel.size;
+}
+function kdToggle(btn) {
+  const k = btn.dataset.k, sel = window.__kdSel;
+  if (sel.has(k)) sel.delete(k); else sel.add(k);
+  kdPaint(btn); kdSyncBar();
+}
+function kdSelectAll(schId) {
+  const btns = [...document.querySelectorAll(`[data-kd-group="${CSS.escape(schId)}"] button[data-k]`)];
+  const all = btns.every(b => window.__kdSel.has(b.dataset.k));
+  btns.forEach(b => { if (all) window.__kdSel.delete(b.dataset.k); else window.__kdSel.add(b.dataset.k); kdPaint(b); });
+  kdSyncBar();
+}
+function kdClear() { window.__kdSel.clear(); document.querySelectorAll('button[data-k]').forEach(kdPaint); kdSyncBar(); }
 function openKudosModal(memberId, schId) {
-  const m = APP_STATE.teamMembers.find(x => x.id === memberId), s = APP_STATE.schedules.find(x => x.id === schId);
-  if (!m || !s) return;
+  if (memberId && schId) { window.__kdSel.clear(); window.__kdSel.add(`${memberId}|${schId}`); }
+  const picks = [...window.__kdSel].map(k => { const [to, sid] = k.split('|'); return { to, schId: sid, m: APP_STATE.teamMembers.find(x => x.id === to) }; }).filter(x => x.m);
+  if (!picks.length) return showToast('Pilih rekan yang ingin diapresiasi.');
+  const names = [...new Set(picks.map(x => x.m.nickname || x.m.fullName))];
   const quick = ['Terima kasih sudah melayani dengan sepenuh hati!', 'Pujiannya memberkati banyak orang 🙏', 'Mantap, kerja timnya rapi!', 'Tuhan Yesus memberkati pelayananmu.'];
-  openModal(`Kudos untuk ${m.nickname || m.fullName}`, `<div class="space-y-3 text-sm">
-    <p class="opacity-75">${escapeHtml(s.dateLabel)} • ${escapeHtml(getBranchShortName(s.branchId))}</p>
+  openModal(names.length === 1 ? `Kudos untuk ${names[0]}` : `Kudos untuk ${names.length} rekan`, `<div class="space-y-3 text-sm">
+    <div class="flex flex-wrap gap-1.5">${names.map(n => `<span class="kd-chip is-sent" data-no-i18n>💛 ${escapeHtml(n)}</span>`).join('')}</div>
+    <p class="text-xs opacity-70">Pesan yang sama dikirim ke semua rekan yang dipilih.</p>
     <div class="flex flex-wrap gap-1.5">${quick.map(q => `<button type="button" onclick="document.getElementById('kdMsg').value=this.textContent" class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs">${q}</button>`).join('')}</div>
     <textarea id="kdMsg" rows="3" maxlength="160" placeholder="Tulis pesan singkat (opsional)" aria-label="Pesan kudos" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-sm focus:border-rpGold focus:outline-none"></textarea>
     <p id="kdErr" class="hidden p-3 rounded-xl bg-rose-500/20 text-sm" role="alert"></p>
-    <div class="flex justify-end gap-2"><button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button><button id="kdSend" onclick="sendKudos('${escapeJsArg(memberId)}','${escapeJsArg(schId)}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">💛 Kirim kudos</button></div>
+    <div class="flex justify-end gap-2"><button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button><button id="kdSend" onclick="sendKudos()" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">💛 Kirim kudos (${picks.length})</button></div>
   </div>`);
 }
-async function sendKudos(memberId, schId) {
-  const btn = document.getElementById('kdSend'), err = document.getElementById('kdErr');
+async function sendKudos() {
+  const btn = document.getElementById('kdSend'), err = document.getElementById('kdErr'), label = btn.textContent;
+  const items = [...window.__kdSel].map(k => { const [to, schId] = k.split('|'); return { to, schId }; });
   btn.disabled = true; btn.textContent = 'Mengirim…';
   try {
-    const j = await bdFetch('', { op: 'kudos', to: memberId, schId, msg: document.getElementById('kdMsg').value });
+    const j = await bdFetch('', { op: 'kudos', items, msg: document.getElementById('kdMsg').value });
     window.__kd.data = j; window.__kd.at = Date.now();
+    window.__kdSel.clear();
     closeModal();
     if (typeof rpCelebrate === 'function') rpCelebrate('💛');
-    showToast('Kudos terkirim. Terima kasih sudah saling menguatkan!');
+    showToast(items.length > 1 ? `Kudos terkirim ke ${items.length} rekan. Terima kasih sudah saling menguatkan!` : 'Kudos terkirim. Terima kasih sudah saling menguatkan!');
     if (typeof ptLoad === 'function') ptLoad(true);
     renderCurrentView();
-  } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); btn.disabled = false; btn.textContent = '💛 Kirim kudos'; }
+  } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); btn.disabled = false; btn.textContent = label; }
 }
 function bdDashboardHtml() {
   if (!APP_STATE.currentUser?.isLoggedIn) return '';

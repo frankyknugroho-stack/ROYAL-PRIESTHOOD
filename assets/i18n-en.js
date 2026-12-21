@@ -3033,5 +3033,12 @@ window.RP_EN = {
   "Ucapan terkirim. Terima kasih sudah memberkati!": "Wishes sent. Thank you for being a blessing!",
   "Pilih rekan yang berulang tahun.": "Choose the teammate whose birthday it is.",
   "Ucapan bisa dikirim pada hari ulang tahun sampai 3 hari sesudahnya.": "Wishes can be sent on the birthday and up to 3 days after.",
-  "Anda sudah mengirim ucapan untuk rekan ini.": "You already sent wishes to this teammate."
+  "Anda sudah mengirim ucapan untuk rekan ini.": "You already sent wishes to this teammate.",
+  "Ucapkan terima kasih kepada rekan yang sudah melayani. Pilih beberapa orang sekaligus, lalu kirim sekali.": "Say thank you to teammates who served. Pick several people at once, then send once.",
+  "Semua sudah diberi kudos": "Everyone already has your kudos",
+  "dipilih": "selected",
+  "Kudos untuk {} rekan": "Kudos for {} teammates",
+  "Pesan yang sama dikirim ke semua rekan yang dipilih.": "The same message goes to every selected teammate.",
+  "💛 Kirim kudos ({})": "💛 Send kudos ({})",
+  "Kudos terkirim ke {} rekan. Terima kasih sudah saling menguatkan!": "Kudos sent to {} teammates. Thank you for encouraging one another!"
 };
