@@ -180,3 +180,37 @@ button.kd-chip:hover { background: rgba(229,181,103,.2); border-color: rgba(229,
 .kd-chip.is-sent { background: rgba(229,181,103,.15); color: #E5B567; cursor: default; }
 .kd-item { padding: 10px 12px; border-radius: 14px; background: rgba(229,181,103,.08); font-size: 13px; }
 html.light .bd-tile, html.light .bd-ch li, html.light .kd-chip { background: rgba(0,0,0,.04); }
+
+/* Ucapan, ayat hari ini, ulang tahun, RP Wrapped */
+.fun-thanks { display: flex; gap: 14px; align-items: flex-start; border: 1px solid rgba(229,181,103,.45); background-image: radial-gradient(120% 160% at 0% 0%, rgba(229,181,103,.22), transparent 60%); }
+.fun-thanks-ico { font-size: 34px; line-height: 1; animation: fun-pop .6s ease-out both; }
+@keyframes fun-pop { 0% { transform: scale(.3) rotate(-20deg); opacity: 0; } 70% { transform: scale(1.15) rotate(6deg); opacity: 1; } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fun-thanks-ico { animation: none; } }
+.fun-grid { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 900px) { .fun-grid:not(.is-single) { grid-template-columns: 1.4fr 1fr; } }
+.fun-verse-text { font-size: 15px; line-height: 1.65; padding-left: 14px; border-left: 3px solid #E5B567; }
+.fun-bday-today { padding: 8px 10px; border-radius: 14px; background: rgba(229,181,103,.12); }
+.fun-bday-me { padding: 12px 14px; border-radius: 16px; background: linear-gradient(90deg, rgba(229,181,103,.3), rgba(229,181,103,.08)); }
+.fun-wrapped-card { width: 100%; display: flex; align-items: center; gap: 14px; border: 1px solid rgba(229,181,103,.45); background-image: linear-gradient(120deg, rgba(229,181,103,.28), rgba(229,181,103,.04) 60%); transition: transform .15s; }
+.fun-wrapped-card:hover { transform: translateY(-2px); }
+.fun-wrap { display: grid; gap: 18px; }
+.fun-w-dots { display: flex; gap: 6px; }
+.fun-w-dots button { flex: 1; height: 4px; border-radius: 999px; background: rgba(255,255,255,.15); }
+.fun-w-dots button.on, .fun-w-dots button.done { background: #E5B567; }
+.fun-w-slide { min-height: 340px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px 8px; border-radius: 24px; background: radial-gradient(120% 120% at 50% 0%, rgba(229,181,103,.2), transparent 70%); animation: fun-in .35s ease-out; }
+@keyframes fun-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.fun-w-slide h3 { font-size: 28px; font-weight: 800; }
+.fun-w-big { font-size: 56px; margin-bottom: 8px; }
+.fun-w-name { font-size: 22px; font-weight: 800; color: #E5B567; margin: 4px 0 10px; }
+.fun-w-num { font-size: 76px; font-weight: 800; color: #E5B567; line-height: 1.05; }
+.fun-w-list { width: 100%; max-width: 360px; display: grid; gap: 6px; margin-top: 14px; text-align: left; }
+.fun-w-list li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.fun-w-list span { width: 22px; font-weight: 800; color: #E5B567; }
+.fun-w-list b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fun-w-list em { font-style: normal; opacity: .7; font-size: 12px; }
+.fun-w-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 360px; margin-top: 14px; }
+.fun-w-grid div { padding: 14px; border-radius: 16px; background: rgba(255,255,255,.06); }
+.fun-w-grid b { display: block; font-size: 32px; color: #E5B567; }
+.fun-w-grid small { opacity: .8; }
+.fun-w-quote { font-size: 18px; font-style: italic; max-width: 360px; }
+@media (prefers-reduced-motion: reduce) { .fun-w-slide { animation: none; } }
