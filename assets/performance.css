@@ -153,3 +153,30 @@ html.light .pt-badge span { color: #1A1206; }
   .pt-badge { width: 60px; height: 60px; border-radius: 18px; }
   .pt-badge span { font-size: 28px; }
 }
+
+/* Badge, tantangan, kudos */
+.bd-chips { display: inline-flex; gap: 2px; flex-shrink: 0; }
+.bd-chip { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: rgba(229,181,103,.16); font-size: 11px; line-height: 1; }
+.bd-section { display: grid; gap: 10px; }
+.bd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.bd-tile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(229,181,103,.25); }
+.bd-tile b { display: block; font-size: 13px; }
+.bd-tile small { display: block; font-size: 11px; opacity: .75; line-height: 1.35; }
+.bd-tile.is-locked { border-color: rgba(255,255,255,.08); }
+.bd-tile.is-locked .bd-ico { filter: grayscale(1); opacity: .45; }
+.bd-ico { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 12px; background: rgba(229,181,103,.14); font-size: 20px; }
+.bd-ch { display: grid; gap: 8px; }
+.bd-ch li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.04); }
+.bd-ch li.is-done { background: rgba(16,185,129,.12); }
+.bd-ch b { display: block; font-size: 13px; }
+.bd-ch small { display: block; font-size: 11px; opacity: .75; }
+.bd-track { display: block; height: 6px; margin-top: 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+.bd-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #E5B567, #F5D9A8); }
+.bd-ch li.is-done .bd-track i { background: #34D399; }
+.bd-val { text-align: right; flex-shrink: 0; }
+.bd-val b { font-size: 13px; }
+.kd-chip { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); font-size: 12px; font-weight: 600; }
+button.kd-chip:hover { background: rgba(229,181,103,.2); border-color: rgba(229,181,103,.4); }
+.kd-chip.is-sent { background: rgba(229,181,103,.15); color: #E5B567; cursor: default; }
+.kd-item { padding: 10px 12px; border-radius: 14px; background: rgba(229,181,103,.08); font-size: 13px; }
+html.light .bd-tile, html.light .bd-ch li, html.light .kd-chip { background: rgba(0,0,0,.04); }

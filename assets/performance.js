@@ -181,6 +181,7 @@ function renderPerformanceTab() {
         <section class="apple-card p-4 sm:p-5 min-w-0"><h3 class="text-lg font-bold">Contact</h3>${abMyContactHtml(me, abContactOf(me.id), abPerson(me.id, v.mk), true)}</section>` : ''}
         ${pfTrendHtml(v.mk, null, me.id)}
         ${typeof ptBoardHtml === 'function' ? ptBoardHtml() : ''}
+        ${typeof bdHallHtml === 'function' ? bdHallHtml() : ''}
       </div>${note}</div>`;
   }
 
@@ -207,6 +208,7 @@ function renderPerformanceTab() {
         ${abPerformanceHtml(v.mk, team?.pos)}
         ${pfTrendHtml(v.mk, team?.pos)}
         ${typeof ptBoardHtml === 'function' ? ptBoardHtml() : ''}
+        ${typeof bdHallHtml === 'function' ? bdHallHtml() : ''}
       </div>
       <div class="space-y-4 min-w-0">
         <section class="apple-card p-4 sm:p-5"><h3 class="text-lg font-bold">Catat kehadiran</h3>
