@@ -1,8 +1,9 @@
 // APPS GUIDE: panduan per fitur dan FAQ. Setiap teks di sini punya padanan Inggris di i18n-en.js.
 // Bila nama tombol di aplikasi berubah, ubah juga di sini.
 const RP_GUIDE_ROLE_MATRIX = [
-  { role: 'RPM Admin', badge: 'bg-rpGold text-[#090C11]', desc: 'Mengelola jadwal, formasi, event, materi edifikasi, anggota, ketua tim, dan akses aplikasi. Bisa mengubah semua bagian.' },
-  { role: 'WL / MD', badge: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30', desc: 'Menyusun setlist, mengelola SONG BANK, mengisi materi edifikasi, dan menyiapkan rundown.' },
+  { role: 'RPM Admin', badge: 'bg-rpGold text-[#090C11]', desc: 'Mengelola jadwal, formasi, event, materi edifikasi, anggota, dan akses aplikasi. Bisa mengubah semua bagian.' },
+  { role: 'Worship Leader (WL)', badge: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30', desc: 'Menyusun setlist, mengelola SONG BANK, mengisi materi edifikasi, dan menyiapkan rundown.' },
+  { role: 'Music Director (MD)', badge: 'bg-violet-500/20 text-violet-300 border border-violet-400/30', desc: 'Mengatur key dan aransemen di setlist bersama WL, mengelola SONG BANK, dan memimpin tim musik.' },
   { role: 'Service Coordinator', badge: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30', desc: 'Menyusun rundown menit per menit, lalu mencetak atau membagikannya ke tim.' },
   { role: 'General Member', badge: 'bg-white/10 border border-white/20', desc: 'Melihat jadwal dan setlist, berlatih lagu, mengisi absensi dan Contact, mengajukan tukar jadwal, serta menulis pokok doa.' }
 ];
@@ -39,12 +40,11 @@ const RP_GUIDE_SECTIONS = [
     ["Isi sendiri kehadiran Anda.", "Pilih tanggal, lalu Beribadah atau Pelayanan pada ibadah yang Anda hadiri. Bila ibadah di tempat lain, tulis nama tempatnya. Anda juga bisa menandai tidak hadir."],
     ["Tanggal yang belum tiba", "belum bisa diisi. Absensi dibuka mulai hari itu."],
     ["Contact adalah kelompok cell Anda.", "Pilih dari daftar. Bila belum ada, tambahkan nama, ketua, nomor WhatsApp ketua, lokasi, dan hari rutinnya."],
-    ["Siapa yang bisa melihat?", "Anda, RPM, dan ketua tim Anda."]
+    ["Siapa yang bisa melihat?", "Anda dan RPM."]
   ] },
   { who: "all", icon: "📊", title: "PERFORMANCE: catatan pelayanan", tab: "performance", label: "Buka PERFORMANCE", steps: [
     ["Setiap anggota", "melihat catatannya sendiri: jumlah pelayanan, kehadiran, Contact, dan perbandingan antarbulan."],
-    ["Ketua tim", "juga melihat timnya dan mengisi Catat kehadiran setelah ibadah."],
-    ["RPM", "melihat semua tim dan menunjuk ketua lewat Atur ketua tim."],
+    ["RPM", "melihat semua tim dan mengisi Catat kehadiran setelah ibadah."],
     ["Cara menghitung:", "angka pelayanan diambil dari formasi di SCHEDULE. Sesi gabungan seperti 08.00 & 10.30 dihitung dua ibadah, dan ibadah doa dihitung terpisah."]
   ] },
   { who: "all", icon: "👥", title: "RP TEAM: mengenal anggota", tab: "team", label: "Buka RP TEAM", steps: [
@@ -61,7 +61,7 @@ const RP_GUIDE_SECTIONS = [
     ["Isi ketersediaan", "di MY DASHBOARD, atau lewat menu ☰ lalu 🗓️ AVAILABILITY. Tandai tiap tanggal ✓ Bisa atau ✕ Tidak bisa, lalu tekan Kirim ketersediaan."],
     ["Isi sebelum bulannya mulai", "supaya RPM bisa menyusun jadwal dengan tepat. Bulan ini sampai 6 bulan ke depan bisa diisi, dan isiannya bisa diubah kapan saja."],
     ["Tanggal yang Tidak bisa", "tidak dapat dipilih untuk Anda saat penyusunan formasi, dan tidak bisa dipakai sebagai pengganti saat tukar jadwal."],
-    ["Catatan", "seperti luar kota atau hanya bisa sore hanya terlihat oleh RPM, Service Coordinator, dan ketua tim."]
+    ["Catatan", "seperti luar kota atau hanya bisa sore hanya terlihat oleh RPM dan Service Coordinator."]
   ] },
   { who: "all", icon: "📲", title: "Memasang aplikasi di HP", tab: "", label: "", steps: [
     ["Buka menu ☰, lalu 📲 INSTALL APP", "untuk melihat langkah sesuai perangkat Anda: iPhone lewat Safari, Android lewat Chrome."],
@@ -264,7 +264,6 @@ const RP_APPS_FAQ_ITEMS = [
   },
   { id: "faq-forget-profile", q: "Kenapa formulir profil terus muncul setiap saya membuka aplikasi?", a: "Masih ada data yang kosong. Lihat tulisan \"Masih kurang\" di bagian atas formulir, isi bagian itu, lalu simpan. Setelah lengkap, formulirnya tidak muncul lagi." },
   { id: "faq-absensi-late", q: "Saya lupa mengisi absensi minggu lalu. Masih bisa?", a: "Bisa. Buka tab PRESENCE TRACKING, pilih tanggalnya di kalender, isi, lalu simpan. Tanggal yang belum diisi diberi garis putus-putus." },
-  { id: "faq-absensi-lead", q: "Kenapa absensi saya berbeda dengan catatan ketua tim?", a: "Untuk ibadah saat Anda bertugas, catatan ketua tim yang dipakai. Bila ada yang keliru, sampaikan ke ketua tim Anda." },
   { id: "faq-contact-missing", q: "Contact saya tidak ada di daftar. Bagaimana?", a: "Pilih Tambah Contact baru, lalu isi nama, ketua, nomor WhatsApp ketua, lokasi, dan hari rutinnya. Anggota lain bisa langsung memilihnya. Data Contact bisa diubah oleh orang yang menambahkannya atau RPM." },
   { id: "faq-song-dup", q: "Saya mau menambah lagu, tetapi muncul pesan lagunya sudah ada. Bagaimana?", a: "Bila memang lagu yang sama, pilih Pakai lagu ini. Chord atau link yang Anda isi akan melengkapi data yang masih kosong. Bila judulnya sama tetapi lagunya berbeda, pilih Simpan sebagai lagu terpisah." },
   { id: "faq-language", q: "Apakah mengganti bahasa memengaruhi anggota lain?", a: "Tidak. Pilihan bahasa hanya berlaku di perangkat Anda." }

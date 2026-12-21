@@ -102,7 +102,7 @@ function abDates(mk, all = false) {
   return [...map.values()].sort((a, b) => b.date.localeCompare(a.date)).map(d => ({ ...d, list: d.list.sort((a, b) => String(a.s.time).localeCompare(String(b.s.time)) || String(a.s.branchId).localeCompare(String(b.s.branchId))) }));
 }
 
-// Isian anggota digabung dengan catatan ketua tim; catatan ketua tim yang menentukan untuk jadwal tugasnya
+// Isian anggota digabung dengan catatan RPM; catatan RPM yang menentukan untuk jadwal tugasnya
 function abDay(d, memberId, entry) {
   const rec = entry?.ibadah?.[d.date], slots = new Map((rec?.slots || []).map(s => [abSlotKey(s), s]));
   let filled = !!rec;
@@ -230,7 +230,7 @@ function abPanelHtml(mk, me, days) {
   const chips = (key, value, name) => `<span class="pf-opts">${Object.entries(AB_MODE).map(([k, t]) => `<label><input type="checkbox" data-slot="${escapeHtml(key)}" value="${k}" ${value === k ? 'checked' : ''} aria-label="${t} di ${escapeHtml(name)}" /><span>${t}</span></label>`).join('')}</span>`;
   return `<section id="abPanel" class="apple-card p-4 sm:p-5 space-y-3" onchange="abCapture(event)" oninput="abCapture(event)">${head}
     ${rows.length ? '' : '<p class="text-sm opacity-75">Tidak ada ibadah terjadwal di tanggal ini.</p>'}
-    <div>${rows.map(r => `<div class="pf-att"><span class="min-w-0"><b>${escapeHtml(abSlotName(r.s))}</b>${r.duty ? `<small>Anda dijadwalkan: ${escapeHtml(r.duty.join(', '))}</small>` : ''}${r.locked ? `<small>Dicatat ketua tim: ${r.locked.toLowerCase()}. Catatan ini yang dipakai.</small>` : ''}</span>${chips(abSlotKey(r.s), f.picked[abSlotKey(r.s)], abSlotName(r.s))}</div>`).join('')}
+    <div>${rows.map(r => `<div class="pf-att"><span class="min-w-0"><b>${escapeHtml(abSlotName(r.s))}</b>${r.duty ? `<small>Anda dijadwalkan: ${escapeHtml(r.duty.join(', '))}</small>` : ''}${r.locked ? `<small>Dicatat RPM: ${r.locked.toLowerCase()}. Catatan ini yang dipakai.</small>` : ''}</span>${chips(abSlotKey(r.s), f.picked[abSlotKey(r.s)], abSlotName(r.s))}</div>`).join('')}
       <div class="pf-att"><label class="min-w-0 flex-1" style="min-width:180px"><b>Di tempat lain</b><input id="abPlace" type="text" maxlength="80" value="${escapeHtml(f.place)}" placeholder="Nama cabang atau gereja" class="${AB_INPUT} mt-1.5" /></label>${chips('lain', f.placeMode, 'tempat lain')}</div>
       ${rows.length ? `<label class="pf-att cursor-pointer text-sm"><span class="flex items-center gap-2.5"><input id="abAbsent" type="checkbox" ${f.absent ? 'checked' : ''} class="w-5 h-5 accent-amber-400" /><b>Saya tidak hadir di ibadah hari ini</b></span></label>` : ''}</div>
     ${c ? `<div class="pt-3 border-t border-white/10 space-y-2 text-sm"><div class="flex flex-wrap items-center justify-between gap-2"><span class="min-w-0"><b>Contact ${escapeHtml(c.name)}</b><small>Isi bila ada pertemuan di tanggal ini</small></span><span class="pf-opts">${[['hadir', 'Hadir'], ['absen', 'Tidak hadir']].map(([k, t]) => `<label><input type="checkbox" data-contact value="${k}" ${f.contact === k ? 'checked' : ''} /><span>${t}</span></label>`).join('')}</span></div><input id="abNote" type="text" maxlength="200" value="${escapeHtml(f.note)}" aria-label="Catatan Contact" placeholder="Catatan Contact (boleh kosong)" class="${AB_INPUT}" /></div>` : ''}

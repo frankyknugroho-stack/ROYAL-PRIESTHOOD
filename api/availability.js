@@ -3,7 +3,7 @@
  * Ketersediaan tugas per bulan, diajukan anggota sebelum jadwal diplot. Disimpan di v2/availability/YYYY-MM.json:
  *   { monthKey, entries: { [idAnggota]: { days: { 'YYYY-MM-DD': 'yes' | 'no' }, note, at, by } } }
  * GET terbuka (status bisa/tidak bisa dipakai saat menyusun formasi); catatan alasan hanya untuk RPM,
- * Service Coordinator, ketua tim, dan pemiliknya. Menulis wajib sesi Google yang diverifikasi: anggota mengisi
+ * Service Coordinator, dan pemiliknya. Menulis wajib sesi Google yang diverifikasi: anggota mengisi
  * miliknya sendiri; RPM dan Service Coordinator boleh mengisikan untuk anggota lain.
  */
 import { readSessionEmail, renewSession } from './_session.js';
@@ -54,7 +54,7 @@ function accessFor(email, core) {
   const me = email ? members.find(m => lower(m.email) === email) || null : null;
   const rpm = !!email && (email === lower(SUPER_ADMIN_EMAIL) || me?.role === 'RPM' || (core?.rpmEmails || []).some(e => lower(e) === email));
   const coord = rpm || me?.role === 'SERVICE_COORD';
-  const lead = coord || !!(me?.leads || []).length;
+  const lead = coord;
   return { members, me, rpm, coord, lead };
 }
 

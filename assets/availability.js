@@ -1,5 +1,5 @@
 // KETERSEDIAAN TUGAS: anggota memberi tahu sebelumnya tanggal mana di bulan depan mereka bisa / tidak bisa bertugas.
-// RPM, Service Coordinator, dan ketua tim melihat rekapnya di SCHEDULE dan kalender; saat menyusun formasi,
+// RPM dan Service Coordinator melihat rekapnya di SCHEDULE dan kalender; saat menyusun formasi,
 // anggota yang tidak bisa pada tanggal itu tidak bisa dicentang. Data dari /api/availability.
 const AV_BTN = 'px-4 py-2 rounded-full text-xs font-bold';
 // Bulan yang bisa diisi: bulan berjalan dan 6 bulan berikutnya (server memakai batas yang sama)
@@ -47,7 +47,7 @@ function avLoad(mk, force, then) {
   });
 }
 
-const avCanManage = () => isRPM() || APP_STATE.currentUser?.role === 'SERVICE_COORD' || !!(pfMe()?.leads || []).length;
+const avCanManage = () => isRPM() || APP_STATE.currentUser?.role === 'SERVICE_COORD';
 const avCanFillOthers = () => isRPM() || APP_STATE.currentUser?.role === 'SERVICE_COORD';
 const avTeam = () => (APP_STATE.teamMembers || []).filter(m => m.email);
 function avStatus(memberId, date) { return avMonth(date.slice(0, 7))?.entries?.[memberId]?.days?.[date] || ''; }
@@ -162,7 +162,7 @@ function avRenderForm() {
       </div>` : `<p class="text-sm opacity-75">Belum ada jadwal ibadah di ${escapeHtml(formatMonthKeyLabel(mk))}.</p>`}
     <div><label for="avNote" class="block text-xs font-semibold mb-1">Catatan untuk RPM (opsional)</label>
       <input id="avNote" maxlength="300" value="${escapeHtml(dr.note)}" oninput="window.__avDraft.note=this.value" placeholder="Contoh: luar kota 10–15, bisa sore saja" class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15">
-      <p class="text-[11px] opacity-65 mt-1">Catatan hanya terlihat oleh RPM, Service Coordinator, dan ketua tim.</p></div>
+      <p class="text-[11px] opacity-65 mt-1">Catatan hanya terlihat oleh RPM dan Service Coordinator.</p></div>
     <p id="avErr" class="text-xs text-rose-300" role="alert"></p>
     <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="${AV_BTN} bg-white/10 hover:bg-white/20">Batal</button><button id="avSaveBtn" type="button" onclick="avSave()" class="gold-pill-btn ${AV_BTN}">Kirim ketersediaan</button></div>
   </div>`);
@@ -231,7 +231,7 @@ function avDashboardHtml() {
   </section>`;
 }
 
-// ---- Rekap untuk RPM / Service Coordinator / ketua tim ----
+// ---- Rekap untuk RPM / Service Coordinator ----
 function avOpenTeam(mk, focusDate) {
   avLoad(mk, false, () => { window.__avTeamView = { mk, pos: window.__avTeamView?.pos || '', focus: focusDate || '' }; avRenderTeam(); });
 }

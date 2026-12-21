@@ -5,7 +5,7 @@
  *   - v2/absensi/profiles.json  { profiles: { [idAnggota]: { address, emergencyName, emergencyPhone, noContact } } }, hanya untuk pemiliknya dan RPM
  *   - v2/absensi/YYYY-MM.json   { entries: { [idAnggota]: { ibadah: { [tanggal]: {slots, note} }, contact: { [tanggal]: {...} } } } }
  * Tiap permintaan mengubah satu isian saja dan ditulis bersyarat (ETag), jadi isian bersamaan tidak saling menimpa.
- * Wajib sesi yang diverifikasi Google. Mengisi hanya untuk diri sendiri; ketua tim membaca timnya, RPM membaca semua.
+ * Wajib sesi yang diverifikasi Google. Mengisi hanya untuk diri sendiri; RPM membaca semua.
  */
 import crypto from 'crypto';
 import { readSessionEmail, renewSession } from './_session.js';
@@ -20,12 +20,6 @@ const phoneText = (v, msg) => {
 };
 const monthKeyPath = mk => `v2/absensi/${mk}.json`;
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-// Sama dengan PF_TEAMS di assets/performance.js
-const TEAM_POS = {
-  wl: ['Worship Leader'], md: ['Music Director'], singers: ['Singers'],
-  music: ['Keyboardist', 'Guitarist', 'Bassist', 'Drummer', 'Saxophonist'],
-  mm: ['Multimedia'], sound: ['Sound System'], eo: ['Event Organizer']
-};
 
 class Fail extends Error { constructor(status, code, message) { super(message); Object.assign(this, { status, code }); } }
 const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -80,8 +74,7 @@ function accessFor(email, core) {
   const me = members.find(m => lower(m.email) === email) || null;
   const rpm = email === SUPER_ADMIN_EMAIL || me?.role === 'RPM' || (core?.rpmEmails || []).some(e => lower(e) === email);
   if (!me && !rpm) throw new Fail(403, 'MEMBER', 'Akun ini belum ada di RP TEAM. Minta RPM menambahkan email Anda.');
-  const leadPos = (me?.leads || []).flatMap(id => TEAM_POS[id] || (String(id).startsWith('pos:') ? [String(id).slice(4)] : []));
-  const can = m => rpm || m.id === me?.id || (m.positions || []).some(p => leadPos.includes(p));
+  const can = m => rpm || m.id === me?.id;
   return { me, rpm, ids: new Set(members.filter(can).map(m => m.id)) };
 }
 
