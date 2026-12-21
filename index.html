@@ -44,13 +44,14 @@
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=11"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
-  <link rel="stylesheet" href="assets/performance.css?v=10" />
+  <link rel="stylesheet" href="assets/performance.css?v=11" />
   <script src="assets/performance.js?v=7"></script>
   <script src="assets/points.js?v=2"></script>
   <script src="assets/people.js?v=1"></script>
   <script src="assets/badges.js?v=2"></script>
   <script src="assets/fun.js?v=3"></script>
   <script src="assets/rundown-pdf.js?v=1"></script>
+  <script src="assets/changelog.js?v=1"></script>
   <script src="assets/events.js?v=6"></script>
   <script src="assets/absensi.js?v=9"></script>
   <script src="assets/profile.js?v=3"></script>
@@ -749,6 +750,10 @@ function ensureBrandBannerSet() {
         <button onclick="navigateTo('guide'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
           <span>APPS GUIDE</span>
           <span class="text-xs opacity-50">→</span>
+        </button>
+        <button onclick="navigateTo('version'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+          <span>VERSION</span>
+          <span class="text-xs opacity-60" data-no-i18n data-app-version></span>
         </button>
       </div>
 
@@ -4368,6 +4373,10 @@ function renderNavigationMenu() {
         <span>APPS GUIDE</span>
         <span class="text-xs opacity-50">→</span>
       </button>
+      <button onclick="navigateTo('version'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+        <span>VERSION</span>
+        <span class="text-xs opacity-60" data-no-i18n>v${typeof RP_APP_VERSION === 'string' ? RP_APP_VERSION : ''}</span>
+      </button>
     `;
   }
 
@@ -5797,6 +5806,9 @@ function renderCurrentView() {
       break;
     case 'guide':
       container.innerHTML = renderAppsGuideTab();
+      break;
+    case 'version':
+      container.innerHTML = typeof renderVersionTab === 'function' ? renderVersionTab() : '';
       break;
     case 'announce':
       container.innerHTML = renderAnnounceTab();
