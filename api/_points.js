@@ -5,10 +5,17 @@
  * - POST { op: 'checkin' }  → catat hari ini (zona Asia/Jakarta) untuk akun di sesi; sekali per hari
  * - GET                     → statistik saya + peringkat (bulan ini & sepanjang waktu), tanpa email
  *
- * Penyimpanan: v2/points/checkins.json { days: { [email]: ['YYYY-MM-DD', ...] } }
+ * - POST { op: 'read', schId }               → catat materi edifikasi yang dibuka (tantangan bulanan)
+ * - POST { op: 'kudos', to, schId, msg }     → apresiasi untuk anggota yang bertugas di ibadah itu
+ * - GET ?view=badges                         → badge bulan ini (sementara), riwayat per bulan, kumulatif, pencapaian
+ * - GET ?view=kudos                          → kudos yang saya terima & kirim
+ *
+ * Penyimpanan: v2/points/checkins.json { days: { [email]: ['YYYY-MM-DD', ...] }, reads: { [email]: { 'YYYY-MM': [schId] } } }
+ * Poin = hari aktif + bonus tantangan bulanan yang selesai (lihat _badges.js).
  */
 import { readSessionEmail, renewSession } from './_session.js';
 import { createR2Store, jakartaToday, addDaysIso } from './_push.js';
+import { KUDOS_KEY, BADGES_KEY, scoreMonth, challengeProgress, bonusOf, monthsToFinalize, cumulativeOf, catalog, MILESTONES, CHALLENGES, memberIndex, monthOf, prevMonth, isGroupAccount } from './_badges.js';
 
 export const POINTS_KEY = 'v2/points/checkins.json';
 const lower = s => String(s || '').trim().toLowerCase();
@@ -39,12 +46,73 @@ function bestStreak(days) {
   return best;
 }
 
-export function leaderboard(allDays, members, today) {
+export function leaderboard(allDays, members, today, bonus = () => ({ total: 0, month: 0 })) {
   const byEmail = new Map((members || []).filter(m => m.email).map(m => [lower(m.email), m]));
   return Object.entries(allDays || {})
-    .map(([email, days]) => ({ m: byEmail.get(email), s: statsOf(days, today) }))
+    .map(([email, days]) => ({ m: byEmail.get(email), s: statsOf(days, today), b: bonus(email) }))
     .filter(x => x.m && x.s.points > 0)
-    .map(({ m, s }) => ({ id: m.id, name: m.nickname || m.fullName || 'Anggota', points: s.points, month: s.month, streak: s.streak }));
+    .map(({ m, s, b }) => ({ id: m.id, name: m.nickname || m.fullName || 'Anggota', points: s.points + b.total, month: s.month + b.month, streak: s.streak }));
+}
+
+const svcKey = mk => `v2/services/${mk}.json`;
+let badgeMemo = null; // { mk, at, winners } bulan berjalan, 3 menit per instance
+
+async function badgesView(store, ctx, today) {
+  const mk = monthOf(today);
+  let cache = (await store.read(BADGES_KEY)).data || { months: {} };
+  const todo = monthsToFinalize(cache, mk);
+  if (todo.length) {
+    const frozen = {};
+    for (const m of todo) {
+      const [services, nextServices] = await Promise.all([store.read(svcKey(m)), store.read(svcKey(prevMonth(m, -1)))]);
+      frozen[m] = { at: new Date().toISOString(), winners: scoreMonth(m, { ...ctx, services: services.data, nextServices: nextServices.data, today: addDaysIso(`${prevMonth(m, -1)}-01`, -1) }) };
+    }
+    cache = await store.update(BADGES_KEY, { months: {} }, d => { d.months = d.months || {}; Object.entries(frozen).forEach(([m, v]) => { if (!d.months[m]) d.months[m] = v; }); });
+  }
+  if (!badgeMemo || badgeMemo.mk !== mk || Date.now() - badgeMemo.at > 180000) {
+    const [services, nextServices] = await Promise.all([store.read(svcKey(mk)), store.read(svcKey(prevMonth(mk, -1)))]);
+    badgeMemo = { mk, at: Date.now(), winners: scoreMonth(mk, { ...ctx, services: services.data, nextServices: nextServices.data, today }) };
+  }
+  const idx = memberIndex(ctx.members);
+  const milestones = {};
+  Object.entries(ctx.checkins?.days || {}).forEach(([email, days]) => {
+    const m = idx.email(email);
+    if (!m) return;
+    const s = { best: statsOf(days, today).best, challenges: bonusOf(email, ctx, mk).done };
+    const got = MILESTONES.filter(x => x.need(s)).map(x => x.id);
+    if (got.length) milestones[m.id] = got;
+  });
+  return { month: mk, current: badgeMemo.winners, history: cache.months || {}, cumulative: cumulativeOf(cache.months), milestones, catalog: catalog() };
+}
+
+function kudosView(ctx, me) {
+  const idx = new Map(ctx.members.map(m => [m.id, m.nickname || m.fullName || 'Anggota']));
+  const items = (ctx.kudos?.items || []).filter(k => k.to === me.id || k.from === me.id).slice(-200).reverse()
+    .map(k => ({ id: k.id, from: k.from, fromName: idx.get(k.from) || 'Anggota', to: k.to, toName: idx.get(k.to) || 'Anggota', schId: k.schId, msg: k.msg, at: k.at }));
+  return { received: items.filter(k => k.to === me.id), sent: items.filter(k => k.from === me.id) };
+}
+
+async function saveKudos(store, ctx, me, body, today) {
+  const to = ctx.members.find(m => m.id === String(body.to || ''));
+  if (!to || to.id === me.id || isGroupAccount(to)) throw new Fail(400, 'INPUT', 'Pilih rekan yang ingin diapresiasi.');
+  const msg = String(body.msg || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const schId = String(body.schId || '').slice(0, 80);
+  let sch = null;
+  for (const mk of [monthOf(today), prevMonth(monthOf(today))]) {
+    sch = ((await store.read(svcKey(mk))).data?.schedules || []).find(s => s.id === schId);
+    if (sch) break;
+  }
+  if (!sch || sch.date > today || sch.date < addDaysIso(today, -21)) throw new Fail(400, 'SCHEDULE', 'Kudos bisa diberikan sampai 3 minggu setelah ibadah.');
+  const idx = memberIndex(ctx.members);
+  if (!Object.values(sch.assignments || {}).flat().some(n => idx.name(n)?.id === to.id)) throw new Fail(400, 'SCHEDULE', 'Rekan ini tidak bertugas di ibadah tersebut.');
+  const nowIso = new Date().toISOString();
+  return store.update(KUDOS_KEY, { items: [] }, d => {
+    d.items = d.items || [];
+    if (d.items.some(k => k.from === me.id && k.to === to.id && k.schId === schId)) throw new Fail(409, 'DUPLICATE', 'Anda sudah memberi kudos untuk rekan ini di ibadah tersebut.');
+    if (d.items.filter(k => k.from === me.id && String(k.at).slice(0, 10) === nowIso.slice(0, 10)).length >= 30) throw new Fail(429, 'LIMIT', 'Batas kudos hari ini tercapai.');
+    d.items.push({ id: 'kd-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: me.id, to: to.id, schId, msg, at: nowIso });
+    if (d.items.length > 5000) d.items = d.items.slice(-5000);
+  });
 }
 
 export async function handle(req, res, store) {
@@ -58,27 +126,51 @@ export async function handle(req, res, store) {
     const { data: core } = await store.read('v2/core.json');
     const members = core?.teamMembers || [];
     if (!members.some(m => lower(m.email) === email)) throw new Fail(403, 'MEMBER', 'Akun ini belum ada di RP TEAM.');
-    const today = jakartaToday();
+    const today = jakartaToday(), mk = monthOf(today);
+    const me = members.find(m => lower(m.email) === email);
+    const body = req.method === 'POST' ? (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}) : {};
+    const view = req.method === 'GET' ? String(req.query?.view || '') : '';
 
-    let all;
-    if (req.method === 'POST') {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-      if (body.op !== 'checkin') throw new Fail(400, 'INPUT', 'Aksi tidak dikenal.');
-      all = (await store.update(POINTS_KEY, { days: {} }, d => {
+    let checkins, kudos = null;
+    if (req.method === 'POST' && body.op === 'checkin') {
+      checkins = await store.update(POINTS_KEY, { days: {} }, d => {
         const list = d.days[email] || (d.days[email] = []);
         if (!list.includes(today)) list.push(today);
-      })).days;
+      });
+    } else if (req.method === 'POST' && body.op === 'read') {
+      const schId = String(body.schId || '').slice(0, 80);
+      if (!schId) throw new Fail(400, 'INPUT', 'Materi tidak dikenal.');
+      checkins = await store.update(POINTS_KEY, { days: {} }, d => {
+        const r = ((d.reads = d.reads || {})[email] = d.reads[email] || {});
+        const list = r[mk] || (r[mk] = []);
+        if (!list.includes(schId) && list.length < 60) list.push(schId);
+      });
+    } else if (req.method === 'POST' && body.op !== 'kudos') {
+      throw new Fail(400, 'INPUT', 'Aksi tidak dikenal.');
     } else {
-      all = (await store.read(POINTS_KEY)).data?.days || {};
+      checkins = (await store.read(POINTS_KEY)).data || { days: {} };
     }
+    const community = (await store.read('v2/community.json')).data || {};
+    const ctx = { members, songBank: core?.songBank || [], community, checkins };
+    if (req.method === 'POST' && body.op === 'kudos') kudos = await saveKudos(store, ctx, me, body, today);
+    ctx.kudos = kudos || (await store.read(KUDOS_KEY)).data || { items: [] };
 
+    if (view === 'badges') return res.status(200).json({ success: true, today, me: { id: me?.id }, ...(await badgesView(store, ctx, today)) });
+    if (view === 'kudos' || body.op === 'kudos') return res.status(200).json({ success: true, today, me: { id: me?.id }, ...kudosView(ctx, me) });
+
+    const all = checkins.days || {};
     const mine = all[email] || [];
     const since = addDaysIso(today, -41);
-    const board = leaderboard(all, members, today);
-    const me = members.find(m => lower(m.email) === email);
+    const bonusMemo = new Map();
+    const bonus = e => bonusMemo.get(e) || bonusMemo.set(e, bonusOf(e, ctx, mk)).get(e);
+    const board = leaderboard(all, members, today, bonus);
+    const base = statsOf(mine, today), myBonus = bonus(email);
+    const progress = challengeProgress(email, mk, ctx);
     return res.status(200).json({
       success: true, today,
-      me: { id: me?.id, ...statsOf(mine, today), recent: mine.filter(d => d >= since).sort() },
+      me: { id: me?.id, ...base, points: base.points + myBonus.total, days: base.points, bonus: myBonus.total, recent: mine.filter(d => d >= since).sort(),
+        challenges: CHALLENGES.map(c => ({ ...c, ...progress.find(p => p.id === c.id) })),
+        receivedKudos: (ctx.kudos.items || []).filter(k => k.to === me?.id && monthOf(k.at) === mk).length },
       board: {
         all: [...board].sort((a, b) => b.points - a.points || b.streak - a.streak || a.name.localeCompare(b.name)).slice(0, 50),
         month: board.filter(x => x.month).sort((a, b) => b.month - a.month || b.streak - a.streak || a.name.localeCompare(b.name)).slice(0, 50)

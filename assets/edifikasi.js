@@ -473,6 +473,7 @@ function ezWeeklyPages(ed, sch) {
 }
 
 function openWeeklyEdifikasiReader(schId, idx = 0, draft = null) {
+  if (!draft && typeof ptRead === 'function') ptRead(schId);
   const sch = APP_STATE.schedules.find(s => s.id === schId);
   if (!sch) return;
   const pages = ezWeeklyPages(draft || getEdifikasiForView(schId), sch);
@@ -492,6 +493,7 @@ function ezInlineOpen(schId, tab) {
   const pages = ezWeeklyPages(getEdifikasiForView(schId), sch);
   const idx = Math.max(0, pages.findIndex(p => p.tab === tab));
   const week = box.closest('.ez-week');
+  if (typeof ptRead === 'function') ptRead(schId);
   const same = !box.hidden && box.dataset.tab === pages[idx]?.tab;
   week.querySelectorAll('[data-ez-tab]').forEach(b => b.setAttribute('aria-expanded', String(!same && b.dataset.ezTab === pages[idx]?.tab)));
   if (same || !pages.length) { box.hidden = true; box.dataset.tab = ''; box.innerHTML = ''; return; }

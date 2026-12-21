@@ -39,15 +39,16 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=5" />
-  <script src="assets/i18n.js?v=21"></script>
+  <script src="assets/i18n.js?v=22"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
-  <script src="assets/edifikasi.js?v=10"></script>
+  <script src="assets/edifikasi.js?v=11"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
-  <link rel="stylesheet" href="assets/performance.css?v=6" />
-  <script src="assets/performance.js?v=6"></script>
-  <script src="assets/points.js?v=1"></script>
+  <link rel="stylesheet" href="assets/performance.css?v=7" />
+  <script src="assets/performance.js?v=7"></script>
+  <script src="assets/points.js?v=2"></script>
   <script src="assets/people.js?v=1"></script>
+  <script src="assets/badges.js?v=1"></script>
   <script src="assets/events.js?v=6"></script>
   <script src="assets/absensi.js?v=8"></script>
   <script src="assets/profile.js?v=3"></script>
@@ -6016,6 +6017,8 @@ function renderTopPersonalSection() {
     ${evInviteSectionHtml(allDuties)}
 
     ${isLogged && typeof ptCardHtml === 'function' ? ptCardHtml() : ''}
+
+    ${isLogged && typeof bdDashboardHtml === 'function' ? bdDashboardHtml() : ''}
 
     ${isLogged ? abMySummaryHtml(isoDate(new Date()).slice(0, 7), true) : ''}
   `;
@@ -13678,6 +13681,7 @@ function renderTeamListHtml() {
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="text-sm font-bold truncate group-hover:text-rpGold transition">${escapeHtml(m.nickname)}</span>
+            ${typeof bdChipsHtml === 'function' ? bdChipsHtml(m.id) : ''}
             ${isSelf ? '<span class="px-1.5 py-0.5 rounded-full bg-rpGold text-[#090C11] text-[9px] font-extrabold shrink-0">Saya</span>' : ''}
           </div>
           <div class="text-[11px] opacity-70 truncate">${escapeHtml((m.positions || []).join(' • ') || '-')}</div>
@@ -13692,6 +13696,7 @@ function renderTeamListHtml() {
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-sm font-bold truncate group-hover:text-rpGold transition">${escapeHtml(m.nickname)}</span>
               <span class="text-xs opacity-60 truncate">(${escapeHtml(m.fullName)})</span>
+              ${typeof bdChipsHtml === 'function' ? bdChipsHtml(m.id) : ''}
               ${isSelf ? '<span class="px-2 py-0.5 rounded-full bg-rpGold text-[#090C11] text-[10px] font-extrabold">Saya</span>' : ''}
               ${isOnline ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Online</span></span>' : ''}
             </div>
@@ -13836,6 +13841,7 @@ function openMemberDetailModal(memberId) {
         </div>
       </div>
       ${mbLinks(m).length ? `<div class="flex flex-wrap gap-2">${mbLinksHtml(m, false)}</div>` : ''}
+      ${typeof bdProfileHtml === 'function' ? bdProfileHtml(m.id) : ''}
       ${mbDetailMonthHtml(m)}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 apple-card-soft p-4 text-xs">
         <div><span class="opacity-60 block">Nama Lengkap</span><strong>${escapeHtml(m.fullName || '-')}</strong></div>

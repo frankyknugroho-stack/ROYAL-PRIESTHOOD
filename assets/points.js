@@ -102,7 +102,7 @@ function ptBoardHtml() {
   const medal = i => ['🥇', '🥈', '🥉'][i] || `<span class="pt-rank">${i + 1}</span>`;
   const row = (x, i) => `<li class="${x.id === d.me.id ? 'is-me' : ''}"><span class="pt-medal">${medal(i)}</span><span class="min-w-0 flex-1"><b>${escapeHtml(x.name)}</b>${x.id === d.me.id ? ' <em>Anda</em>' : ''}<span class="pt-track"><i style="width:${Math.max(4, Math.round(x[key] / max * 100))}%"></i></span></span><span class="pt-val"><b>${x[key]}</b><small>${x.streak ? `🔥 ${x.streak}` : ''}</small></span></li>`;
   return `<section class="pt-board apple-card p-4 sm:p-5">
-    <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-lg font-bold">Paling rajin buka RP HUB</h3><p class="text-sm opacity-75">1 poin untuk setiap hari membuka aplikasi.</p></div>
+    <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-lg font-bold">Paling rajin buka RP HUB</h3><p class="text-sm opacity-75">1 poin per hari aktif + bonus tantangan bulanan.</p></div>
       <div class="flex p-0.5 rounded-full bg-white/[0.06] border border-white/10" role="group" aria-label="Periode peringkat">${[['month', 'Bulan ini'], ['all', 'Sepanjang waktu']].map(([id, label]) => `<button onclick="window.__pt.board='${id}';renderCurrentView()" aria-pressed="${mode === id}" class="px-3 py-1.5 rounded-full text-xs font-bold ${mode === id ? 'bg-rpGold text-[#090C11]' : ''}">${label}</button>`).join('')}</div></div>
     ${top.length ? `<ol class="pt-list">${top.map(row).join('')}</ol>` : '<p class="text-sm opacity-75 mt-3">Belum ada poin di periode ini.</p>'}
     ${mine >= 10 ? `<ol class="pt-list pt-mine">${row(list[mine], mine)}</ol>` : ''}
