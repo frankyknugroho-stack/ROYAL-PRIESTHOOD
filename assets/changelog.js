@@ -2,6 +2,12 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.1.2', stage: 'release', date: '2026-12-21', title: ['Direktori pembicara jadi halaman', 'Speaker directory as a page'],
+    items: [
+      ['u', 'Pembicara, Hamba Tuhan & Tim Tambahan kini menjadi tab tersendiri di RP TEAM, bukan pop-up', 'Speakers, Pastors & Additional Team is now its own tab in RP TEAM instead of a pop-up']
+    ]
+  },
+  {
     v: '1.1.1', stage: 'release', date: '2026-12-21', title: ['Bagikan gambar tanpa dobel', 'Share images without duplicates'],
     items: [
       ['n', 'Pratinjau gambar (Ayat hari ini & RP Wrapped) dengan tombol Salin gambar, Bagikan, dan Unduh', 'Image preview (Verse of the day & RP Wrapped) with Copy image, Share and Download buttons'],
