@@ -34,20 +34,21 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=5"></script>
+  <script src="assets/i18n.js?v=6"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
   <link rel="stylesheet" href="assets/performance.css?v=5" />
   <script src="assets/performance.js?v=5"></script>
-  <script src="assets/events.js?v=2"></script>
+  <script src="assets/events.js?v=3"></script>
   <script src="assets/absensi.js?v=6"></script>
   <script src="assets/profile.js?v=2"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
-  <script src="assets/guide.js?v=2"></script>
+  <script src="assets/guide.js?v=3"></script>
   <script src="assets/members.js?v=2"></script>
+  <script src="assets/announce.js?v=1"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -369,6 +370,8 @@
     }
     @media print {
       .no-print { display: none !important; }
+      .rd-view-table { display: block !important; }
+      .rd-view-cards { display: none !important; }
       body { background: #FFFFFF !important; color: #111111 !important; font-size: 11px !important; }
       .apple-card, .apple-card-soft {
         background: #FFFFFF !important;
@@ -4167,6 +4170,7 @@ function renderNavigationMenu() {
       <button type="button" data-nav-arrow="-1" onclick="scrollNavMenu(-1)" class="nav-scroll-arrow left-1.5" aria-label="Geser menu ke kiri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div id="navScroller" onscroll="updateNavScrollHint()" class="px-4 sm:px-8 py-1.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
         <button data-nav="weekly" onclick="navigateTo('weekly')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">MY DASHBOARD</button>
+        <button data-nav="announce" onclick="navigateTo('announce')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition inline-flex items-center gap-1.5">PENGUMUMAN <span data-an-badge hidden class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[18px] text-center"></span></button>
         <button data-nav="schedule" onclick="navigateTo('schedule')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SCHEDULE</button>
         <button data-nav="setlist" onclick="navigateTo('setlist')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SETLIST</button>
         <button data-nav="rundown" onclick="navigateTo('rundown')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SERVICE RUNDOWN</button>
@@ -4188,6 +4192,10 @@ function renderNavigationMenu() {
     drawerNav.innerHTML = `
       <button onclick="navigateTo('weekly'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
         <span>MY DASHBOARD</span>
+        <span class="text-xs opacity-50">→</span>
+      </button>
+      <button onclick="navigateTo('announce'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
+        <span class="inline-flex items-center gap-2">PENGUMUMAN <span data-an-badge hidden class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[18px] text-center"></span></span>
         <span class="text-xs opacity-50">→</span>
       </button>
       <button onclick="navigateTo('schedule'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
@@ -5656,6 +5664,9 @@ function renderCurrentView() {
     case 'guide':
       container.innerHTML = renderAppsGuideTab();
       break;
+    case 'announce':
+      container.innerHTML = renderAnnounceTab();
+      break;
     case 'sop':
       if (!canAccessSopTab()) {
         APP_STATE.activeTab = 'weekly';
@@ -5728,12 +5739,22 @@ function renderTopPersonalSection() {
   const myMember = (APP_STATE.teamMembers || []).find(m => (m.email || '').toLowerCase() === (u.email || '').toLowerCase());
   const userPositionsText = (myMember?.positions || []).join(', ') || (u.role === 'RPM' ? 'Royal Priesthood Manager / WL' : roleName);
 
-  let dutyCardsHtml = '';
-  if (myDuties.length > 0) {
-    dutyCardsHtml = myDuties.map(d => {
+  // Tugas yang akan datang dulu (terdekat paling atas & menonjol); yang sudah lewat dilipat
+  const todayIso = isoDate(new Date());
+  const upcomingDuties = myDuties.filter(d => (d.schedule.date || '') >= todayIso)
+    .sort((a, b) => String(a.schedule.date + (a.schedule.time || '')).localeCompare(String(b.schedule.date + (b.schedule.time || ''))));
+  const pastDuties = myDuties.filter(d => (d.schedule.date || '') < todayIso).reverse();
+  const dutyWhen = date => {
+    const n = Math.round((parseIsoDate(date) - parseIsoDate(todayIso)) / 864e5);
+    return n <= 0 ? 'Hari ini' : n === 1 ? 'Besok' : `${n} hari lagi`;
+  };
+  const pastDutyRow = d => `<li class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-white/[0.06] text-xs">
+      <span><strong>${escapeHtml(d.schedule.dateLabel || '')}</strong> <span class="opacity-70">• ${escapeHtml(getBranchShortName(d.schedule.branchId))} ${escapeHtml(d.schedule.time || '')}</span></span>
+      <span class="opacity-80">${escapeHtml(d.positions.join(', '))}</span></li>`;
+  const dutyCard = (d, featured) => {
       const sch = d.schedule;
       const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-      const branchName = br ? br.name : sch.branchId;
+      const branchName = getBranchFullName(sch.branchId);
       const positionsBadge = d.positions.map(p =>
         `<span class="px-2.5 py-1 rounded-full bg-rpGold text-black font-extrabold text-[11px] shadow-sm">${p}</span>`
       ).join(' ');
@@ -5744,11 +5765,11 @@ function renderTopPersonalSection() {
       const gcalUrl = buildGoogleCalendarUrl(sch, d.positions.join(', '));
 
       return `
-        <div class="apple-card p-4 sm:p-5 border border-rpGold/30 bg-gradient-to-br from-rpGold/10 via-black/40 to-black/60 space-y-3.5 relative overflow-hidden">
+        <div class="apple-card p-4 sm:p-5 border ${featured ? 'border-rpGold/70 ring-1 ring-rpGold/40 md:col-span-2 lg:col-span-3' : 'border-rpGold/30'} bg-gradient-to-br from-rpGold/10 via-black/40 to-black/60 space-y-3.5 relative overflow-hidden">
           <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
             <div>
-              <span class="text-[10px] uppercase font-bold tracking-widest text-rpGold">Jadwal Tugas Anda</span>
-              <h4 class="text-base font-extrabold text-white mt-0.5">${sch.dateLabel}</h4>
+              <span class="text-[10px] uppercase font-bold tracking-widest text-rpGold">${featured ? 'Tugas berikutnya' : 'Jadwal Tugas Anda'} • ${dutyWhen(sch.date)}</span>
+              <h4 class="${featured ? 'text-xl sm:text-2xl' : 'text-base'} font-extrabold text-white mt-0.5">${sch.dateLabel}</h4>
               <p class="text-xs opacity-75">${branchName} • Pukul ${sch.time}</p>
             </div>
             <div class="flex flex-wrap gap-1 justify-end">
@@ -5776,17 +5797,20 @@ function renderTopPersonalSection() {
           </div>
         </div>
       `;
-    }).join('');
+  };
+  let dutyCardsHtml = '';
+  if (upcomingDuties.length > 0) {
+    dutyCardsHtml = upcomingDuties.map((d, i) => dutyCard(d, i === 0)).join('');
   } else {
     dutyCardsHtml = `
       <div class="col-span-full apple-card-soft p-5 sm:p-7 text-center space-y-2.5 border border-white/10">
         <div class="w-12 h-12 mx-auto rounded-full bg-rpGold/15 border border-rpGold/30 flex items-center justify-center text-xl">
           🕊️
         </div>
-        <h4 class="text-base font-bold text-white">Belum Ada Jadwal Tugas Bulan Ini</h4>
+        <h4 class="text-base font-bold text-white">${pastDuties.length ? 'Belum ada tugas yang akan datang' : 'Belum Ada Jadwal Tugas Bulan Ini'}</h4>
         <p class="text-xs opacity-75 max-w-lg mx-auto leading-relaxed">
           ${isLogged
-            ? `Shalom <strong>${nick}</strong>, Anda belum dijadwalkan bertugas pada bulan ${theme.monthLabel || 'ini'}. Tetap rawat keintiman doa, hadirat Tuhan, dan kesatuan hati bersama seluruh keluarga Royal Priesthood!`
+            ? `Shalom <strong>${nick}</strong>, Anda belum dijadwalkan bertugas ${pastDuties.length ? 'lagi dalam waktu dekat' : `pada bulan ${theme.monthLabel || 'ini'}`}. Tetap rawat keintiman doa, hadirat Tuhan, dan kesatuan hati bersama seluruh keluarga Royal Priesthood!`
             : `Silakan klik tombol <strong>Sign in Google</strong> di pojok kanan atas untuk melihat jadwal penugasan ibadah pribadi Anda.`
           }
         </p>
@@ -5833,16 +5857,14 @@ function renderTopPersonalSection() {
       </div>
     </section>
 
-    ${isLogged ? abMySummaryHtml(isoDate(new Date()).slice(0, 7), true) : ''}
-
-    ${evInviteSectionHtml(allDuties)}
+    ${typeof anDashboardHtml === 'function' ? anDashboardHtml() : ''}
 
     <!-- 2. MY DUTIES SECTION (IMMEDIATELY BELOW GREETING) -->
     <section class="space-y-3.5">
       <div class="flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">📅 Jadwal Tugas Anda (${myDuties.length} Tugas)</h3>
-          <p class="text-xs opacity-75">Daftar ibadah dan doa malam di mana Anda dijadwalkan bertugas melayani</p>
+          <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">📅 Jadwal Tugas Anda (${upcomingDuties.length} akan datang)</h3>
+          <p class="text-xs opacity-75">Tugas terdekat paling atas. Tugas yang sudah lewat ada di bagian bawah.</p>
         </div>
         <button onclick="navigateTo('schedule')" class="text-xs text-rpGold font-bold hover:underline">
           Lihat Semua Jadwal &rarr;
@@ -5852,7 +5874,15 @@ function renderTopPersonalSection() {
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         ${dutyCardsHtml}
       </div>
+      ${pastDuties.length ? `<details class="apple-card-soft px-4 py-3 border border-white/10">
+        <summary class="cursor-pointer text-xs font-bold">Tugas yang sudah lewat (${pastDuties.length})</summary>
+        <ul class="mt-2">${pastDuties.map(pastDutyRow).join('')}</ul>
+      </details>` : ''}
     </section>
+
+    ${evInviteSectionHtml(allDuties)}
+
+    ${isLogged ? abMySummaryHtml(isoDate(new Date()).slice(0, 7), true) : ''}
   `;
 }
 
@@ -6347,6 +6377,10 @@ function getScheduleBranches() {
 function getBranchShortName(id) {
   const b = getScheduleBranches().find(x => x.id === id);
   return b ? (b.shortName || b.name) : id;
+}
+function getBranchFullName(id) {
+  const b = getScheduleBranches().find(x => x.id === id);
+  return b ? (b.name || b.shortName) : id;
 }
 
 function getCalendarView() {
@@ -7000,7 +7034,7 @@ function buildPositionMultiSelectRows(assignmentsObj = {}) {
       const checked = selectedArr.includes(m.nickname) ? 'checked' : '';
       const memBranches = (m.branches || ['putat']).map(b => {
         const br = (APP_STATE.branches || []).find(x => x.id === b);
-        return br ? br.shortName : b;
+        return getBranchShortName(b);
       }).join(',');
       const branchBadge = memBranches ? `<span class="opacity-50 text-[9px] font-bold">(${memBranches})</span>` : '';
       return `
@@ -7036,7 +7070,7 @@ function confirmDeleteScheduleSession(schId) {
   const sch = (APP_STATE.schedules || []).find(s => s.id === schId);
   if (!sch) return;
   const br = APP_STATE.branches.find(b => b.id === sch.branchId);
-  const label = `${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})`;
+  const label = `${sch.dateLabel} • ${getBranchShortName(sch.branchId)} (${sch.time})`;
   openConfirmActionModal(
     isGathering(sch) ? 'Hapus event' : '⚠️ Hapus Jadwal Pelayanan',
     isGathering(sch) ? `Yakin ingin menghapus event <strong>${escapeHtml(sch.sessionName)}</strong>, ${escapeHtml(label)}?` : `Apakah Anda yakin ingin menghapus jadwal <strong>${escapeHtml(label)}</strong>?<br><span class="text-xs opacity-80">Setlist dan Rundown yang terkait dengan sesi ini juga akan ikut terhapus.</span>`,
@@ -7618,7 +7652,7 @@ function shareScheduleWhatsApp(dateIso) {
   let txt = `*ROYAL PRIESTHOOD Digital HUB — JADWAL PELAYANAN (${dateLabel})*\nTema: *${getThemeTitleForSchedule(list[0])}*\n\n`;
   list.forEach(s => {
     const br = APP_STATE.branches.find(b => b.id === s.branchId);
-    txt += `📍 *${br ? br.shortName : s.branchId}* — ${s.sessionName}\n`;
+    txt += `📍 *${getBranchShortName(s.branchId)}* — ${s.sessionName}\n`;
     Object.entries(s.assignments || {}).forEach(([pos, arr]) => {
       if (arr && arr.length) txt += `• ${pos}: ${arr.join(', ')}\n`;
     });
@@ -9172,8 +9206,13 @@ function setAllSetlistSongsOpen(schId, open) {
 function getNearestSchedule() {
   const today = isoDate(new Date());
   const services = getServiceSchedules();
-  const list = (services.length ? services : APP_STATE.schedules).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  return list.find(s => s.date >= today) || list[list.length - 1];
+  const list = (services.length ? services : APP_STATE.schedules).slice().sort((a, b) => String(a.date + (a.time || '')).localeCompare(String(b.date + (b.time || ''))));
+  const upcoming = list.filter(s => s.date >= today);
+  // Utamakan ibadah tempat pengguna bertugas dalam 2 minggu ke depan, lalu ibadah raya terdekat (bukan doa)
+  const limit = isoDate(new Date(Date.now() + 14 * 864e5));
+  return upcoming.find(s => s.date <= limit && getMyPositions(s).length)
+    || upcoming.find(s => getScheduleKind(s) !== 'pray')
+    || upcoming[0] || list[list.length - 1];
 }
 
 function buildScheduleOptionsHtml(selectedId) {
@@ -9334,7 +9373,7 @@ function renderSetlistTab() {
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="min-w-0">
             <div class="text-xs uppercase tracking-widest text-rpGold font-bold">SETLIST IBADAH</div>
-            <h2 class="text-xl sm:text-2xl font-bold mt-0.5">${sch.dateLabel} • ${br ? br.shortName : sch.branchId} <span class="text-base sm:text-lg font-semibold opacity-75">(${sch.time})</span></h2>
+            <h2 class="text-xl sm:text-2xl font-bold mt-0.5">${sch.dateLabel} • ${getBranchShortName(sch.branchId)} <span class="text-base sm:text-lg font-semibold opacity-75">(${sch.time})</span></h2>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-xs">
               <label class="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 font-semibold cursor-pointer focus-within:border-rpGold">
                 <span>Pilih jadwal ibadah</span>
@@ -10831,7 +10870,7 @@ function buildSetlistShareText(schId, mode = 'full') {
   const songs = sl.songs || [];
 
   let txt = `*SETLIST IBADAH — ${sch.dateLabel}*\n`;
-  txt += `Cabang: *${br ? br.name : sch.branchId}* (${sch.time})\n`;
+  txt += `Cabang: *${getBranchFullName(sch.branchId)}* (${sch.time})\n`;
   txt += `Tema: *${getThemeTitleForSchedule(sch)}*`;
   if (ed?.subtheme) txt += ` — _${ed.subtheme}_`;
   txt += `\n`;
@@ -10973,7 +11012,7 @@ async function buildSetlistPdf(schId, mode = 'full') {
   doc.text('SETLIST IBADAH', M, y + 3);
   font(11, 'bold', GOLD);
   y += 9.5;
-  const headLine = doc.splitTextToSize(pdfSafeText(`${sch.dateLabel}  •  ${br ? br.name : sch.branchId}  (${sch.time})`), W - M * 2);
+  const headLine = doc.splitTextToSize(pdfSafeText(`${sch.dateLabel}  •  ${getBranchFullName(sch.branchId)}  (${sch.time})`), W - M * 2);
   doc.text(headLine, M, y);
   y += headLine.length * 5 + 1;
   const infoRows = [
@@ -11177,7 +11216,7 @@ async function buildSetlistPdf(schId, mode = 'full') {
   }
 
   const slug = t => pdfSafeText(t).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const filename = ['Setlist', slug(sch.date || sch.dateLabel), slug(br ? br.shortName : sch.branchId), withChords ? 'Lirik-Chord' : (full ? 'Lirik' : 'Ringkas')].filter(Boolean).join('-') + '.pdf';
+  const filename = ['Setlist', slug(sch.date || sch.dateLabel), slug(getBranchShortName(sch.branchId)), withChords ? 'Lirik-Chord' : (full ? 'Lirik' : 'Ringkas')].filter(Boolean).join('-') + '.pdf';
   return { doc, filename };
 }
 
@@ -11271,7 +11310,7 @@ function openShareSetlistModal(schId, format = 'full') {
 
   openModal('Share Setlist', `
     <div class="space-y-4 text-xs sm:text-sm">
-      <div class="font-bold text-sm">${escapeHtml(sch.dateLabel)} • ${escapeHtml(br ? br.shortName : sch.branchId)} <span class="font-normal opacity-70">(${escapeHtml(sch.time)})</span></div>
+      <div class="font-bold text-sm">${escapeHtml(sch.dateLabel)} • ${escapeHtml(getBranchShortName(sch.branchId))} <span class="font-normal opacity-70">(${escapeHtml(sch.time)})</span></div>
       ${groupHtml('Setlist')}
       ${groupHtml('Briefing Tim')}
       <div>
@@ -11315,7 +11354,7 @@ function buildSoundBriefingText(schId) {
 
   let txt = `*BRIEFING KHUSUS SOUNDMAN & AUDIO — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
-  txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
+  txt += `📍 *Ibadah:* ${sch.dateLabel} • ${getBranchFullName(sch.branchId)} (${sch.time})\n`;
   txt += `📖 *Tema Bulanan:* ${getThemeTitleForSchedule(sch)}\n`;
   txt += `🕊️ *Subtema:* ${ed.subtheme || '-'}\n`;
   txt += `🎙️ *WL:* ${wls} | *MD:* ${mds}\n`;
@@ -11363,7 +11402,7 @@ function buildMultimediaBriefingText(schId) {
 
   let txt = `*BRIEFING MULTIMEDIA, SLIDE & VIDEO — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
-  txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
+  txt += `📍 *Ibadah:* ${sch.dateLabel} • ${getBranchFullName(sch.branchId)} (${sch.time})\n`;
   txt += `📖 *Tema:* ${getThemeTitleForSchedule(sch)}\n`;
   txt += `🕊️ *Subtema:* ${ed.subtheme || '-'}\n`;
   txt += `🖥️ *Operator Multimedia:* ${mmCrew}\n`;
@@ -11424,7 +11463,7 @@ function buildTeamBriefingText(schId) {
 
   let txt = `*BRIEFING LENGKAP TIM PELAYAN — ROYAL PRIESTHOOD Digital HUB*\n`;
   txt += `━━━━━━━━━━━━━━━━━━━━━\n`;
-  txt += `📍 *Ibadah:* ${sch.dateLabel} • ${br ? br.name : sch.branchId} (${sch.time})\n`;
+  txt += `📍 *Ibadah:* ${sch.dateLabel} • ${getBranchFullName(sch.branchId)} (${sch.time})\n`;
   txt += `📖 *Tema Bulanan:* ${getThemeTitleForSchedule(sch)}\n`;
   txt += `🕊️ *Subtema Mingguan:* ${ed.subtheme || '-'}\n`;
   txt += `📜 *Ayat Utama:* ${ed.mainVerse || 'Matius 1:18–25'}\n`;
@@ -11647,12 +11686,52 @@ function getFilteredSongBank() {
   return getFilteredSongBankMatches().map(x => x.sb);
 }
 
+// Tampilan Song Bank: 'grid' (thumbnail besar) atau 'list' (daftar ringkas). Disimpan per perangkat.
+function getSongBankView() {
+  let v = '';
+  try { v = localStorage.getItem('RP_SB_VIEW') || ''; } catch (e) {}
+  return v === 'grid' || v === 'list' ? v : (window.innerWidth < 640 ? 'list' : 'grid');
+}
+function setSongBankView(v) {
+  try { localStorage.setItem('RP_SB_VIEW', v); } catch (e) {}
+  renderCurrentView();
+}
+const songBankGridClass = () => getSongBankView() === 'list' ? 'flex flex-col gap-2' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4';
+
+function renderSongBankListRowHtml(sb, match, rawQuery) {
+  const hist = sb.usageHistory || [], last = hist[hist.length - 1];
+  const id = escapeJsArg(sb.id);
+  const sub = [sb.artist || 'MDC Worship', sb.key ? `Key ${sb.key}` : '', sb.language || ''].filter(Boolean).map(escapeHtml).join(' • ');
+  const info = match.matchedLine
+    ? `<span class="text-rpGold font-semibold">🎵</span> <span class="italic">“${renderHighlightedLyricSnippetHtml(match.matchedLine, rawQuery)}”</span>`
+    : last ? `Terakhir: <strong>${escapeHtml(last.wl || '')}</strong> • Key ${escapeHtml(last.keyUsed || '-')} • ${escapeHtml(last.date || '')}${hist.length > 1 ? ` • ${hist.length}× dipakai` : ''}` : '<span class="opacity-70">Belum pernah dipakai</span>';
+  return `
+    <div class="apple-card-soft p-2.5 sm:p-3 flex items-center gap-3 border border-white/[0.08] hover:border-rpGold/30 transition">
+      <button type="button" onclick="openSongBankLyricsModal('${id}')" class="flex items-center gap-3 min-w-0 flex-1 text-left" aria-label="Lihat lirik ${escapeHtml(sb.title)}">
+        <span class="relative shrink-0 w-16 h-12 sm:w-20 sm:h-[52px] rounded-lg overflow-hidden bg-black/40 border border-white/10">
+          <img src="${escapeHtml(getSongCoverUrl(sb))}" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.onerror=null;this.src=APP_ASSETS.HERO_BANNER;" />
+          <span class="absolute bottom-0 inset-x-0 text-center text-[8px] font-extrabold uppercase ${sb.tempoCategory === 'Lagu Cepat' ? 'bg-amber-400 text-black' : 'bg-sky-400 text-black'}">${sb.tempoCategory === 'Lagu Cepat' ? 'Cepat' : 'Lambat'}</span>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block font-bold text-sm truncate">${escapeHtml(sb.title)}</span>
+          <span class="block text-[11px] opacity-75 truncate">${sub}</span>
+          <span class="block text-[11px] opacity-80 truncate">${info}</span>
+        </span>
+      </button>
+      ${canEditSetlist() ? `<div class="flex items-center gap-1 shrink-0">
+        <button onclick="openEditSongBankModal('${id}')" class="w-8 h-8 rounded-full bg-rpGold/20 hover:bg-rpGold/30 text-rpGold text-xs font-bold" aria-label="Edit ${escapeHtml(sb.title)}" title="Edit">✎</button>
+        <button onclick="confirmDeleteSongBank('${id}')" class="w-8 h-8 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-xs font-bold" aria-label="Hapus ${escapeHtml(sb.title)}" title="Hapus">✕</button>
+      </div>` : ''}
+    </div>`;
+}
+
 function renderSongBankCardsHtml() {
   const rawQuery = APP_STATE.songBankSearch || '';
   const filtered = getFilteredSongBankMatches();
   if (!filtered.length) {
     return '<div class="col-span-full apple-card p-8 text-center text-xs opacity-70">Tidak ada lagu yang cocok dengan kata kunci pencarian (judul, artis, maupun lirik).</div>';
   }
+  if (getSongBankView() === 'list') return filtered.map(({ sb, match }) => renderSongBankListRowHtml(sb, match, rawQuery)).join('');
 
   return filtered.map(({ sb, match }) => {
     const thumb = getSongCoverUrl(sb);
@@ -11765,10 +11844,14 @@ function renderSongBankTab() {
       ${sdNoticeHtml()}
 
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button onclick="setSongBankFilter('ALL')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'ALL' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Semua (${APP_STATE.songBank.length})</button>
           <button onclick="setSongBankFilter('Lagu Cepat')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'Lagu Cepat' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Lagu Cepat</button>
           <button onclick="setSongBankFilter('Lagu Lambat')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'Lagu Lambat' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Lagu Lambat</button>
+        </div>
+        <div class="rp-seg self-start sm:self-auto shrink-0" role="group" aria-label="Tampilan Song Bank">
+          <button onclick="setSongBankView('grid')" aria-pressed="${getSongBankView() === 'grid'}"><span aria-hidden="true">▦</span> Thumbnail</button>
+          <button onclick="setSongBankView('list')" aria-pressed="${getSongBankView() === 'list'}"><span aria-hidden="true">☰</span> Daftar</button>
         </div>
         <div class="relative sm:w-80">
           <input type="text" id="songBankSearchInput" value="${escapeHtml(APP_STATE.songBankSearch || '')}" oninput="onSongBankSearchInput(this.value)" placeholder="🔍 Cari judul, penggalan lirik, artis, atau versi..." class="w-full pl-4 pr-24 py-2 rounded-full bg-white/[0.06] border border-white/15 text-xs focus:border-rpGold focus:outline-none transition" />
@@ -11776,7 +11859,7 @@ function renderSongBankTab() {
         </div>
       </div>
 
-      <div id="songBankCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div id="songBankCardsGrid" class="${songBankGridClass()}">
         ${renderSongBankCardsHtml()}
       </div>
     </div>
@@ -12624,6 +12707,17 @@ function applyCombinedTemplateToRundown(schId) {
   showToast('Template gabungan rundown liturgi diterapkan.');
 }
 
+// Tampilan Rundown: 'cards' (nyaman di HP) atau 'table' (lengkap untuk layar lebar). Disimpan per perangkat.
+function getRundownView() {
+  let v = '';
+  try { v = localStorage.getItem('RP_RD_VIEW') || ''; } catch (e) {}
+  return v === 'cards' || v === 'table' ? v : (window.innerWidth < 768 ? 'cards' : 'table');
+}
+function setRundownView(v) {
+  try { localStorage.setItem('RP_RD_VIEW', v); } catch (e) {}
+  renderCurrentView();
+}
+
 function renderRundownTab() {
   const sch = getServiceSchedules().find(s => s.id === window.__selectedRundownSchId) || getNearestSchedule();
   window.__selectedRundownSchId = sch.id;
@@ -12652,13 +12746,35 @@ function renderRundownTab() {
     </tr>
   `).join('');
 
+  const rdView = getRundownView();
+  const rdCell = v => v && v !== '-' ? v : '';
+  const cardsHtml = (rd.items || []).map((row, idx) => {
+    const facts = [['Equipment', rdCell(row.equipment)], ['Location', row.location || 'Main Hall'], ['Multimedia / Cue Teknis', rdCell(row.tech)]].filter(([, v]) => v);
+    return `
+    <div class="apple-card-soft p-3.5 space-y-2.5 border border-white/[0.08] text-xs">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-rpGold font-extrabold text-sm">${row.time || '-'}${rdCell(row.duration) ? ` <span class="font-semibold text-xs opacity-75 text-white">• ${row.duration}</span>` : ''}</div>
+          <div class="font-bold text-sm mt-0.5">${row.segment || '-'}</div>
+        </div>
+        ${editable ? `<div class="no-print flex items-center gap-1 shrink-0">
+          <button onclick="openEditRundownRowModal('${sch.id}', ${idx})" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold">Edit</button>
+          <button onclick="deleteRundownRow('${sch.id}', ${idx})" class="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[11px] font-semibold" aria-label="Hapus segmen">✕</button>
+        </div>` : ''}
+      </div>
+      ${rdCell(row.detail) ? `<div class="opacity-90 leading-relaxed">${row.detail}</div>` : ''}
+      ${rdCell(row.pic) ? `<div class="flex items-center gap-2"><span class="text-[10px] uppercase tracking-wider opacity-60 shrink-0">PIC</span>${renderRundownPicHtml(row.pic)}</div>` : ''}
+      ${facts.length ? `<dl class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-white/[0.08]">${facts.map(([k, v]) => `<div><dt class="text-[10px] uppercase tracking-wider opacity-60">${k}</dt><dd class="opacity-90">${v}</dd></div>`).join('')}</dl>` : ''}
+    </div>`;
+  }).join('');
+
   return `
     <div class="space-y-6">
       <div class="apple-card p-5 sm:p-6 space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div class="text-xs uppercase tracking-widest text-rpGold font-bold">Service Rundown • Liturgi Gabungan</div>
-            <h2 class="text-xl sm:text-2xl font-bold mt-0.5">${sch.dateLabel} • ${br ? br.shortName : sch.branchId} (${sch.time})</h2>
+            <h2 class="text-xl sm:text-2xl font-bold mt-0.5">${sch.dateLabel} • ${getBranchShortName(sch.branchId)} (${sch.time})</h2>
             <p class="text-xs opacity-75 mt-1">
               Koordinator Liturgi: <strong>${rd.coordinator}</strong> • Pembicara / Hamba Tuhan: <strong>${rd.preacher}</strong> • Topik: <strong>${rd.sermonTopic || '-'}</strong>
             </p>
@@ -12705,7 +12821,19 @@ function renderRundownTab() {
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="no-print flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs opacity-75">${(rd.items || []).length} segmen</span>
+          <div class="rp-seg" role="group" aria-label="Tampilan rundown">
+            <button onclick="setRundownView('cards')" aria-pressed="${rdView === 'cards'}"><span aria-hidden="true">📱</span> Tampilan HP</button>
+            <button onclick="setRundownView('table')" aria-pressed="${rdView === 'table'}"><span aria-hidden="true">🖥</span> Tampilan desktop</button>
+          </div>
+        </div>
+
+        <div class="rd-view-cards space-y-2.5 ${rdView === 'cards' ? '' : 'hidden'}">
+          ${cardsHtml || '<div class="apple-card-soft p-6 text-center text-xs opacity-70">Rundown belum berisi segmen.</div>'}
+        </div>
+
+        <div class="rd-view-table overflow-x-auto ${rdView === 'table' ? '' : 'hidden'}">
           <table class="w-full text-left border-collapse min-w-[920px]">
             <thead>
               <tr class="border-b border-white/15 text-[11px] uppercase tracking-wider opacity-70">
@@ -13932,7 +14060,7 @@ function getSopUnits({ fromOffset = -10, toOffset = 0 } = {}) {
       wl: pick('Worship Leader'),
       md: pick('Music Director'),
       team,
-      label: `${br ? br.shortName : u.schedules[0].branchId} • ${u.schedules.map(s => s.time).filter(Boolean).join(' & ')}`,
+      label: `${getBranchShortName(u.schedules[0].branchId)} • ${u.schedules.map(s => s.time).filter(Boolean).join(' & ')}`,
       primarySchId: u.schedules[0].id
     };
   });
@@ -14949,7 +15077,7 @@ function buildInviteWhatsAppMessage(email) {
   const branches = (m.branches && m.branches.length) 
     ? m.branches.map(b => {
         const br = (APP_STATE.branches || []).find(x => x.id === b);
-        return br ? br.shortName : b;
+        return getBranchShortName(b);
       }).join(', ')
     : 'Graha Pemulihan (Putat)';
 
