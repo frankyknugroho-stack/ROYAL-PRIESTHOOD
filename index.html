@@ -34,7 +34,7 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=7"></script>
+  <script src="assets/i18n.js?v=8"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
@@ -42,13 +42,13 @@
   <link rel="stylesheet" href="assets/performance.css?v=5" />
   <script src="assets/performance.js?v=5"></script>
   <script src="assets/events.js?v=4"></script>
-  <script src="assets/absensi.js?v=6"></script>
+  <script src="assets/absensi.js?v=7"></script>
   <script src="assets/profile.js?v=2"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
-  <script src="assets/guide.js?v=4"></script>
+  <script src="assets/guide.js?v=5"></script>
   <script src="assets/members.js?v=2"></script>
-  <script src="assets/announce.js?v=2"></script>
+  <script src="assets/announce.js?v=3"></script>
   <style>
     :root {
       --app-font-scale: 1;
@@ -448,11 +448,11 @@
     }
     /* Menu yang bisa digeser: tepi memudar + panah */
     .nav-scroll-arrow {
-      position: absolute; top: 50%; z-index: 2; width: 30px; height: 30px; margin-top: -15px;
+      position: absolute; top: 50%; z-index: 2; width: 21px; height: 21px; margin-top: -10.5px;
       display: none; align-items: center; justify-content: center; border-radius: 9999px;
       background: #E5B567; color: #090C11; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
-    .nav-scroll-arrow svg { width: 15px; height: 15px; }
+    .nav-scroll-arrow svg { width: 11px; height: 11px; }
     .more-left > [data-nav-arrow="-1"], .more-right > [data-nav-arrow="1"] { display: flex; }
     .more-right > #navScroller { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 84px), transparent calc(100% - 30px)); mask-image: linear-gradient(to right, #000 calc(100% - 84px), transparent calc(100% - 30px)); }
     .more-left > #navScroller { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 84px), transparent calc(100% - 30px)); mask-image: linear-gradient(to left, #000 calc(100% - 84px), transparent calc(100% - 30px)); }
@@ -601,7 +601,7 @@ function ensureBrandBannerSet() {
       <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
       <button data-nav="songbank" onclick="navigateTo('songbank')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SONG BANK</button>
       <button data-nav="team" onclick="navigateTo('team')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">RP TEAM</button>
-      <button data-nav="absensi" onclick="navigateTo('absensi')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">ABSENSI</button>
+      <button data-nav="absensi" onclick="navigateTo('absensi')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRESENCE TRACKING</button>
       <button data-nav="performance" onclick="navigateTo('performance')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PERFORMANCE</button>
       <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
     </div>
@@ -689,7 +689,7 @@ function ensureBrandBannerSet() {
           <span class="text-xs opacity-50">→</span>
         </button>
         <button onclick="navigateTo('absensi'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
-          <span>ABSENSI</span>
+          <span>PRESENCE TRACKING</span>
           <span class="text-xs opacity-50">→</span>
         </button>
         <button onclick="navigateTo('performance'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
@@ -4177,7 +4177,7 @@ function renderNavigationMenu() {
         <button data-nav="prayer" onclick="navigateTo('prayer')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRAYER WALL</button>
         <button data-nav="songbank" onclick="navigateTo('songbank')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SONG BANK</button>
         <button data-nav="team" onclick="navigateTo('team')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">RP TEAM</button>
-      <button data-nav="absensi" onclick="navigateTo('absensi')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">ABSENSI</button>
+      <button data-nav="absensi" onclick="navigateTo('absensi')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PRESENCE TRACKING</button>
       <button data-nav="performance" onclick="navigateTo('performance')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">PERFORMANCE</button>
         ${canSop ? `<button data-nav="sop" onclick="navigateTo('sop')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">SOP & DEADLINE</button>` : ''}
         <button data-nav="guide" onclick="navigateTo('guide')" class="nav-pill shrink-0 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold transition">APPS GUIDE</button>
@@ -4195,7 +4195,7 @@ function renderNavigationMenu() {
         <span class="text-xs opacity-50">→</span>
       </button>
       <button onclick="navigateTo('announce'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
-        <span class="inline-flex items-center gap-2">📢 PENGUMUMAN <span data-an-badge hidden class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[18px] text-center"></span></span>
+        <span class="inline-flex items-center gap-2">📢 ANNOUNCEMENT <span data-an-badge hidden class="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[18px] text-center"></span></span>
         <span class="text-xs opacity-50">→</span>
       </button>
       <button onclick="navigateTo('schedule'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
@@ -4223,7 +4223,7 @@ function renderNavigationMenu() {
         <span class="text-xs opacity-50">→</span>
       </button>
       <button onclick="navigateTo('absensi'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
-        <span>ABSENSI</span>
+        <span>PRESENCE TRACKING</span>
         <span class="text-xs opacity-50">→</span>
       </button>
       <button onclick="navigateTo('performance'); toggleMobileDrawer();" class="w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium hover:bg-white/10 flex items-center justify-between transition">
@@ -11678,8 +11678,24 @@ function getFilteredSongBankMatches() {
 
   if (hasQuery) {
     items.sort((a, b) => (b.match.score - a.match.score) || (a.idx - b.idx));
+  } else {
+    const sort = getSongBankSort();
+    const byTitle = (a, b) => String(a.sb.title || '').localeCompare(String(b.sb.title || ''), 'id', { sensitivity: 'base', numeric: true });
+    if (sort === 'az') items.sort((a, b) => byTitle(a, b) || (a.idx - b.idx));
+    else if (sort === 'popular') items.sort((a, b) => ((b.sb.usageHistory || []).length - (a.sb.usageHistory || []).length) || byTitle(a, b));
   }
   return items;
+}
+
+// Urutan Song Bank saat tidak mencari: 'new' (terbaru ditambahkan), 'az' (abjad), 'popular' (paling sering dipakai)
+function getSongBankSort() {
+  let v = '';
+  try { v = localStorage.getItem('RP_SB_SORT') || ''; } catch (e) {}
+  return ['new', 'az', 'popular'].includes(v) ? v : 'new';
+}
+function setSongBankSort(v) {
+  try { localStorage.setItem('RP_SB_SORT', v); } catch (e) {}
+  renderCurrentView();
 }
 
 function getFilteredSongBank() {
@@ -11696,7 +11712,9 @@ function setSongBankView(v) {
   try { localStorage.setItem('RP_SB_VIEW', v); } catch (e) {}
   renderCurrentView();
 }
-const songBankGridClass = () => getSongBankView() === 'list' ? 'flex flex-col gap-2' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4';
+const songBankGridClass = () => getSongBankView() === 'list' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4';
+// Judul panjang dibuat dua baris dengan huruf sedikit lebih kecil
+const songTitleClass = (title, base, small, limit) => `${String(title || '').length > limit ? small : base} leading-snug line-clamp-2`;
 
 function renderSongBankListRowHtml(sb, match, rawQuery) {
   const hist = sb.usageHistory || [], last = hist[hist.length - 1];
@@ -11704,7 +11722,7 @@ function renderSongBankListRowHtml(sb, match, rawQuery) {
   const sub = [sb.artist || 'MDC Worship', sb.key ? `Key ${sb.key}` : '', sb.language || ''].filter(Boolean).map(escapeHtml).join(' • ');
   const info = match.matchedLine
     ? `<span class="text-rpGold font-semibold">🎵</span> <span class="italic">“${renderHighlightedLyricSnippetHtml(match.matchedLine, rawQuery)}”</span>`
-    : last ? `Terakhir: <strong>${escapeHtml(last.wl || '')}</strong> • Key ${escapeHtml(last.keyUsed || '-')} • ${escapeHtml(last.date || '')}${hist.length > 1 ? ` • ${hist.length}× dipakai` : ''}` : '<span class="opacity-70">Belum pernah dipakai</span>';
+    : last ? `Terakhir: <strong>${escapeHtml(last.wl || '')}</strong> • Key ${escapeHtml(last.keyUsed || '-')} • ${escapeHtml(last.date || '')} • ${hist.length}× dipakai` : '<span class="opacity-70">Belum pernah dipakai</span>';
   return `
     <div class="apple-card-soft p-2.5 sm:p-3 flex items-center gap-3 border border-white/[0.08] hover:border-rpGold/30 transition">
       <button type="button" onclick="openSongBankLyricsModal('${id}')" class="flex items-center gap-3 min-w-0 flex-1 text-left" aria-label="Lihat lirik ${escapeHtml(sb.title)}">
@@ -11713,7 +11731,7 @@ function renderSongBankListRowHtml(sb, match, rawQuery) {
           <span class="absolute bottom-0 inset-x-0 text-center text-[8px] font-extrabold uppercase ${sb.tempoCategory === 'Lagu Cepat' ? 'bg-amber-400 text-black' : 'bg-sky-400 text-black'}">${sb.tempoCategory === 'Lagu Cepat' ? 'Cepat' : 'Lambat'}</span>
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block font-bold text-sm truncate">${escapeHtml(sb.title)}</span>
+          <span class="font-bold ${songTitleClass(sb.title, 'text-sm', 'text-[12.5px]', 28)}" title="${escapeHtml(sb.title)}">${escapeHtml(sb.title)}</span>
           <span class="block text-[11px] opacity-75 truncate">${sub}</span>
           <span class="block text-[11px] opacity-80 truncate">${info}</span>
         </span>
@@ -11784,7 +11802,7 @@ function renderSongBankCardsHtml() {
           </div>
 
           <div>
-            <h3 class="text-base font-bold leading-snug">${escapeHtml(sb.title)}</h3>
+            <h3 class="font-bold ${songTitleClass(sb.title, 'text-base', 'text-sm', 32)}" title="${escapeHtml(sb.title)}">${escapeHtml(sb.title)}</h3>
             <div class="text-xs opacity-70">${escapeHtml(sb.artist || 'MDC Worship')}${sb.album ? ` • ${escapeHtml(sb.album)}` : ''}</div>
             <div class="flex flex-wrap items-center gap-1.5 mt-1">
               ${sb.language ? `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-semibold">${escapeHtml(sb.language)}</span>` : ''}
@@ -11843,7 +11861,7 @@ function renderSongBankTab() {
       </div>
       ${sdNoticeHtml()}
 
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div class="flex flex-col lg:flex-row lg:flex-wrap items-stretch lg:items-center gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <button onclick="setSongBankFilter('ALL')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'ALL' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Semua (${APP_STATE.songBank.length})</button>
           <button onclick="setSongBankFilter('Lagu Cepat')" class="px-4 py-2 rounded-full text-xs font-bold transition ${filter === 'Lagu Cepat' ? 'bg-rpGold text-[#090C11]' : 'bg-white/[0.06] hover:bg-white/10'}">Lagu Cepat</button>
@@ -11851,9 +11869,14 @@ function renderSongBankTab() {
         </div>
         <div class="rp-seg self-start sm:self-auto shrink-0" role="group" aria-label="Tampilan Song Bank">
           <button onclick="setSongBankView('grid')" aria-pressed="${getSongBankView() === 'grid'}"><span aria-hidden="true">▦</span> Thumbnail</button>
-          <button onclick="setSongBankView('list')" aria-pressed="${getSongBankView() === 'list'}"><span aria-hidden="true">☰</span> Daftar</button>
+          <button onclick="setSongBankView('list')" aria-pressed="${getSongBankView() === 'list'}"><span aria-hidden="true">☰</span> List</button>
         </div>
-        <div class="relative sm:w-80">
+        <div class="rp-seg self-start lg:self-auto shrink-0" role="group" aria-label="Urutkan lagu" title="Urutkan lagu. Saat mencari, yang paling cocok tampil di atas.">
+          <button onclick="setSongBankSort('new')" aria-pressed="${getSongBankSort() === 'new'}">Newest</button>
+          <button onclick="setSongBankSort('az')" aria-pressed="${getSongBankSort() === 'az'}">Alphabetical</button>
+          <button onclick="setSongBankSort('popular')" aria-pressed="${getSongBankSort() === 'popular'}">Popularity</button>
+        </div>
+        <div class="relative lg:w-80 lg:ml-auto">
           <input type="text" id="songBankSearchInput" value="${escapeHtml(APP_STATE.songBankSearch || '')}" oninput="onSongBankSearchInput(this.value)" placeholder="🔍 Cari judul, penggalan lirik, artis, atau versi..." class="w-full pl-4 pr-24 py-2 rounded-full bg-white/[0.06] border border-white/15 text-xs focus:border-rpGold focus:outline-none transition" />
           <span id="songBankSearchStatus" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-rpGold pointer-events-none">${normalizeSongSearchText(APP_STATE.songBankSearch || '') ? `${getFilteredSongBankMatches().length} lagu cocok` : ''}</span>
         </div>
