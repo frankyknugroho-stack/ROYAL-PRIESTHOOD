@@ -2755,5 +2755,22 @@ window.RP_EN = {
   "Notifikasi sedang Anda matikan di perangkat ini.": "You've turned notifications off on this device.",
   "Izin sudah diberikan, tetapi perangkat belum terdaftar. Tekan tombol di bawah.": "Permission is granted, but this device isn't registered yet. Press the button below.",
   "Izin sudah diberikan, tetapi perangkat belum terdaftar. {*} Tekan tombol di bawah.": "Permission is granted, but this device isn't registered yet. {} Press the button below.",
-  "Pendaftaran perangkat gagal.": "Device registration failed."
+  "Pendaftaran perangkat gagal.": "Device registration failed.",
+  "🙈 Browser menyembunyikan jendela izin": "🙈 The browser is hiding the permission window",
+  "Jendela izin sudah beberapa kali ditutup, jadi browser berhenti menampilkannya. Izinkan secara manual sekali saja:": "The permission window was closed a few times, so the browser stopped showing it. Allow it manually, just once:",
+  "(gembok atau ikon pengaturan), di sebelah kiri": "(a lock or settings icon), to the left of",
+  ". Bila tidak ada, klik": ". If it isn't there, click",
+  "lalu ubah": "then change",
+  "Kembali ke halaman ini. Notifikasi langsung aktif.": "Come back to this page. Notifications turn on right away.",
+  "Masih belum bisa? Salin": "Still not working? Copy",
+  "ke kolom alamat, lalu pada": "into the address bar, then under",
+  "Diizinkan": "Allowed",
+  "Allowed": "Allowed",
+  "tambahkan": "add",
+  "⚠️ Catatan: Opera di komputer sering gagal mengirim notifikasi walaupun izinnya sudah diberikan (gangguan dari Opera). Paling andal: aktifkan di": "⚠️ Note: Opera on computers often fails to deliver notifications even after permission is given (an Opera issue). Most reliable: turn them on on your",
+  ", atau buka RP HUB di": ", or open RP HUB in",
+  "Chrome": "Chrome",
+  "Edge": "Edge",
+  "Notifikasi belum diizinkan. Ikuti langkah di layar, lalu cek lagi.": "Notifications aren't allowed yet. Follow the steps on screen, then check again.",
+  "Diizinkan (Allowed)": "Allowed"
 };
