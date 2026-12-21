@@ -72,7 +72,7 @@ function anMarkRead(ids, silent) {
   try { localStorage.setItem(anLocalKey(), JSON.stringify([...local].slice(-300))); } catch {}
   anCall({ op: 'read', ids }).then(j => { anApply(j); if (APP_STATE.activeTab === 'announce') renderCurrentView(); }).catch(() => {});
   anUpdateBadge();
-  if (!silent) { document.getElementById('anNotice')?.remove(); renderCurrentView(); }
+  if (!silent) { document.getElementById('anPopup')?.remove(); renderCurrentView(); }
 }
 
 function anUpdateBadge() {
@@ -152,15 +152,15 @@ function anOpen(id) {
   setTimeout(() => document.getElementById(`an-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
 }
 
-// Kotak pengumuman di MY DASHBOARD: yang belum dibaca dan yang disematkan
+// MY DASHBOARD hanya menampilkan pengumuman yang disematkan RPM; yang baru disapa lewat pop-up
 function anDashboardHtml() {
-  const unread = anUnread(), me = pfMe();
-  const pinned = anState().items.filter(x => x.pinned && anActive(x) && anForMember(x, me) && !unread.includes(x));
-  const list = [...unread, ...pinned].slice(0, 3);
+  const me = pfMe();
+  const list = anState().items.filter(x => x.pinned && anActive(x) && anForMember(x, me))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 3);
   if (!list.length) return '';
   return `<section class="space-y-3">
     <div class="flex items-center justify-between gap-2">
-      <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">📢 Pengumuman${unread.length ? ` <span class="text-sm font-bold text-rpGold">(${unread.length} baru)</span>` : ''}</h3>
+      <h3 class="text-lg sm:text-xl font-extrabold tracking-tight">📌 Pengumuman</h3>
       <button onclick="navigateTo('announce')" class="text-xs text-rpGold font-bold hover:underline">Lihat semua &rarr;</button>
     </div>
     <div class="grid grid-cols-1 ${list.length > 1 ? 'lg:grid-cols-2' : ''} gap-3">${list.map(x => anCardHtml(x, true)).join('')}</div>
@@ -324,24 +324,63 @@ function anOpenReads(id) {
   </div>`);
 }
 
-// ---- Kartu pemberitahuan saat masuk aplikasi ----
+// ---- Pop-up di tengah layar saat masuk aplikasi: satu pengumuman yang belum dibaca per tampilan ----
+function anPopupHtml(list, idx) {
+  const it = list[idx], id = escapeJsArg(it.id);
+  return `<div id="anPopup" data-ids="${escapeHtml(list.map(x => x.id).join(','))}" data-idx="${idx}" class="no-print fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onclick="if(event.target===this)anPopupLater()">
+    <div role="dialog" aria-modal="true" aria-labelledby="anPopupTitle" class="apple-card w-full max-w-lg max-h-[88vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl border ${it.important ? 'border-rose-400/60' : 'border-rpGold/50'}">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-11 h-11 rounded-full bg-rpGold/15 border border-rpGold/40 flex items-center justify-center text-xl" aria-hidden="true">📢</span>
+          <div>
+            <div class="text-[11px] uppercase tracking-widest font-bold text-rpGold">Pengumuman baru${list.length > 1 ? ` <span class="opacity-80">${idx + 1}/${list.length}</span>` : ''}</div>
+            <div class="text-[11px] opacity-70">${anDate(it.createdAt)}${it.createdByName ? ` • <span data-no-i18n>${escapeHtml(it.createdByName)}</span>` : ''}</div>
+          </div>
+        </div>
+        <button onclick="anPopupLater()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 shrink-0 text-sm font-bold">✕</button>
+      </div>
+      ${it.important ? '<span class="inline-block px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200 text-[10px] font-extrabold">PENTING</span>' : ''}
+      <h2 id="anPopupTitle" class="text-xl sm:text-2xl font-extrabold leading-snug" data-no-i18n>${escapeHtml(it.title)}</h2>
+      ${it.imageUrl ? `<img src="${escapeHtml(it.imageUrl)}" alt="" class="w-full max-h-[300px] object-contain rounded-2xl bg-black/30 border border-white/10">` : ''}
+      <div data-no-i18n class="text-sm whitespace-pre-line leading-relaxed" style="overflow-wrap:anywhere">${evRichText(it.body)}</div>
+      <div class="text-[11px] opacity-75">Untuk: <span class="font-semibold">${escapeHtml(anAudienceLabel(it))}</span></div>
+      <div class="flex flex-col-reverse sm:flex-row gap-2 pt-1">
+        <button onclick="anPopupLater()" class="${AN_BTN} py-2.5 bg-white/10 hover:bg-white/20 sm:flex-1">Nanti saja</button>
+        <button id="anPopupOk" onclick="anPopupRead('${id}')" class="gold-pill-btn ${AN_BTN} py-2.5 sm:flex-1">${idx + 1 < list.length ? '✓ Sudah dibaca, berikutnya' : '✓ Sudah saya baca'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function anShowPopup(list, idx) {
+  document.getElementById('anPopup')?.remove();
+  document.body.insertAdjacentHTML('beforeend', anPopupHtml(list, idx));
+  if (typeof i18nApply === 'function') i18nApply();
+  document.getElementById('anPopupOk')?.focus();
+}
+// "Nanti saja": tidak muncul lagi selama aplikasi masih terbuka; muncul lagi saat masuk berikutnya
+function anPopupLater() {
+  const box = document.getElementById('anPopup');
+  if (!box) return;
+  window.__anNoticeLater = box.dataset.ids;
+  box.remove();
+}
+function anPopupRead(id) {
+  const box = document.getElementById('anPopup');
+  const ids = (box?.dataset.ids || '').split(',').filter(Boolean), idx = Number(box?.dataset.idx || 0);
+  anMarkRead([id], true);
+  const list = ids.slice(idx + 1).map(anFind).filter(Boolean);
+  if (list.length) anShowPopup(ids.map(anFind).filter(Boolean), idx + 1);
+  else { box?.remove(); showToast('Terima kasih, pengumuman sudah ditandai dibaca.'); if (['weekly', 'announce'].includes(APP_STATE.activeTab)) renderCurrentView(); }
+}
 function anCheckNotice() {
   const modalOpen = !document.getElementById('appModal')?.classList.contains('hidden');
-  if (!window.__hasLoadedCloudData || modalOpen || document.getElementById('anNotice') || document.getElementById('evNotice') || APP_STATE.activeTab === 'announce') return;
-  const list = anUnread(), ids = list.map(x => x.id).join(',');
-  if (!list.length || window.__anNoticeLater === ids) return;
-  const important = list.some(x => x.important);
-  document.body.insertAdjacentHTML('beforeend', `<div id="anNotice" data-ids="${escapeHtml(ids)}" role="status" class="no-print fixed left-3 right-3 sm:left-5 sm:right-auto bottom-5 z-[45] sm:w-[380px] apple-card p-4 shadow-2xl border ${important ? 'border-rose-400/60' : 'border-rpGold/50'} space-y-3">
-    <div class="flex items-start gap-3">
-      <span class="text-2xl" aria-hidden="true">📢</span>
-      <div class="min-w-0 flex-1"><div class="font-bold">Pengumuman baru (${list.length})</div>
-        <ul class="text-sm mt-1 space-y-1">${list.slice(0, 3).map(x => `<li class="truncate">${x.important ? '<span class="text-rose-300 font-bold">Penting:</span> ' : ''}<b data-no-i18n>${escapeHtml(x.title)}</b></li>`).join('')}</ul>
-        ${list.length > 3 ? `<div class="text-xs opacity-75 mt-1">dan ${list.length - 3} lainnya</div>` : ''}</div>
-      <button onclick="window.__anNoticeLater=document.getElementById('anNotice').dataset.ids;document.getElementById('anNotice').remove()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 shrink-0 text-sm font-bold">✕</button>
-    </div>
-    <button onclick="document.getElementById('anNotice').remove();anOpen('${escapeJsArg(list[0].id)}')" class="gold-pill-btn w-full px-4 py-2.5 rounded-full text-xs font-bold">Baca pengumuman</button>
-  </div>`);
+  if (!window.__hasLoadedCloudData || modalOpen || document.getElementById('anPopup') || APP_STATE.activeTab === 'announce') return;
+  const list = anUnread().sort((a, b) => (Number(!!b.important) - Number(!!a.important)) || String(b.createdAt).localeCompare(String(a.createdAt)));
+  if (!list.length || window.__anNoticeLater === list.map(x => x.id).join(',')) return;
+  document.getElementById('evNotice')?.remove();
+  anShowPopup(list, 0);
 }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('anPopup')) anPopupLater(); });
 
 setTimeout(() => anLoad(true), 1500);
 setInterval(() => { anLoad(); anUpdateBadge(); anCheckNotice(); }, 3000);
