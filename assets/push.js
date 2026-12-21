@@ -2,6 +2,10 @@
 // Berlaku per perangkat. Di iPhone/iPad hanya bisa setelah aplikasi dipasang ke Layar Utama (iOS 16.4 ke atas).
 const PUSH_LATER_KEY = 'RP_PUSH_LATER_AT';
 const PUSH_SYNC_KEY = 'RP_PUSH_SYNC';
+// Ditandai saat pengguna sengaja mematikan notifikasi di perangkat ini, supaya tidak dinyalakan ulang otomatis
+const PUSH_OFF_KEY = 'RP_PUSH_OFF';
+const pushIsOff = () => { try { return localStorage.getItem(PUSH_OFF_KEY) === '1'; } catch { return false; } };
+const pushSetOff = on => { try { on ? localStorage.setItem(PUSH_OFF_KEY, '1') : localStorage.removeItem(PUSH_OFF_KEY); } catch {} };
 
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const pushNeedsInstall = () => pwaIsIos() && !pwaStandalone();
@@ -18,10 +22,10 @@ async function pushCurrent() {
   try { const reg = await navigator.serviceWorker?.getRegistration('/'); return reg ? await reg.pushManager.getSubscription() : null; } catch { return null; }
 }
 
-async function pushCall(body) {
+async function pushCall(body, query = '') {
   let r, j;
   try {
-    r = await fetch('/api/push', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ as: pushEmail(), ...body }) } : {});
+    r = await fetch('/api/push' + query, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ as: pushEmail(), ...body }) } : {});
     j = await r.json();
   } catch { throw Object.assign(new Error('Koneksi terputus. Coba lagi.'), { code: 'NET' }); }
   if (!j?.success) throw Object.assign(new Error(j?.message || 'Notifikasi sedang tidak bisa diatur. Coba lagi.'), { code: j?.code || 'SERVER' });
@@ -66,6 +70,7 @@ async function pushEnable() {
   if (pushNeedsInstall()) { closeModal(); return pwaOpenGuide(); }
   if (!pushSupported()) return showToast('Browser ini belum mendukung notifikasi. Pakai Chrome, Edge, atau Safari terbaru.');
   if (window.__pushSubscribing) return;
+  pushSetOff(false);
   pushBusy(true);
   // Izin harus diminta langsung dari ketukan, sebelum menunggu apa pun.
   // Sebagian browser tidak pernah menjawab bila jendela izinnya disembunyikan, jadi dibatasi 20 detik.
@@ -82,9 +87,10 @@ async function pushEnable() {
 }
 
 // Izin sudah diberikan: daftarkan perangkat ini (tidak perlu ketukan, jadi bisa berjalan otomatis)
-async function pushSubscribeGranted() {
+async function pushSubscribeGranted(auto) {
   if (window.__pushSubscribing) return;
   window.__pushSubscribing = true;
+  window.__pushAutoErr = '';
   try {
     const { publicKey } = await pushCall();
     const reg = await pushReg();
@@ -94,16 +100,18 @@ async function pushSubscribeGranted() {
     sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(publicKey) });
     try { await pushRegister(sub); }
     catch (err) {
-      if (err.code !== 'LOGIN' || typeof abConfirm !== 'function' || !(await abConfirm())) throw err;
+      if (err.code !== 'LOGIN' || auto || typeof abConfirm !== 'function' || !(await abConfirm())) throw err;
       await pushRegister(sub);
     }
     document.getElementById('pushNotice')?.remove();
     pushSetFail(null);
+    pushSetOff(false);
     showToast('Notifikasi aktif di perangkat ini.');
   } catch (err) {
     // Layanan push browser menolak (mis. Opera komputer): jelaskan dan tawarkan jalan lain
     const browserFault = (err instanceof DOMException || typeof err.code !== 'string') && /push service|Registration failed|AbortError|NotAllowedError|InvalidStateError/i.test(`${err.name} ${err.message}`);
-    if (browserFault) { pushSetFail('service'); pushShowResult(); }
+    if (browserFault) { pushSetFail('service'); if (!auto) pushShowResult(); }
+    else if (auto) window.__pushAutoErr = err.message || 'Pendaftaran perangkat gagal.';
     else showToast(err.message || 'Notifikasi belum bisa diaktifkan. Coba lagi.');
   } finally {
     pushBusy(false);
@@ -117,6 +125,7 @@ async function pushDisable() {
   try {
     if (sub) { const endpoint = sub.endpoint; await sub.unsubscribe(); await pushCall({ op: 'unsubscribe', endpoint }).catch(() => {}); }
     try { localStorage.removeItem(PUSH_SYNC_KEY); } catch {}
+    pushSetOff(true);
     showToast('Notifikasi dimatikan di perangkat ini.');
   } finally { pushRenderSettings(); }
 }
@@ -166,11 +175,34 @@ async function pushRenderSettings() {
   } else if (pushFailInfo()?.kind === 'service' && !(await pushCurrent())) {
     html = pushServiceHtml(BTN);
   } else {
-    const sub = pushPermission() === 'granted' ? await pushCurrent() : null;
+    const perm = pushPermission();
+    let sub = perm === 'granted' ? await pushCurrent() : null;
+    // Izin sudah diberikan tetapi perangkat belum terdaftar: daftarkan otomatis (kecuali sengaja dimatikan)
+    if (perm === 'granted' && !sub && !pushIsOff() && !window.__pushSubscribing && !window.__pushAutoTried) {
+      window.__pushAutoTried = true;
+      box.innerHTML = note('bg-white/[0.06] border border-white/10', '⏳ Izin sudah diberikan. Mendaftarkan perangkat ini…');
+      return pushSubscribeGranted(true);
+    }
+    // Sudah berlangganan di HP: pastikan server juga mengenal perangkat ini
+    let onServer = null;
+    if (sub) {
+      try { const j = await pushCall(null, `?endpoint=${encodeURIComponent(sub.endpoint)}`); onServer = j.email ? !!j.subscribed : null; } catch { onServer = null; }
+      if (onServer === false) { try { await pushRegister(sub); onServer = true; } catch { onServer = false; } }
+    }
+    const row = (ok, label, value) => `<li class="flex items-center justify-between gap-3 py-1.5"><span>${label}</span><span class="font-bold ${ok === true ? 'text-emerald-300' : ok === false ? 'text-rose-300' : 'opacity-70'}">${value}</span></li>`;
+    const checklist = `<ul class="p-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs divide-y divide-white/10">
+        ${row(perm === 'granted', 'Izin notifikasi di perangkat', perm === 'granted' ? '✓ Diizinkan' : 'Belum diizinkan')}
+        ${row(!!sub && onServer !== false, 'Perangkat terdaftar', sub ? (onServer === false ? '✕ Gagal terhubung' : '✓ Terdaftar') : 'Belum')}
+      </ul>`;
     html = sub
       ? note('bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-semibold', '✓ Notifikasi aktif di perangkat ini.')
+        + checklist
+        + '<p class="text-xs opacity-75">Ingin memastikan? Tekan <b>Kirim notifikasi uji</b>. Bila dalam 1 menit tidak muncul di HP, periksa juga mode Jangan Ganggu dan penghemat baterai.</p>'
         + `<div class="flex flex-wrap gap-2"><button id="pushTestBtn" onclick="pushTest()" class="gold-pill-btn ${BTN}">Kirim notifikasi uji</button><button onclick="pushDisable()" class="${BTN} bg-white/10 hover:bg-white/20">Matikan di perangkat ini</button></div>`
-      : note('bg-white/[0.06] border border-white/10', 'Notifikasi belum aktif di perangkat ini.')
+      : note('bg-white/[0.06] border border-white/10', perm === 'granted'
+          ? (pushIsOff() ? 'Notifikasi sedang Anda matikan di perangkat ini.' : `Izin sudah diberikan, tetapi perangkat belum terdaftar.${window.__pushAutoErr ? ' ' + escapeHtml(window.__pushAutoErr) : ''} Tekan tombol di bawah.`)
+          : 'Notifikasi belum aktif di perangkat ini.')
+        + (perm === 'granted' ? checklist : '')
         + `<button id="pushOnBtn" data-push-on onclick="pushEnable()" class="gold-pill-btn w-full ${BTN}">🔔 Aktifkan notifikasi</button>`;
   }
   if (document.getElementById('pushStatus') === box) box.innerHTML = html;
@@ -249,9 +281,9 @@ async function pushCopyLink() {
 }
 async function pushRecheck(manual) {
   const perm = pushPermission();
-  // Aktif otomatis hanya bila sebelumnya diblokir; yang sengaja dimatikan tetap mati
-  if (perm === 'granted' && (manual || window.__pushShownPerm === 'denied')) {
-    if (!(await pushCurrent())) return pushSubscribeGranted();
+  // Izin diberikan (mis. dari pengaturan HP): aktif otomatis, kecuali yang sengaja dimatikan
+  if (perm === 'granted' && (manual || !pushIsOff())) {
+    if (!(await pushCurrent())) { if (!manual && window.__pushSubscribing) return; return pushSubscribeGranted(!manual); }
     return pushRenderSettings();
   }
   if (perm === window.__pushShownPerm && !manual) return;
@@ -303,7 +335,12 @@ async function pushSyncQuiet() {
   try { mark = localStorage.getItem(PUSH_SYNC_KEY) || ''; } catch {}
   if (mark === `${pushEmail()}|${isoDate(new Date())}`) return;
   window.__pushSyncing = true;
-  try { const sub = await pushCurrent(); if (sub) await pushRegister(sub); } catch {} finally { window.__pushSyncing = false; }
+  try {
+    const sub = await pushCurrent();
+    if (sub) await pushRegister(sub);
+    // Izin diberikan dari pengaturan HP tetapi belum terdaftar: daftarkan sendiri
+    else if (!pushIsOff() && !pushFailInfo() && !window.__pushQuietTried) { window.__pushQuietTried = true; window.__pushSyncing = false; return pushSubscribeGranted(true); }
+  } catch {} finally { window.__pushSyncing = false; }
 }
 
 // ---- Membuka bagian yang dituju notifikasi (?open=announce | weekly | schedule&date=YYYY-MM-DD) ----
