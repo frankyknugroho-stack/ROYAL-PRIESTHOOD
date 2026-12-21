@@ -2,6 +2,14 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.1.1', stage: 'release', date: '2026-12-21', title: ['Bagikan gambar tanpa dobel', 'Share images without duplicates'],
+    items: [
+      ['n', 'Pratinjau gambar (Ayat hari ini & RP Wrapped) dengan tombol Salin gambar, Bagikan, dan Unduh', 'Image preview (Verse of the day & RP Wrapped) with Copy image, Share and Download buttons'],
+      ['f', 'Gambar tidak lagi terkirim dua kali saat disalin lalu ditempel di WhatsApp', 'Images are no longer sent twice when copied and pasted into WhatsApp'],
+      ['u', 'MY DASHBOARD: Jadwal Tugas Anda tampil langsung setelah sapaan, sebelum pengumuman', 'MY DASHBOARD: Your duties now come right after the greeting, before announcements']
+    ]
+  },
+  {
     v: '1.1.0', stage: 'release', date: '2026-12-21', title: ['Profil lengkap & rekaman latihan', 'Full profiles & rehearsal recordings'],
     items: [
       ['n', 'Profil anggota dengan tab Profil, Papan, Kudos, dan Badge', 'Member profiles with Profile, Board, Kudos and Badge tabs'],

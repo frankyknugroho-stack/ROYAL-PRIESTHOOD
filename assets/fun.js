@@ -38,17 +38,59 @@ function rpCelebrate(emoji) {
 }
 
 // ----- Bagikan gambar (canvas → file) -----
-async function funShareCanvas(canvas, fileName, text) {
+// Gambar yang sudah jadi tampil di pratinjau dengan pilihan Salin / Bagikan / Unduh.
+// Salin hanya menaruh SATU gambar PNG di clipboard (menu "Copy" bawaan HP/Mac bisa menaruh dua salinan
+// sehingga WhatsApp mengirim gambar dobel). Bagikan hanya mengirim file, tanpa teks tambahan.
+async function funShareCanvas(canvas, fileName) {
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
   if (!blob) return showToast('Gambar belum bisa dibuat.');
-  const file = new File([blob], fileName, { type: 'image/png' });
-  try {
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
-  } catch (e) { if (e?.name === 'AbortError') return; }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: fileName });
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  showToast('Gambar tersimpan. Bagikan dari galeri atau folder unduhan.');
+  funShareSheet(blob, fileName);
+}
+function funShareSheetClose() {
+  const el = document.getElementById('funSheet');
+  if (!el) return;
+  URL.revokeObjectURL(el.dataset.url);
+  el.remove();
+  document.removeEventListener('keydown', funShareSheetKey);
+}
+function funShareSheetKey(e) { if (e.key === 'Escape') funShareSheetClose(); }
+function funShareSheet(blob, fileName) {
+  funShareSheetClose();
+  const url = URL.createObjectURL(blob), file = new File([blob], fileName, { type: 'image/png' });
+  const canCopy = !!(navigator.clipboard?.write && window.ClipboardItem);
+  let canShare = false;
+  try { canShare = !!navigator.canShare?.({ files: [file] }); } catch {}
+  const el = document.createElement('div');
+  el.id = 'funSheet'; el.className = 'fun-sheet'; el.dataset.url = url;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Bagikan gambar');
+  el.innerHTML = `<div class="fun-sheet-card">
+    <img src="${url}" alt="Pratinjau gambar" class="fun-sheet-img" />
+    <p class="text-xs opacity-75 text-center">Salin lalu tempel sekali di WhatsApp, atau bagikan langsung.</p>
+    <div class="grid gap-2 ${canCopy && canShare ? 'grid-cols-3' : canCopy || canShare ? 'grid-cols-2' : 'grid-cols-1'}">
+      ${canCopy ? '<button data-act="copy" class="gold-pill-btn px-2 py-2.5 rounded-full text-xs font-bold whitespace-nowrap">📋 Salin gambar</button>' : ''}
+      ${canShare ? '<button data-act="share" class="px-2 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold whitespace-nowrap">📤 Bagikan</button>' : ''}
+      <button data-act="save" class="px-2 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold whitespace-nowrap">⬇ Unduh</button>
+    </div>
+    <button data-act="close" class="w-full px-3 py-2 rounded-full text-xs font-semibold opacity-80 hover:opacity-100">Tutup</button>
+  </div>`;
+  el.addEventListener('click', async e => {
+    if (e.target === el) return funShareSheetClose();
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'close') return funShareSheetClose();
+    if (act === 'copy') {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); showToast('Gambar tersalin. Tempel (paste) sekali di WhatsApp.'); funShareSheetClose(); }
+      catch { showToast('Gambar belum bisa disalin. Pakai Bagikan atau Unduh.'); }
+    } else if (act === 'share') {
+      try { await navigator.share({ files: [file] }); funShareSheetClose(); } catch (err) { if (err?.name !== 'AbortError') showToast('Belum bisa membagikan. Pakai Unduh.'); }
+    } else if (act === 'save') {
+      const a = Object.assign(document.createElement('a'), { href: url, download: fileName });
+      document.body.appendChild(a); a.click(); a.remove();
+      showToast('Gambar tersimpan. Bagikan dari galeri atau folder unduhan.');
+    }
+  });
+  document.body.appendChild(el);
+  document.addEventListener('keydown', funShareSheetKey);
+  el.querySelector('[data-act]')?.focus();
 }
 function funWrap(ctx, text, maxW) {
   const lines = [];
@@ -316,7 +358,7 @@ async function funShareVerseImage() {
   ctx.fillStyle = funGold(ctx, 0, 1); ctx.fillRect(W / 2 - 60, H - 250, 120, 4);
   ctx.save(); ctx.font = `800 50px ${FUN_FONT}`; ctx.fillStyle = funGold(ctx, H - 220, H - 170); ctx.textAlign = 'center'; ctx.fillText(`${funIsEn() ? label.replace(/^1 Petrus/, '1 Peter') : label}`, W / 2, H - 172); ctx.restore();
   funText(ctx, 'Terjemahan Baru (TB) • ROYAL PRIESTHOOD Digital HUB', W / 2, H - 112, '600 24px', 'rgba(255,255,255,.55)', 'center');
-  funShareCanvas(cv, `ayat-${isoDate(new Date())}.png`, `📖 ${label}`);
+  funShareCanvas(cv, `ayat-${isoDate(new Date())}.png`);
 }
 
 // ----- RP Wrapped -----
@@ -436,7 +478,7 @@ async function funShareWrapped() {
       funText(ctx, l, sx + sw / 2, y + 118, '600 24px', 'rgba(255,255,255,.75)', 'center');
     });
     funText(ctx, `ROYAL PRIESTHOOD Digital HUB • ${funL('1 Petrus 2:9', '1 Peter 2:9')}`, W / 2, H - 92, '600 26px', 'rgba(255,255,255,.55)', 'center');
-    await funShareCanvas(cv, `rp-wrapped-${w.year}.png`, `🎁 RP Wrapped ${w.year}`);
+    await funShareCanvas(cv, `rp-wrapped-${w.year}.png`);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
   }

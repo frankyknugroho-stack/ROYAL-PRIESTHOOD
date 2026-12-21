@@ -3119,4 +3119,13 @@ window.RP_EN = {
   "Item sudah dihapus.": "This item was already deleted.",
   "Hanya pengirim, penerima, atau RPM yang bisa menghapus.": "Only the sender, the recipient or RPM can delete this.",
   "💌 {} ucapan": "💌 {} wishes",
+  "Bagikan gambar": "Share image",
+  "Pratinjau gambar": "Image preview",
+  "Salin lalu tempel sekali di WhatsApp, atau bagikan langsung.": "Copy and paste once into WhatsApp, or share directly.",
+  "📋 Salin gambar": "📋 Copy image",
+  "📤 Bagikan": "📤 Share",
+  "⬇ Unduh": "⬇ Download",
+  "Gambar tersalin. Tempel (paste) sekali di WhatsApp.": "Image copied. Paste it once into WhatsApp.",
+  "Gambar belum bisa disalin. Pakai Bagikan atau Unduh.": "The image couldn't be copied. Use Share or Download.",
+  "Belum bisa membagikan. Pakai Unduh.": "Couldn't share. Use Download.",
 };
