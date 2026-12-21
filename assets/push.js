@@ -42,7 +42,14 @@ async function pushEnable() {
   if (!pushSupported()) return showToast('Browser ini belum mendukung notifikasi. Pakai Chrome, Edge, atau Safari terbaru.');
   // Izin harus diminta langsung dari ketukan, sebelum menunggu apa pun
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') { pushRenderSettings(); return showToast(perm === 'denied' ? 'Notifikasi diblokir. Izinkan lewat pengaturan browser atau HP, lalu coba lagi.' : 'Notifikasi belum diizinkan.'); }
+  if (perm !== 'granted') { pushRenderSettings(); return showToast(perm === 'denied' ? 'Notifikasi diblokir. Ikuti langkah di layar untuk mengizinkannya.' : 'Notifikasi belum diizinkan.'); }
+  return pushSubscribeGranted();
+}
+
+// Izin sudah diberikan: daftarkan perangkat ini (tidak perlu ketukan, jadi bisa berjalan otomatis)
+async function pushSubscribeGranted() {
+  if (window.__pushSubscribing) return;
+  window.__pushSubscribing = true;
   const btn = document.getElementById('pushOnBtn');
   if (btn) btn.disabled = true;
   try {
@@ -62,6 +69,7 @@ async function pushEnable() {
   } catch (err) {
     showToast(err.message || 'Notifikasi belum bisa diaktifkan. Coba lagi.');
   } finally {
+    window.__pushSubscribing = false;
     pushRenderSettings();
   }
 }
@@ -104,6 +112,7 @@ function pushOpenSettings() {
 async function pushRenderSettings() {
   const box = document.getElementById('pushStatus');
   if (!box) return;
+  window.__pushShownPerm = pushPermission();
   const BTN = 'px-4 py-2.5 rounded-full text-xs font-bold';
   const note = (cls, text) => `<div class="p-3 rounded-xl ${cls}">${text}</div>`;
   let html;
@@ -113,7 +122,7 @@ async function pushRenderSettings() {
   } else if (!pushSupported()) {
     html = note('bg-white/[0.06] border border-white/10', 'Browser ini belum mendukung notifikasi. Pakai Chrome, Edge, atau Safari terbaru.');
   } else if (pushPermission() === 'denied') {
-    html = note('bg-rose-500/15 border border-rose-400/30 text-rose-100', 'Notifikasi diblokir untuk aplikasi ini. Buka pengaturan browser atau HP, izinkan notifikasi untuk RP HUB, lalu kembali ke sini.');
+    html = pushBlockedHtml(BTN);
   } else {
     const sub = pushPermission() === 'granted' ? await pushCurrent() : null;
     html = sub
@@ -124,6 +133,59 @@ async function pushRenderSettings() {
   }
   if (document.getElementById('pushStatus') === box) box.innerHTML = html;
 }
+
+// Halaman pengaturan HP tidak bisa dibuka langsung dari aplikasi web, jadi langkahnya ditunjukkan sesuai perangkat.
+// Begitu izin dinyalakan dan pengguna kembali ke aplikasi, notifikasi aktif sendiri (pushWatchPermission).
+function pushBlockedSteps() {
+  const host = location.host, ua = navigator.userAgent || '';
+  const b = t => `<b>${t}</b>`;
+  if (pwaIsIos()) return { title: 'iPhone / iPad', steps: [
+    `Buka aplikasi ${b('Pengaturan')} (Settings) di iPhone.`,
+    `Ketuk ${b('Notifikasi')}, lalu cari dan ketuk ${b('RP HUB')}.`,
+    `Nyalakan ${b('Izinkan Notifikasi')}.`,
+    'Kembali ke RP HUB. Notifikasi langsung aktif.'] };
+  if (pwaIsAndroid() && pwaStandalone()) return { title: 'Android (aplikasi terpasang)', steps: [
+    `Tekan lama ikon ${b('RP HUB')} di layar HP, lalu ketuk ${b('ⓘ Info aplikasi')}.`,
+    `Ketuk ${b('Notifikasi')}, lalu nyalakan ${b('Izinkan notifikasi')}.`,
+    'Kembali ke RP HUB. Notifikasi langsung aktif.'], extra:
+    `Masih diblokir? Buka ${b('Chrome')} → ${b('⋮')} → ${b('Setelan')} → ${b('Setelan situs')} → ${b('Notifikasi')}, cari ${b(host)}, lalu pilih ${b('Izinkan')}.` };
+  if (pwaIsAndroid()) return { title: /SamsungBrowser/i.test(ua) ? 'Samsung Internet' : 'Android (Chrome)', steps: [
+    `Ketuk ikon di ${b('kiri alamat situs')} di bagian atas layar (gembok atau ikon pengaturan).`,
+    `Ketuk ${b('Izin')} atau ${b('Notifikasi')}, lalu pilih ${b('Izinkan')}. Bila ada ${b('Reset izin')}, ketuk itu.`,
+    'Tutup jendela kecil itu. Notifikasi langsung aktif, atau tekan Aktifkan sekali lagi.'] };
+  return { title: 'Laptop / komputer', steps: [
+    `Klik ikon di ${b('kiri alamat situs')} (gembok atau ikon pengaturan).`,
+    `Pada ${b('Notifikasi')}, pilih ${b('Izinkan')}, atau klik ${b('Reset izin')}.`,
+    'Kembali ke halaman ini. Notifikasi langsung aktif, atau tekan Aktifkan sekali lagi.'] };
+}
+function pushBlockedHtml(BTN) {
+  const g = pushBlockedSteps();
+  return `<div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/40 space-y-3">
+      <div class="font-bold text-amber-100">🔕 Notifikasi masih dimatikan di perangkat ini</div>
+      <p class="text-xs opacity-85">Izinnya perlu dinyalakan sekali di pengaturan. Ikuti langkah untuk ${escapeHtml(g.title)}:</p>
+      ${typeof pwaStepsHtml === 'function' ? pwaStepsHtml(g.steps) : `<ol>${g.steps.map(x => `<li>${x}</li>`).join('')}</ol>`}
+      ${g.extra ? `<p class="text-[11px] opacity-75">${g.extra}</p>` : ''}
+    </div>
+    <button onclick="pushRecheck(true)" class="gold-pill-btn w-full ${BTN}">Saya sudah mengizinkan, cek lagi</button>`;
+}
+async function pushRecheck(manual) {
+  const perm = pushPermission();
+  // Aktif otomatis hanya bila sebelumnya diblokir; yang sengaja dimatikan tetap mati
+  if (perm === 'granted' && (manual || window.__pushShownPerm === 'denied')) {
+    if (!(await pushCurrent())) return pushSubscribeGranted();
+    return pushRenderSettings();
+  }
+  if (perm === window.__pushShownPerm && !manual) return;
+  pushRenderSettings();
+  if (manual) showToast(perm === 'default' ? 'Izin sudah dibuka. Tekan Aktifkan notifikasi.' : 'Notifikasi masih diblokir. Ikuti langkah di layar, lalu kembali ke sini.');
+}
+// Mengawasi perubahan izin: saat pengguna kembali dari pengaturan, notifikasi diaktifkan otomatis
+(function pushWatchPermission() {
+  const check = () => { if (document.getElementById('pushStatus') && APP_STATE.currentUser?.isLoggedIn) pushRecheck(false); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('focus', check);
+  try { navigator.permissions?.query({ name: 'notifications' }).then(st => { st.onchange = check; }).catch(() => {}); } catch {}
+})();
 
 // ---- Ajakan mengaktifkan, sekali per kunjungan sampai aktif (atau ditunda 7 hari) ----
 function pushRecentlyDeferred() {
