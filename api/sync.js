@@ -9,6 +9,9 @@
  */
 
 import { notify, newEventInvites, eventInviteJob, createR2Store } from './_push.js';
+import { readSessionEmail, renewSession } from './_session.js';
+import { resolveAccess, guardCore, guardSchedules, WHITELIST_KEY } from './_access.js';
+import { collectAll } from './_backup.js';
 
 const SUPER_ADMIN_EMAIL = 'franky.k.nugroho@gmail.com';
 const LEGACY_KEY = 'rp_master_data.json';
@@ -301,6 +304,24 @@ export default async function handler(req, res) {
       });
     }
 
+    // Unduh cadangan lengkap (berisi data pribadi anggota): khusus RPM dengan sesi Google yang diverifikasi
+    if (req.query?.action === 'export') {
+      const email = String(readSessionEmail(req) || '').trim().toLowerCase();
+      if (!email) return res.status(401).json({ success: false, code: 'LOGIN', message: 'Konfirmasi akun Google dulu.' });
+      const [core, whitelist] = await Promise.all([readJsonFromR2(V2_CORE_KEY), readJsonFromR2(WHITELIST_KEY)]);
+      if (!resolveAccess(email, core, whitelist).rpm) return res.status(403).json({ success: false, code: 'ROLE', message: 'Hanya RPM yang bisa mengunduh cadangan.' });
+      try {
+        const all = await collectAll({ s3, bucket: BUCKET });
+        const day = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="rp-hub-cadangan-${day}.json"`);
+        return res.status(200).send(JSON.stringify({ ...all, exportedBy: email }));
+      } catch (err) {
+        console.error('Export error', err?.message);
+        return res.status(502).json({ success: false, message: 'Cadangan belum bisa dibuat. Coba lagi.' });
+      }
+    }
+
     const action = req.query?.action || '';
     const reqBackupKey = typeof req.query?.backupKey === 'string' ? req.query.backupKey.trim() : '';
     const reqMonth = typeof req.query?.month === 'string' ? req.query.month.trim() : '';
@@ -400,6 +421,15 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, message: 'Payload tidak valid.' });
       }
 
+      // Semua penulisan wajib sesi Google yang diverifikasi; identitas tidak diambil dari isi permintaan
+      const sessionEmail = String(readSessionEmail(req) || '').trim().toLowerCase();
+      if (!sessionEmail) {
+        return res.status(401).json({ success: false, code: 'LOGIN', message: 'Konfirmasi akun Google dulu supaya perubahan bisa disimpan.' });
+      }
+      renewSession(req, res, sessionEmail);
+      const whitelist = await readJsonFromR2(WHITELIST_KEY);
+      const denied = () => res.status(403).json({ success: false, code: 'ROLE', message: 'Akun ini tidak berhak menyimpan perubahan ini.' });
+
       // Action 1: Migrate legacy monolith into v2 shards idempotently
       if (rawPayload.action === 'migrateV2') {
         let existingManifest = await readJsonFromR2(V2_MANIFEST_KEY);
@@ -410,6 +440,7 @@ export default async function handler(req, res) {
         if (!legacy) {
           return res.status(404).json({ success: false, message: 'Tidak ada data master untuk dimigrasi.' });
         }
+        if (!resolveAccess(sessionEmail, legacy, whitelist).rpm) return denied();
         const split = splitMonolithIntoV2(legacy);
         await persistV2Split(split);
         return res.status(200).json({ success: true, cloud: true, migrated: true, manifest: split.manifest });
@@ -418,7 +449,7 @@ export default async function handler(req, res) {
       // Action 2: Archive or Unarchive a service month (RPM authorization verified)
       if (rawPayload.action === 'archiveMonth' || rawPayload.action === 'unarchiveMonth') {
         const monthKey = typeof rawPayload.monthKey === 'string' ? rawPayload.monthKey.trim() : '';
-        const requesterEmail = typeof rawPayload.requesterEmail === 'string' ? rawPayload.requesterEmail.trim().toLowerCase() : '';
+        const requesterEmail = sessionEmail;
         if (!/^\d{4}-\d{2}$/.test(monthKey)) {
           return res.status(400).json({ success: false, message: 'Format monthKey harus YYYY-MM.' });
         }
@@ -430,7 +461,7 @@ export default async function handler(req, res) {
           await persistV2Split(bundle);
         }
         const rpmList = (bundle.core?.rpmEmails || []).map(e => String(e).toLowerCase());
-        const isAllowed = requesterEmail === SUPER_ADMIN_EMAIL.toLowerCase() || rpmList.includes(requesterEmail);
+        const isAllowed = requesterEmail === SUPER_ADMIN_EMAIL.toLowerCase() || rpmList.includes(requesterEmail) || resolveAccess(requesterEmail, bundle.core, whitelist).rpm;
         if (!isAllowed) {
           return res.status(403).json({ success: false, message: 'Hanya RPM Admin yang dapat mengarsipkan atau memulihkan bulan.' });
         }
@@ -453,9 +484,12 @@ export default async function handler(req, res) {
 
       // Path A: Granular Modular Delta Sync (v2_delta)
       if (rawPayload.mode === 'v2_delta') {
-        const { changes = {}, baseVersions = {}, updatedBy = 'RPM', forceOverwrite = false, includeMonths = [] } = rawPayload;
+        const { changes = {}, baseVersions = {}, forceOverwrite = false, includeMonths = [] } = rawPayload;
+        const updatedBy = sessionEmail;
         const bundle = await loadV2Bundle(includeMonths);
         const nowIso = new Date().toISOString();
+        const access = resolveAccess(sessionEmail, bundle?.core, whitelist);
+        if (!access.known || (!bundle && !access.rpm) || (forceOverwrite && !access.rpm)) return denied();
 
         if (!bundle) {
           // Initialize from delta if brand new bucket
@@ -537,6 +571,31 @@ export default async function handler(req, res) {
           });
         }
 
+        // Jadwal lama tiap bulan yang berubah: untuk batas hak tulis dan untuk mencari undangan event yang baru
+        const oldSchedulesByMonth = {};
+        if (changes.services && typeof changes.services === 'object') {
+          for (const mk of Object.keys(changes.services)) {
+            if (!/^\d{4}-\d{2}$/.test(mk)) continue;
+            const prev = bundle.services?.[mk] || await readJsonFromR2(v2ServiceKey(mk));
+            oldSchedulesByMonth[mk] = Array.isArray(prev?.schedules) ? prev.schedules : [];
+          }
+        }
+
+        // Bagian yang bukan haknya dikembalikan ke isi server (bukan ditolak), supaya perubahan lain tetap tersimpan
+        let adjusted = false;
+        if (changes.core) {
+          const g = guardCore(bundle.core, changes.core, access);
+          changes.core = g.value;
+          adjusted = adjusted || g.adjusted;
+        }
+        for (const mk of Object.keys(oldSchedulesByMonth)) {
+          const svc = changes.services[mk];
+          if (!svc || typeof svc !== 'object') continue;
+          const g = guardSchedules(oldSchedulesByMonth[mk], svc.schedules, access);
+          changes.services[mk] = { ...svc, schedules: g.value };
+          adjusted = adjusted || g.adjusted;
+        }
+
         // Empty-wipe guard on core
         if (changes.core && bundle.core && !forceOverwrite) {
           const hadMembers = Array.isArray(bundle.core.teamMembers) && bundle.core.teamMembers.length > 0;
@@ -547,16 +606,6 @@ export default async function handler(req, res) {
 
         const prevSnapshot = assembleStateFromV2(manifest, bundle.core, bundle.community, bundle.services);
         await writeSafetyBackups(prevSnapshot);
-
-        // Jadwal lama tiap bulan yang berubah, untuk mencari undangan event yang baru
-        const oldSchedulesByMonth = {};
-        if (changes.services && typeof changes.services === 'object') {
-          for (const mk of Object.keys(changes.services)) {
-            if (!/^\d{4}-\d{2}$/.test(mk)) continue;
-            const prev = bundle.services?.[mk] || await readJsonFromR2(v2ServiceKey(mk));
-            oldSchedulesByMonth[mk] = Array.isArray(prev?.schedules) ? prev.schedules : [];
-          }
-        }
 
         const writes = [];
         if (changes.core) {
@@ -612,6 +661,7 @@ export default async function handler(req, res) {
           cloud: true,
           mode: 'v2_delta',
           lastUpdated: nowIso,
+          adjusted,
           v2Meta: {
             months: manifest.months || [],
             archivedMonths: manifest.archivedMonths || [],
@@ -623,11 +673,18 @@ export default async function handler(req, res) {
       }
 
       // Path B: Legacy Full-Snapshot POST (for older clients / recovery tools)
-      const { baseUpdatedAt, forceOverwrite, ...cleanPayload } = rawPayload;
+      const { baseUpdatedAt, forceOverwrite, ...rawClean } = rawPayload;
       const existingBundle = await loadV2Bundle();
       const existingData = existingBundle
         ? assembleStateFromV2(existingBundle.manifest, existingBundle.core, existingBundle.community, existingBundle.services)
         : await readJsonFromR2(LEGACY_KEY);
+      const fullAccess = resolveAccess(sessionEmail, existingData, whitelist);
+      if (!fullAccess.known || (!existingData && !fullAccess.rpm) || (forceOverwrite && !fullAccess.rpm)) return denied();
+      let cleanPayload = { ...rawClean, updatedBy: sessionEmail };
+      if (existingData) {
+        cleanPayload = guardCore(existingData, cleanPayload, fullAccess).value;
+        cleanPayload.schedules = guardSchedules(existingData.schedules || [], cleanPayload.schedules, fullAccess).value;
+      }
 
       if (existingData && existingData.lastUpdated && !forceOverwrite) {
         if (!baseUpdatedAt) {

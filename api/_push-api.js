@@ -8,6 +8,7 @@
  * Menulis wajib sesi Google yang diverifikasi (cookie rp_session), sama seperti /api/absensi.
  */
 import { readSessionEmail, renewSession } from './_session.js';
+import { runDailyBackup } from './_backup.js';
 import { SUBS_KEY, vapidKeys, validSubscription, notify, createR2Store, dutyJobs, jakartaToday, addDaysIso } from './_push.js';
 
 class Fail extends Error { constructor(status, code, message) { super(message); Object.assign(this, { status, code }); } }
@@ -20,8 +21,11 @@ async function runCron(req, store) {
   const date = addDaysIso(jakartaToday(), 1);
   const [{ data: core }, { data: svc }] = await Promise.all([store.read('v2/core.json'), store.read(`v2/services/${date.slice(0, 7)}.json`)]);
   const jobs = dutyJobs(svc?.schedules || [], core?.teamMembers || [], date);
-  const r = await notify(store, jobs);
-  return { date, people: jobs.length, ...r };
+  // Cadangan lengkap harian ikut cron ini; gagalnya salah satu tidak menghentikan yang lain
+  const [push, backup] = await Promise.allSettled([notify(store, jobs), runDailyBackup()]);
+  if (backup.status === 'rejected') console.error('Daily backup error', backup.reason?.message);
+  if (push.status === 'rejected') throw push.reason;
+  return { date, people: jobs.length, ...push.value, backup: backup.status === 'fulfilled' ? backup.value : { error: true } };
 }
 
 export async function handle(req, res, store) {

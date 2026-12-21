@@ -4,6 +4,9 @@
  * langsung dari Cloudflare R2 Object Storage agar master JSON tetap ringan (< 200 KB).
  */
 
+import { readSessionEmail } from './_session.js';
+import { resolveAccess, WHITELIST_KEY } from './_access.js';
+
 const ALLOWED_FOLDERS = new Set(['banners', 'dresscode', 'avatars', 'edifikasi', 'general']);
 const EXT_TO_MIME = {
   jpg: 'image/jpeg',
@@ -91,6 +94,23 @@ export default async function handler(req, res) {
 
     if (!r2.s3) {
       return res.status(200).json({ success: true, cloud: false, url: dataUrl });
+    }
+
+    // Hanya anggota terdaftar dengan sesi Google yang diverifikasi yang boleh mengunggah
+    const sessionEmail = String(readSessionEmail(req) || '').trim().toLowerCase();
+    if (!sessionEmail) {
+      return res.status(401).json({ success: false, code: 'LOGIN', message: 'Konfirmasi akun Google dulu supaya gambar bisa diunggah.' });
+    }
+    const readJson = async Key => {
+      try {
+        const { GetObjectCommand } = await import('@aws-sdk/client-s3');
+        const o = await r2.s3.send(new GetObjectCommand({ Bucket: r2.bucket, Key }));
+        return JSON.parse(await o.Body.transformToString());
+      } catch { return null; }
+    };
+    const [core, whitelist] = await Promise.all([readJson('v2/core.json'), readJson(WHITELIST_KEY)]);
+    if (!resolveAccess(sessionEmail, core, whitelist).known) {
+      return res.status(403).json({ success: false, code: 'ROLE', message: 'Akun ini belum terdaftar di RP TEAM.' });
     }
 
     const match = /^data:([a-zA-Z0-9.+/-]+);base64,([\s\S]+)$/.exec(dataUrl);

@@ -39,7 +39,7 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=4" />
-  <script src="assets/i18n.js?v=10"></script>
+  <script src="assets/i18n.js?v=11"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=9"></script>
@@ -51,7 +51,7 @@
   <script src="assets/profile.js?v=2"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
-  <script src="assets/guide.js?v=7"></script>
+  <script src="assets/guide.js?v=8"></script>
   <script src="assets/members.js?v=2"></script>
   <script src="assets/announce.js?v=3"></script>
   <script src="assets/availability.js?v=1"></script>
@@ -2753,6 +2753,31 @@ function splitClientStateToModules(src) {
 window.__v2Meta = window.__v2Meta || { months: [], archivedMonths: [], loadedMonths: [], versions: { core: null, community: null, services: {} } };
 window.__extraIncludedMonths = window.__extraIncludedMonths || [];
 
+// Server meminta sesi Google yang diverifikasi (kode LOGIN): konfirmasi sekali, lalu ulangi permintaannya
+async function rpAuthedFetch(url, opts = {}) {
+  let res = await fetch(url, opts);
+  if (res.status === 401 && typeof abConfirm === 'function') {
+    const j = await res.clone().json().catch(() => ({}));
+    if (j.code === 'LOGIN' && await abConfirm()) res = await fetch(url, opts);
+  }
+  return res;
+}
+function showSessionConfirmNotice() {
+  if (document.getElementById('rpSessionNotice')) return;
+  document.body.insertAdjacentHTML('beforeend', `<div id="rpSessionNotice" role="alert" class="no-print fixed left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bottom-5 z-[61] sm:w-[440px] apple-card p-4 shadow-2xl border border-amber-400/60 space-y-3">
+    <div class="font-bold">Perubahan belum tersimpan ke Cloud</div>
+    <p class="text-xs opacity-85">Demi keamanan data tim, konfirmasi akun Google Anda sekali. Perubahan Anda tetap aman di perangkat ini sampai terkirim.</p>
+    <div class="flex gap-2"><button onclick="confirmSessionAndSync()" class="gold-pill-btn flex-1 px-4 py-2.5 rounded-full text-xs font-bold">Konfirmasi akun Google</button>
+    <button onclick="document.getElementById('rpSessionNotice').remove()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Nanti</button></div>
+  </div>`);
+}
+async function confirmSessionAndSync() {
+  if (typeof abConfirm !== 'function' || !(await abConfirm())) return;
+  document.getElementById('rpSessionNotice')?.remove();
+  window.__hasPendingLocalEdits = true;
+  await syncStateToCloud();
+}
+
 async function syncStateToCloud(options = {}) {
   const { forceOverwrite = false, conflictRetryCount = 0 } = options || {};
   clearTimeout(__cloudSyncTimer);
@@ -2865,9 +2890,28 @@ async function syncStateToCloud(options = {}) {
       return;
     }
 
+    if (res.status === 401) {
+      window.__hasPendingLocalEdits = true;
+      saveSyncMeta({ hasPendingLocalEdits: true });
+      updateCloudSyncBadge('pending');
+      showSessionConfirmNotice();
+      return;
+    }
+    if (res.status === 403) {
+      const denied = await res.json().catch(() => ({}));
+      showToast(denied.message || 'Akun ini tidak berhak menyimpan perubahan ini.');
+      window.__hasPendingLocalEdits = false;
+      saveSyncMeta({ hasPendingLocalEdits: false });
+      await loadStateFromCloud();
+      renderCurrentView();
+      return;
+    }
+
     if (res.ok) {
       const result = await res.json();
       if (result.cloud) {
+        // Bagian yang bukan hak akun ini dikembalikan server; muat ulang supaya tampilan sama dengan Cloud
+        if (result.adjusted) setTimeout(() => loadStateFromCloud({ background: true }), 300);
         if (result.v2Meta) window.__v2Meta = result.v2Meta;
         window.__cloudBaseUpdatedAt = result.lastUpdated || newUpdatedAt;
         window.__hasPendingLocalEdits = false;
@@ -3092,6 +3136,25 @@ async function loadArchivedServiceMonth(monthKey, { silent = false } = {}) {
   }
 }
 
+// Cadangan lengkap seluruh data (berisi data pribadi anggota): simpan di tempat aman, jangan dibagikan
+async function rpDownloadBackup() {
+  if (!isRPM()) return showToast('Hanya RPM yang bisa mengunduh cadangan.');
+  showToast('Menyiapkan cadangan data...');
+  try {
+    const res = await rpAuthedFetch('/api/sync?action=export', { cache: 'no-store' });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); return showToast(j.message || 'Cadangan belum bisa dibuat. Coba lagi.'); }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `rp-hub-cadangan-${isoDate(new Date())}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    showToast('Cadangan terunduh. Simpan di tempat aman karena berisi data pribadi anggota.');
+  } catch (err) {
+    showToast('Cadangan belum bisa dibuat: ' + err.message);
+  }
+}
+
 function archiveServiceMonth(monthKey) {
   if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengarsipkan bulan.');
   openConfirmActionModal(
@@ -3099,7 +3162,7 @@ function archiveServiceMonth(monthKey) {
     `Arsipkan data jadwal, setlist, dan rundown <strong>${escapeHtml(formatMonthKeyLabel(monthKey))}</strong>?<br><span class="text-xs opacity-80">Data tidak dihapus — tetap tersimpan di Cloud R2 dan bisa dibuka kapan saja lewat tombol Arsip Bulan.</span>`,
     async () => {
       try {
-        const res = await fetch('/api/sync', {
+        const res = await rpAuthedFetch('/api/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -3125,7 +3188,7 @@ function archiveServiceMonth(monthKey) {
 async function unarchiveServiceMonth(monthKey) {
   if (!isRPM()) return showToast('Hanya RPM Admin yang dapat mengaktifkan arsip.');
   try {
-    const res = await fetch('/api/sync', {
+    const res = await rpAuthedFetch('/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -3596,7 +3659,7 @@ async function fetchAndRenderSuperAdminAudit(monthOverride) {
   __superAdminAuditState.loading = true;
   try {
     const email = (APP_STATE.currentUser?.email || '').trim().toLowerCase();
-    const res = await fetch(`${RP_AUDIT_API_URL}?requesterEmail=${encodeURIComponent(email)}&month=${encodeURIComponent(__superAdminAuditState.month)}&t=${Date.now()}`, { cache: 'no-store' });
+    const res = await rpAuthedFetch(`${RP_AUDIT_API_URL}?requesterEmail=${encodeURIComponent(email)}&month=${encodeURIComponent(__superAdminAuditState.month)}&t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memuat data audit');
     __superAdminAuditState.events = Array.isArray(data.events) ? data.events : [];
@@ -3910,7 +3973,7 @@ function renderSuperAdminFeedbackHtml(st) {
 async function updateAuditFeedbackStatus(id, status) {
   if (!isSuperAdmin()) return;
   try {
-    const res = await fetch(RP_AUDIT_API_URL, {
+    const res = await rpAuthedFetch(RP_AUDIT_API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -4371,6 +4434,12 @@ function initGoogleOAuth() {
             return;
           }
 
+          // Sesi yang diverifikasi server dibuat dulu: whitelist dan penyimpanan ke Cloud memerlukannya
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const ok = await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: googleAccessToken }), signal: AbortSignal.timeout?.(6000) }).then(r => r.ok).catch(() => false);
+            if (ok) break;
+          }
+
           // Strict Cloud Whitelist Gatekeeper check
           let cloudWhitelist = [];
           try {
@@ -4388,8 +4457,6 @@ function initGoogleOAuth() {
             return;
           }
 
-          // Sesi yang diverifikasi server; bila gagal, login biasa tetap berjalan
-          await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: googleAccessToken }), signal: AbortSignal.timeout?.(6000) }).catch(() => {});
           abReset();
 
           let role = 'GENERAL';
@@ -5271,7 +5338,7 @@ async function addWhitelistEmail() {
 
   // 2. Sync to Cloud API
   try {
-    const res = await fetch(WHITELIST_API_URL, {
+    const res = await rpAuthedFetch(WHITELIST_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -5342,7 +5409,7 @@ async function executeRemoveWhitelistEmail(email) {
   }
   let removed = false;
   try {
-    const res = await fetch(WHITELIST_API_URL, {
+    const res = await rpAuthedFetch(WHITELIST_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -6667,6 +6734,7 @@ function renderScheduleTab() {
                 ${menuItem('openSwapModal()', 'Ajukan tukar jadwal')}
                 ${menuItem('shareFullMonthWhatsApp()', `Share teks jadwal ${label} ke WA`)}
                 ${menuItem('openMonthArchiveManagerModal()', 'Arsip bulan')}
+                ${rpm ? menuItem('rpDownloadBackup()', 'Unduh cadangan data lengkap') : ''}
               </div>
             </details>
           </div>
@@ -14536,7 +14604,7 @@ async function runSopServerAction(action) {
   if (action === 'send' && !confirm('Kirim reminder WA hari ini sekarang ke semua penerima? (Penerima yang sudah dikirimi hari ini akan dilewati)')) return;
   showToast(action === 'preview' ? 'Menyusun pratinjau dari data Cloud...' : 'Mengirim via Fonnte...');
   try {
-    const resp = await fetch('/api/reminders', {
+    const resp = await rpAuthedFetch('/api/reminders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, requesterEmail: APP_STATE.currentUser?.email || '' })
@@ -15655,7 +15723,7 @@ async function executeDeleteMember(memberId) {
   // 3. Remove from Cloud Whitelist via API
   if (email && email !== MASTER_SUPER_ADMIN.toLowerCase()) {
     try {
-      await fetch(WHITELIST_API_URL, {
+      await rpAuthedFetch(WHITELIST_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
