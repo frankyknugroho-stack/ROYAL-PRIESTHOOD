@@ -2741,5 +2741,19 @@ window.RP_EN = {
   "Turunkan urutan": "Move down",
   "Seret untuk memindah": "Drag to move",
   "Urutan di sini sama dengan urutan tampil. Pakai ▲ ▼, atau seret barisnya di komputer.": "This order is the display order. Use ▲ ▼, or drag a row on a computer.",
-  "Hanya RPM Admin yang dapat mengatur urutan slide banner.": "Only RPM Admins can reorder banner slides."
+  "Hanya RPM Admin yang dapat mengatur urutan slide banner.": "Only RPM Admins can reorder banner slides.",
+  "⏳ Izin sudah diberikan. Mendaftarkan perangkat ini…": "⏳ Permission granted. Registering this device…",
+  "Izin notifikasi di perangkat": "Notification permission on this device",
+  "✓ Diizinkan": "✓ Allowed",
+  "Belum diizinkan": "Not allowed yet",
+  "Perangkat terdaftar": "Device registered",
+  "✕ Gagal terhubung": "✕ Couldn't connect",
+  "✓ Terdaftar": "✓ Registered",
+  "Belum": "Not yet",
+  "Ingin memastikan? Tekan": "Want to be sure? Press",
+  ". Bila dalam 1 menit tidak muncul di HP, periksa juga mode Jangan Ganggu dan penghemat baterai.": ". If nothing appears on your phone within a minute, also check Do Not Disturb and battery saver.",
+  "Notifikasi sedang Anda matikan di perangkat ini.": "You've turned notifications off on this device.",
+  "Izin sudah diberikan, tetapi perangkat belum terdaftar. Tekan tombol di bawah.": "Permission is granted, but this device isn't registered yet. Press the button below.",
+  "Izin sudah diberikan, tetapi perangkat belum terdaftar. {*} Tekan tombol di bawah.": "Permission is granted, but this device isn't registered yet. {} Press the button below.",
+  "Pendaftaran perangkat gagal.": "Device registration failed."
 };
