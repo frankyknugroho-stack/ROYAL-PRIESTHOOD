@@ -1,0 +1,195 @@
+// Notifikasi push: pengumuman baru, undangan event, dan pengingat tugas H-1.
+// Berlaku per perangkat. Di iPhone/iPad hanya bisa setelah aplikasi dipasang ke Layar Utama (iOS 16.4 ke atas).
+const PUSH_LATER_KEY = 'RP_PUSH_LATER_AT';
+const PUSH_SYNC_KEY = 'RP_PUSH_SYNC';
+
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushNeedsInstall = () => pwaIsIos() && !pwaStandalone();
+const pushPermission = () => ('Notification' in window ? Notification.permission : 'unsupported');
+const pushEmail = () => String(APP_STATE.currentUser?.email || '').toLowerCase();
+
+async function pushReg() {
+  if (!('serviceWorker' in navigator)) return null;
+  const reg = await navigator.serviceWorker.getRegistration('/') || await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  return reg;
+}
+async function pushCurrent() {
+  try { const reg = await navigator.serviceWorker?.getRegistration('/'); return reg ? await reg.pushManager.getSubscription() : null; } catch { return null; }
+}
+
+async function pushCall(body) {
+  let r, j;
+  try {
+    r = await fetch('/api/push', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ as: pushEmail(), ...body }) } : {});
+    j = await r.json();
+  } catch { throw Object.assign(new Error('Koneksi terputus. Coba lagi.'), { code: 'NET' }); }
+  if (!j?.success) throw Object.assign(new Error(j?.message || 'Notifikasi sedang tidak bisa diatur. Coba lagi.'), { code: j?.code || 'SERVER' });
+  return j;
+}
+const pushKeyBytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - k.length % 4) % 4)), c => c.charCodeAt(0));
+const pushDevice = () => pwaIsIos() ? 'iPhone/iPad' : pwaIsAndroid() ? 'Android' : 'Komputer';
+
+async function pushRegister(sub) {
+  const j = await pushCall({ op: 'subscribe', sub: sub.toJSON(), lang: typeof i18nLang === 'string' ? i18nLang : 'id', ua: pushDevice() });
+  try { localStorage.setItem(PUSH_SYNC_KEY, `${pushEmail()}|${isoDate(new Date())}`); } catch {}
+  return j;
+}
+
+async function pushEnable() {
+  if (!APP_STATE.currentUser?.isLoggedIn) return showToast('Masuk dengan Google dulu.');
+  if (pushNeedsInstall()) { closeModal(); return pwaOpenGuide(); }
+  if (!pushSupported()) return showToast('Browser ini belum mendukung notifikasi. Pakai Chrome, Edge, atau Safari terbaru.');
+  // Izin harus diminta langsung dari ketukan, sebelum menunggu apa pun
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { pushRenderSettings(); return showToast(perm === 'denied' ? 'Notifikasi diblokir. Izinkan lewat pengaturan browser atau HP, lalu coba lagi.' : 'Notifikasi belum diizinkan.'); }
+  const btn = document.getElementById('pushOnBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const { publicKey } = await pushCall();
+    const reg = await pushReg();
+    let sub = await reg.pushManager.getSubscription();
+    // Kunci server berganti: langganan lama tidak berlaku lagi
+    if (sub && sub.options?.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).join() !== pushKeyBytes(publicKey).join()) { await sub.unsubscribe(); sub = null; }
+    sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(publicKey) });
+    try { await pushRegister(sub); }
+    catch (err) {
+      if (err.code !== 'LOGIN' || typeof abConfirm !== 'function' || !(await abConfirm())) throw err;
+      await pushRegister(sub);
+    }
+    document.getElementById('pushNotice')?.remove();
+    showToast('Notifikasi aktif di perangkat ini.');
+  } catch (err) {
+    showToast(err.message || 'Notifikasi belum bisa diaktifkan. Coba lagi.');
+  } finally {
+    pushRenderSettings();
+  }
+}
+
+async function pushDisable() {
+  const sub = await pushCurrent();
+  try {
+    if (sub) { const endpoint = sub.endpoint; await sub.unsubscribe(); await pushCall({ op: 'unsubscribe', endpoint }).catch(() => {}); }
+    try { localStorage.removeItem(PUSH_SYNC_KEY); } catch {}
+    showToast('Notifikasi dimatikan di perangkat ini.');
+  } finally { pushRenderSettings(); }
+}
+
+async function pushTest() {
+  const btn = document.getElementById('pushTestBtn');
+  if (btn) btn.disabled = true;
+  try { await pushCall({ op: 'test' }); showToast('Notifikasi uji dikirim. Biasanya muncul dalam beberapa detik.'); }
+  catch (err) {
+    if (err.code === 'LOGIN' && typeof abConfirm === 'function' && await abConfirm()) return pushTest();
+    showToast(err.message);
+  } finally { if (btn) btn.disabled = false; }
+}
+
+// ---- Pengaturan (menu ☰ → NOTIFICATIONS) ----
+function pushOpenSettings() {
+  if (typeof toggleMobileDrawer === 'function' && !document.getElementById('mobileDrawer')?.classList.contains('hidden')) toggleMobileDrawer();
+  openModal('Notifikasi', `<div class="space-y-4 text-sm">
+    <p class="opacity-85">Kabar penting langsung muncul di HP atau komputer Anda, walaupun aplikasinya sedang tertutup:</p>
+    <ul class="space-y-2">
+      <li class="flex gap-3"><span aria-hidden="true">📢</span><span><b>Pengumuman baru</b> dari RPM untuk Anda.</span></li>
+      <li class="flex gap-3"><span aria-hidden="true">📩</span><span><b>Undangan event</b> saat Anda diundang ke acara tim.</span></li>
+      <li class="flex gap-3"><span aria-hidden="true">⏰</span><span><b>Pengingat tugas</b> sehari sebelumnya, sekitar pukul 18.00.</span></li>
+    </ul>
+    <div id="pushStatus" aria-live="polite" class="space-y-3"><p class="opacity-70">Memuat…</p></div>
+    <p class="text-xs opacity-60">Notifikasi berlaku per perangkat. Aktifkan juga di HP atau laptop lain yang Anda pakai.</p>
+  </div>`);
+  pushRenderSettings();
+}
+
+async function pushRenderSettings() {
+  const box = document.getElementById('pushStatus');
+  if (!box) return;
+  const BTN = 'px-4 py-2.5 rounded-full text-xs font-bold';
+  const note = (cls, text) => `<div class="p-3 rounded-xl ${cls}">${text}</div>`;
+  let html;
+  if (pushNeedsInstall()) {
+    html = note('bg-amber-500/15 border border-amber-400/30 text-amber-100', 'Di iPhone dan iPad, notifikasi hanya bisa setelah aplikasi dipasang ke Layar Utama. Pasang dulu, buka dari ikonnya, lalu aktifkan di sini.')
+      + `<button onclick="closeModal();pwaOpenGuide()" class="gold-pill-btn w-full ${BTN}">📲 Lihat cara pasang</button>`;
+  } else if (!pushSupported()) {
+    html = note('bg-white/[0.06] border border-white/10', 'Browser ini belum mendukung notifikasi. Pakai Chrome, Edge, atau Safari terbaru.');
+  } else if (pushPermission() === 'denied') {
+    html = note('bg-rose-500/15 border border-rose-400/30 text-rose-100', 'Notifikasi diblokir untuk aplikasi ini. Buka pengaturan browser atau HP, izinkan notifikasi untuk RP HUB, lalu kembali ke sini.');
+  } else {
+    const sub = pushPermission() === 'granted' ? await pushCurrent() : null;
+    html = sub
+      ? note('bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-semibold', '✓ Notifikasi aktif di perangkat ini.')
+        + `<div class="flex flex-wrap gap-2"><button id="pushTestBtn" onclick="pushTest()" class="gold-pill-btn ${BTN}">Kirim notifikasi uji</button><button onclick="pushDisable()" class="${BTN} bg-white/10 hover:bg-white/20">Matikan di perangkat ini</button></div>`
+      : note('bg-white/[0.06] border border-white/10', 'Notifikasi belum aktif di perangkat ini.')
+        + `<button id="pushOnBtn" onclick="pushEnable()" class="gold-pill-btn w-full ${BTN}">🔔 Aktifkan notifikasi</button>`;
+  }
+  if (document.getElementById('pushStatus') === box) box.innerHTML = html;
+}
+
+// ---- Ajakan mengaktifkan, sekali per kunjungan sampai aktif (atau ditunda 7 hari) ----
+function pushRecentlyDeferred() {
+  try { return Date.now() - Number(localStorage.getItem(PUSH_LATER_KEY) || 0) < 7 * 864e5; } catch { return false; }
+}
+function pushLater() {
+  try { localStorage.setItem(PUSH_LATER_KEY, String(Date.now())); } catch {}
+  document.getElementById('pushNotice')?.remove();
+}
+function pushCheckNotice() {
+  if (window.__pushNoticeShown || !APP_STATE.currentUser?.isLoggedIn || !window.__hasLoadedCloudData) return;
+  if (!pushSupported() || pushNeedsInstall() || pushPermission() !== 'default' || pushRecentlyDeferred()) return;
+  // Di HP yang belum memasang aplikasi, ajakan memasang didahulukan
+  if (pwaIsMobile() && !pwaStandalone()) return;
+  const modalOpen = !document.getElementById('appModal')?.classList.contains('hidden');
+  if (modalOpen || document.getElementById('anPopup') || document.getElementById('evNotice') || document.getElementById('pwaNotice')) return;
+  window.__pushNoticeShown = true;
+  document.body.insertAdjacentHTML('beforeend', `<div id="pushNotice" role="status" class="no-print fixed left-3 right-3 sm:left-5 sm:right-auto bottom-5 z-[44] sm:w-[380px] apple-card p-4 shadow-2xl border border-rpGold/50 space-y-3">
+    <div class="flex items-start gap-3">
+      <span class="w-11 h-11 rounded-xl shrink-0 bg-rpGold/15 flex items-center justify-center text-2xl" aria-hidden="true">🔔</span>
+      <div class="min-w-0 flex-1"><div class="font-bold">Aktifkan notifikasi</div>
+        <p class="text-xs opacity-80 mt-0.5">Dapat kabar pengumuman, undangan event, dan pengingat tugas sehari sebelumnya.</p></div>
+      <button onclick="document.getElementById('pushNotice').remove()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 shrink-0 text-sm font-bold">✕</button>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="pushEnable()" class="gold-pill-btn flex-1 px-4 py-2.5 rounded-full text-xs font-bold">Aktifkan</button>
+      <button onclick="pushLater()" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Nanti</button>
+    </div>
+  </div>`);
+}
+
+// Perangkat yang sudah aktif didaftarkan ulang sekali sehari (akun berganti, alamat push diperbarui browser)
+async function pushSyncQuiet() {
+  if (window.__pushSyncing || !APP_STATE.currentUser?.isLoggedIn || !window.__hasLoadedCloudData || pushPermission() !== 'granted') return;
+  let mark = '';
+  try { mark = localStorage.getItem(PUSH_SYNC_KEY) || ''; } catch {}
+  if (mark === `${pushEmail()}|${isoDate(new Date())}`) return;
+  window.__pushSyncing = true;
+  try { const sub = await pushCurrent(); if (sub) await pushRegister(sub); } catch {} finally { window.__pushSyncing = false; }
+}
+
+// ---- Membuka bagian yang dituju notifikasi (?open=announce | weekly | schedule&date=YYYY-MM-DD) ----
+function pushOpenTarget(href) {
+  let u;
+  try { u = new URL(href, location.origin); } catch { return false; }
+  const open = u.searchParams.get('open'), date = u.searchParams.get('date') || '';
+  if (!['announce', 'weekly', 'schedule'].includes(open)) return false;
+  if (open === 'schedule' && /^\d{4}-\d{2}-\d{2}$/.test(date) && typeof goToCalendarMonth === 'function') goToCalendarMonth(date.slice(0, 7), date);
+  if (typeof isAppModalOpen === 'function' && isAppModalOpen()) closeModal();
+  navigateTo(open);
+  return true;
+}
+(function pushHandleLaunch() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('open')) {
+    const href = location.href;
+    const tick = setInterval(() => {
+      if (!window.__hasLoadedCloudData || typeof navigateTo !== 'function') return;
+      clearInterval(tick);
+      pushOpenTarget(href);
+      params.delete('open'); params.delete('date');
+      history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);
+    }, 300);
+    setTimeout(() => clearInterval(tick), 30000);
+  }
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'rp-open') pushOpenTarget(e.data.url); });
+})();
+
+setTimeout(() => setInterval(() => { pushCheckNotice(); pushSyncQuiet(); }, 3000), 8000);

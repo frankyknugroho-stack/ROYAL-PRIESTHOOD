@@ -68,6 +68,11 @@ const RP_GUIDE_SECTIONS = [
     ["Setelah terpasang,", "RP HUB terbuka dari ikon di layar HP, layar penuh, dan lebih cepat. Masuk dengan Google sekali lagi di aplikasinya."],
     ["Pengingat pasang aplikasi", "muncul setiap kali Anda membuka lewat browser HP. Tekan Saya sudah memasangnya bila aplikasinya sudah ada."]
   ] },
+  { who: "all", icon: "🔔", title: "Notifikasi di HP", tab: "", label: "", steps: [
+    ["Buka menu ☰, lalu 🔔 NOTIFICATIONS", "dan tekan Aktifkan notifikasi. Di iPhone, pasang aplikasinya dulu dan buka dari ikonnya."],
+    ["Yang dikabarkan:", "pengumuman baru dari RPM, undangan event, dan tugas atau undangan untuk besok (sekitar pukul 18.00)."],
+    ["Berlaku per perangkat.", "Aktifkan juga di HP atau laptop lain. Kirim notifikasi uji untuk memastikan sudah masuk."]
+  ] },
   { who: "all", icon: "🙏", title: "PRAYER WALL: pokok doa", tab: "prayer", label: "Buka PRAYER WALL", steps: [
     ["Ajukan Pokok Doa", "untuk menulis permohonan. Pilih anonim bila tidak ingin nama Anda terlihat."],
     ["Amin, Saya Mendoakan", "memberi tahu bahwa Anda ikut mendoakan. Tandai Terjawab pada doa Anda sendiri bila sudah dijawab."]
@@ -143,7 +148,7 @@ const RP_GUIDE_SECTIONS = [
   ] }
 ];
 const RP_GUIDE_GROUPS = [['all', 'Untuk semua anggota'], ['wl', 'Khusus WL / MD'], ['rpm', 'Khusus RPM']];
-const RP_GUIDE_NEWS = [["Ketersediaan tugas bulan depan", "weekly"], ["Aplikasi bisa dipasang di HP", ""], ["Pengumuman untuk tim", "announce"], ["Tampilan Song Bank dan Rundown", "songbank"], ["Undangan event online dan offline", "schedule"], ["Jadwal bulan ini di setiap anggota", "team"], ["Absensi dan Contact diisi sendiri", "absensi"], ["Profil lengkap dengan foto dan nomor ketua Contact", "team"], ["Catatan pelayanan tiap bulan", "performance"], ["Undangan event di luar ibadah", "weekly"], ["Gambar jadwal untuk WhatsApp", "schedule"], ["Overtone, medley, dan bagian lagu", "setlist"], ["Pencegahan lagu ganda", "songbank"]];
+const RP_GUIDE_NEWS = [["Notifikasi pengumuman, undangan, dan tugas", "notif"], ["Ketersediaan tugas bulan depan", "weekly"], ["Aplikasi bisa dipasang di HP", ""], ["Pengumuman untuk tim", "announce"], ["Tampilan Song Bank dan Rundown", "songbank"], ["Undangan event online dan offline", "schedule"], ["Jadwal bulan ini di setiap anggota", "team"], ["Absensi dan Contact diisi sendiri", "absensi"], ["Profil lengkap dengan foto dan nomor ketua Contact", "team"], ["Catatan pelayanan tiap bulan", "performance"], ["Undangan event di luar ibadah", "weekly"], ["Gambar jadwal untuk WhatsApp", "schedule"], ["Overtone, medley, dan bagian lagu", "setlist"], ["Pencegahan lagu ganda", "songbank"]];
 
 const RP_APPS_FAQ_ITEMS = [
   {
@@ -337,7 +342,7 @@ function renderAppsGuideResultsHtml() {
     <section class="apple-card p-4 sm:p-5 space-y-3">
       <h3 class="text-lg font-bold">Yang baru di aplikasi</h3>
       <div class="flex flex-wrap gap-2">
-        ${RP_GUIDE_NEWS.map(([text, tab]) => `<button onclick="${tab ? `navigateTo('${tab}')` : 'pwaOpenGuide()'}" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-left">${escapeHtml(text)}</button>`).join('')}
+        ${RP_GUIDE_NEWS.map(([text, tab]) => `<button onclick="${tab === 'notif' ? 'pushOpenSettings()' : tab ? `navigateTo('${tab}')` : 'pwaOpenGuide()'}" class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-left">${escapeHtml(text)}</button>`).join('')}
       </div>
     </section>` : '';
 

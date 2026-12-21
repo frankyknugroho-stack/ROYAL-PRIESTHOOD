@@ -46,13 +46,15 @@ function pwaOpenGuide() {
     `Ketuk tombol <b>Bagikan</b> ${PWA_SHARE_ICON} di bawah layar (iPad: di kanan atas).`,
     'Geser ke bawah, pilih <b>Tambah ke Layar Utama (Add to Home Screen)</b>.',
     'Ketuk <b>Tambah</b>. Ikon <b>RP HUB</b> muncul di layar HP.',
-    'Buka aplikasi dari ikon itu, lalu masuk dengan Google sekali lagi.'
+    'Buka aplikasi dari ikon itu, lalu masuk dengan Google sekali lagi.',
+    'Di aplikasinya, buka menu ☰ lalu <b>🔔 NOTIFICATIONS</b> dan aktifkan notifikasi.'
   ]);
   const androidSteps = pwaStepsHtml([
     'Buka aplikasi ini di <b>Google Chrome</b>.',
     'Ketuk menu <b>⋮</b> di kanan atas.',
     'Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.',
-    'Ketuk <b>Instal</b>. Ikon <b>RP HUB</b> muncul di layar HP.'
+    'Ketuk <b>Instal</b>. Ikon <b>RP HUB</b> muncul di layar HP.',
+    'Di aplikasinya, buka menu ☰ lalu <b>🔔 NOTIFICATIONS</b> dan aktifkan notifikasi.'
   ]);
   const desktop = pwaStepsHtml([
     'Buka aplikasi ini di <b>Google Chrome</b> atau <b>Microsoft Edge</b>.',
@@ -61,7 +63,8 @@ function pwaOpenGuide() {
   ]);
   const sec = (title, body, open) => `<details class="apple-card-soft p-4 border border-white/10" ${open ? 'open' : ''}><summary class="cursor-pointer font-bold">${title}</summary><div class="mt-3 text-sm">${body}</div></details>`;
   openModal('Pasang aplikasi RP HUB', `<div class="space-y-4 text-sm">
-    ${pwaStandalone() ? '<div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-semibold">✓ Anda sedang memakai aplikasi yang sudah terpasang.</div>' : ''}
+    ${pwaStandalone() ? `<div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-semibold">✓ Anda sedang memakai aplikasi yang sudah terpasang.</div>
+      ${typeof pushOpenSettings === 'function' ? '<button onclick="pushOpenSettings()" class="gold-pill-btn w-full px-4 py-3 rounded-full text-sm font-bold">🔔 Atur notifikasi</button>' : ''}` : ''}
     <p class="opacity-85">Setelah dipasang, RP HUB terbuka seperti aplikasi biasa: ada ikonnya di layar HP, layar penuh tanpa kolom alamat, dan lebih cepat dibuka.</p>
     ${pwaInApp() ? `<div class="p-3 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-100">Anda membuka dari dalam WhatsApp atau Instagram. Buka dulu di ${ios ? 'Safari' : 'Chrome'} supaya bisa dipasang.
       <button onclick="copyAppUrlForSafari()" class="block mt-2 px-3 py-1.5 rounded-full bg-white/15 text-xs font-bold">Salin link aplikasi</button></div>` : ''}
