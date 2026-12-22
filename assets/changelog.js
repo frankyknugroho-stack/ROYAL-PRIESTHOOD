@@ -2,6 +2,16 @@
 // Setiap rilis baru: tambahkan satu entri di awal RP_VERSIONS (n = new / baru, u = update / diubah, f = fix / perbaikan).
 const RP_VERSIONS = [
   {
+    v: '1.3.0', stage: 'release', date: '2026-12-22', title: ['Rundown dua jam ibadah & PIC dari RP TEAM', 'Two-service rundown & PIC from RP TEAM'],
+    items: [
+      ['n', 'Rundown untuk jadwal dua jam ibadah (mis. 08.00 & 10.30): setiap segmen ibadah menampilkan jam Ibadah 1 dan Ibadah 2 secara otomatis, juga di PDF dan briefing', 'Rundown for two-service schedules (e.g. 08.00 & 10.30): each service segment shows Service 1 and Service 2 times automatically, also in the PDF and briefing'],
+      ['n', 'Selaraskan jam ke Ibadah 1, dan pilihan Ulangi di Ibadah 2 per segmen', 'Align times to Service 1, and a per-segment Repeat in Service 2 option'],
+      ['u', 'Template dan impor dari Setlist kini mengikuti jam mulai ibadah di jadwal', 'Templates and Setlist import now follow the schedule\'s service start time'],
+      ['u', 'Pilih PIC dari Pembicara & Hamba Tuhan di rundown, yang bertugas di jadwal itu, anggota RP TEAM, dan daftar Pembicara & Tim Tambahan, lengkap dengan pencarian', 'Pick the PIC from the rundown\'s speaker & pastors, those on duty, RP TEAM members, and the Speakers & Extra Crew list, with search'],
+      ['f', 'Nama Pembicara dan Hamba Tuhan di kolom PIC kini tampil dengan foto', 'Speaker and pastor names in the PIC column now show their photo']
+    ]
+  },
+  {
     v: '1.2.3', stage: 'release', date: '2026-12-22', title: ['APPS GUIDE diperbarui', 'APPS GUIDE updated'],
     items: [
       ['u', 'APPS GUIDE: panduan baru untuk papan profil, Contact, poin/badge/kudos, ayat hari ini & RP Wrapped, rekaman latihan, Pembicara & Tim Tambahan, Unduh PDF rundown, dan menu VERSION', 'APPS GUIDE: new guides for the profile board, Contact, points/badges/kudos, verse of the day & RP Wrapped, rehearsal recordings, Speakers & Additional Team, rundown PDF download and the VERSION menu'],

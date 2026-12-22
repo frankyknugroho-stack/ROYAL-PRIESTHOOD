@@ -39,27 +39,27 @@
     }
   </script>
   <link rel="stylesheet" href="assets/edifikasi.css?v=5" />
-  <script src="assets/i18n.js?v=34"></script>
+  <script src="assets/i18n.js?v=35"></script>
   <script src="assets/edifikasi-parser.js?v=3"></script>
   <script src="assets/edifikasi-seed.js?v=1"></script>
   <script src="assets/edifikasi.js?v=11"></script>
   <script src="assets/schedule-poster.js?v=3"></script>
-  <link rel="stylesheet" href="assets/performance.css?v=16" />
+  <link rel="stylesheet" href="assets/performance.css?v=17" />
   <script src="assets/performance.js?v=8"></script>
   <script src="assets/points.js?v=2"></script>
-  <script src="assets/people.js?v=2"></script>
+  <script src="assets/people.js?v=3"></script>
   <script src="assets/contacts.js?v=2"></script>
   <script src="assets/badges.js?v=2"></script>
   <script src="assets/fun.js?v=5"></script>
   <script src="assets/board.js?v=1"></script>
-  <script src="assets/rundown-pdf.js?v=1"></script>
-  <script src="assets/changelog.js?v=10"></script>
+  <script src="assets/rundown-pdf.js?v=2"></script>
+  <script src="assets/changelog.js?v=11"></script>
   <script src="assets/events.js?v=6"></script>
   <script src="assets/absensi.js?v=10"></script>
   <script src="assets/profile.js?v=3"></script>
   <script src="assets/dresscode.js?v=2"></script>
   <script src="assets/songdup.js?v=1"></script>
-  <script src="assets/guide.js?v=11"></script>
+  <script src="assets/guide.js?v=12"></script>
   <script src="assets/members.js?v=2"></script>
   <script src="assets/announce.js?v=3"></script>
   <script src="assets/availability.js?v=5"></script>
@@ -11893,7 +11893,7 @@ function buildTeamBriefingText(schId) {
 
   txt += `⏱️ *RUNDOWN IBADAH SINGKAT:*\n`;
   (rd.items || []).slice(0, 8).forEach(item => {
-    txt += `• ${item.time}: ${item.segment} (${item.pic})\n`;
+    txt += `• ${rdTimeText(item, sch)}: ${item.segment} (${item.pic})\n`;
   });
   txt += `\n`;
 
@@ -12737,7 +12737,7 @@ function buildDefaultCombinedRundownItems(sch) {
     ];
   }
 
-  return [
+  return rdAlignItems([
     {
       time: '07.30-08.00',
       duration: '30m',
@@ -12840,7 +12840,7 @@ function buildDefaultCombinedRundownItems(sch) {
       pic: 'Hamba Tuhan',
       tech: 'Lighting & slide penutup; audio capture & perekaman ibadah'
     }
-  ];
+  ], sch, 9 * 60);
 }
 
 function ensureRundownRecord(schId) {
@@ -13051,7 +13051,7 @@ function importSetlistIntoRundown(schId) {
     tech: 'Lighting & slide penutup; audio capture & perekaman ibadah'
   });
 
-  rd.items = items;
+  rd.items = rdAlignItems(items, sch, 9 * 60);
   saveState();
   if (typeof closeModal === 'function') closeModal();
   renderCurrentView();
@@ -13159,7 +13159,7 @@ function renderRundownTab() {
   const rdDetail = d => String(d || '').replace(/\s*•\s*(?:Nuansa|Tujuan):[^•]*/g, '').trim();
   const rowsHtml = (rd.items || []).map((row, idx) => `
     <tr class="border-b border-white/[0.08] text-xs align-top">
-      <td class="py-3 px-3 font-bold text-rpGold whitespace-nowrap">${row.time || '-'}</td>
+      <td class="py-3 px-3 font-bold text-rpGold whitespace-nowrap">${rdTimeCellHtml(row, sch)}</td>
       <td class="py-3 px-3 whitespace-nowrap opacity-75">${row.duration || '-'}</td>
       <td class="py-3 px-3 font-bold">${row.segment || '-'}</td>
       <td class="py-3 px-3 opacity-90">${rdDetail(row.detail) || '-'}</td>
@@ -13183,7 +13183,7 @@ function renderRundownTab() {
     <div class="apple-card-soft p-3.5 space-y-2.5 border border-white/[0.08] text-xs">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <div class="text-rpGold font-extrabold text-sm">${row.time || '-'}${rdCell(row.duration) ? ` <span class="font-semibold text-xs opacity-75 text-white">• ${row.duration}</span>` : ''}</div>
+          <div class="text-rpGold font-extrabold text-sm">${rdTimeCellHtml(row, sch)}${rdCell(row.duration) ? ` <span class="font-semibold text-xs opacity-75 text-white">• ${row.duration}</span>` : ''}</div>
           <div class="font-bold text-sm mt-0.5">${row.segment || '-'}</div>
         </div>
         ${editable ? `<div class="no-print flex items-center gap-1 shrink-0">
@@ -13236,6 +13236,7 @@ function renderRundownTab() {
           </div>
         </div>
 
+        ${rdDualInfoHtml(sch, rd, editable)}
         ${typeof rdPeopleHeaderHtml === 'function' ? rdPeopleHeaderHtml(rd) : ''}
         <div class="rd-crew grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
           <div class="apple-card-soft p-3">
@@ -13393,6 +13394,131 @@ function formatMinutesToTime(totalMin) {
   return `${h.toString().padStart(2, '0')}.${m.toString().padStart(2, '0')}`;
 }
 
+// ----- Ibadah dua jam (mis. "08.00 & 10.30 WIB"): segmen ibadah berjalan di setiap jam ibadah -----
+// Jam segmen ditulis untuk Ibadah 1; jam Ibadah 2 dst. dihitung otomatis (+ selisih jam mulai).
+// Segmen sebelum jam Ibadah 1 = persiapan (sekali). row.repeat (opsional) menimpa tebakan otomatis.
+function rdServiceStarts(sch) {
+  const out = [];
+  (String(sch?.time || '').match(/\b\d{1,2}[.:]\d{2}\b/g) || []).forEach(t => {
+    const m = parseTimeToMinutes(t);
+    if (m > 0 && !out.includes(m)) out.push(m);
+  });
+  return out.sort((a, b) => a - b);
+}
+function rdRowStartMin(row) { return parseTimeToMinutes(splitRundownTime(row?.time)[0]); }
+function rdRowRepeatsAuto(row, starts) {
+  const s = rdRowStartMin(row);
+  return starts.length > 1 && s >= starts[0] && s < starts[1];
+}
+function rdRowRepeats(row, starts) {
+  if (starts.length < 2) return false;
+  return typeof row?.repeat === 'boolean' ? row.repeat : rdRowRepeatsAuto(row, starts);
+}
+function rdShiftTime(time, delta) {
+  const [s, e] = splitRundownTime(time);
+  const sm = parseTimeToMinutes(s), em = parseTimeToMinutes(e);
+  if (!sm) return time;
+  return em ? `${formatMinutesToTime(sm + delta)}–${formatMinutesToTime(em + delta)}` : formatMinutesToTime(sm + delta);
+}
+// [{label, time}] per jam ibadah. label '' = ibadah satu jam.
+function rdRowTimes(row, sch) {
+  const starts = rdServiceStarts(sch);
+  const time = row?.time || '-';
+  if (starts.length < 2) return [{ label: '', time }];
+  if (rdRowRepeats(row, starts)) return starts.map((st, i) => ({ label: `Ibadah ${i + 1}`, time: i ? rdShiftTime(time, st - starts[0]) : time }));
+  const s = rdRowStartMin(row);
+  const n = starts.filter(st => s && st <= s).length;
+  return [{ label: s && n === 0 ? 'Persiapan' : `Ibadah ${Math.max(n, 1)}`, time }];
+}
+function rdTimeCellHtml(row, sch) {
+  const list = rdRowTimes(row, sch);
+  if (!list[0].label) return list[0].time;
+  return list.map(t => `<span class="rd-sess-time"><span class="rd-sess ${t.label === 'Persiapan' ? 'is-prep' : `is-s${t.label.slice(-1)}`}">${t.label}</span> <span>${t.time}</span></span>`).join('');
+}
+function rdTimeText(row, sch) {
+  const list = rdRowTimes(row, sch);
+  return list.length > 1 ? list.map(t => t.time).join(' / ') : list[0].time;
+}
+// Geser jam template supaya ibadah mulai tepat di jam Ibadah 1 jadwal (template disusun untuk ibadah 09.00).
+function rdAlignItems(items, sch, tplStart) {
+  const starts = rdServiceStarts(sch);
+  const delta = starts[0] ? starts[0] - tplStart : 0;
+  return items.map(it => {
+    const out = delta ? { ...it, time: rdShiftTime(it.time, delta) } : { ...it };
+    // Countdown tepat sebelum ibadah juga diputar sebelum Ibadah 2
+    if (starts.length > 1 && /countdown/i.test(out.segment || '')) out.repeat = true;
+    return out;
+  });
+}
+function rdDualInfoHtml(sch, rd, editable) {
+  const starts = rdServiceStarts(sch);
+  if (starts.length < 2) return '';
+  const items = rd.items || [];
+  const gap = starts[1] - starts[0];
+  // Belum pas bila tidak ada segmen yang mulai tepat di jam Ibadah 1, atau segmen persiapan (sound check/latihan) ikut terulang
+  const prepRx = /sound\s*check|soundcheck|latihan|final preps?|run.?thru/i;
+  const aligned = !items.length || (items.some(it => rdRowStartMin(it) === starts[0]) && !items.some(it => typeof it.repeat !== 'boolean' && rdRowRepeatsAuto(it, starts) && prepRx.test(it.segment || '')));
+  return `<div class="rd-dual p-3 rounded-2xl border text-xs leading-relaxed ${aligned ? 'bg-sky-500/10 border-sky-400/30' : 'bg-amber-500/10 border-amber-400/40'}">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <b><span aria-hidden="true">⛪</span> <span>${starts.length} jam ibadah</span></b>
+      ${starts.map((st, i) => `<span class="rd-sess is-s${i + 1}">Ibadah ${i + 1}</span> <b>${formatMinutesToTime(st)}</b>`).join(' ')}
+    </div>
+    <p class="mt-1 opacity-85"><span>Segmen ibadah berjalan di setiap jam ibadah. Jam Ibadah 2 dihitung otomatis</span> (<span>+${gap} menit</span>). <span>Segmen sebelum Ibadah 1 dihitung persiapan (sekali).</span></p>
+    ${aligned ? '' : `<p class="mt-1 text-amber-200"><span>Jam segmen belum pas dengan jam Ibadah 1</span> (${formatMinutesToTime(starts[0])}).</p>`}
+    ${editable && items.length ? `<button type="button" onclick="openRdAlignModal('${sch.id}')" class="no-print mt-2 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 font-bold"><span aria-hidden="true">⏱</span> <span>Selaraskan jam ke Ibadah 1</span></button>` : ''}
+  </div>`;
+}
+function openRdAlignModal(schId) {
+  if (!canEditRundown()) return showToast('Anda tidak memiliki izin mengubah rundown.');
+  const sch = APP_STATE.schedules.find(s => s.id === schId);
+  const rd = ensureRundownRecord(schId);
+  const first = rdServiceStarts(sch)[0];
+  if (!first || !(rd.items || []).length) return;
+  const pick = rx => rd.items.findIndex(it => rx.test(it.segment || '') && rdRowStartMin(it) > 0);
+  const guess = Math.max(0, [/call to worship/i, /pembukaan|welcoming|opening/i].map(pick).find(i => i >= 0) ?? 0);
+  openModal('Selaraskan jam ke Ibadah 1', `
+    <div class="space-y-3 text-xs sm:text-sm">
+      <p class="opacity-85"><span>Pilih segmen yang menjadi awal Ibadah 1. Semua jam segmen digeser supaya segmen itu mulai pukul</span> <b>${formatMinutesToTime(first)}</b>.</p>
+      <select id="rdAlignIdx" class="w-full px-3.5 py-2 rounded-xl bg-black/35 border border-white/20">
+        ${rd.items.map((it, i) => `<option value="${i}" ${i === guess ? 'selected' : ''}>${escapeHtml(`${it.time || '-'} • ${it.segment || 'Segmen'}`)}</option>`).join('')}
+      </select>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeModal()" class="px-4 py-2 rounded-full bg-white/10 text-xs font-semibold">Batal</button>
+        <button onclick="applyRdAlign('${schId}')" class="gold-pill-btn px-5 py-2 rounded-full text-xs font-bold">Geser jam</button>
+      </div>
+    </div>`);
+}
+function applyRdAlign(schId) {
+  const sch = APP_STATE.schedules.find(s => s.id === schId);
+  const rd = ensureRundownRecord(schId);
+  const row = rd.items?.[Number(document.getElementById('rdAlignIdx')?.value)];
+  const first = rdServiceStarts(sch)[0];
+  const delta = row && first ? first - rdRowStartMin(row) : 0;
+  closeModal();
+  if (!row || !rdRowStartMin(row)) return;
+  if (delta) rd.items = rd.items.map(it => ({ ...it, time: rdShiftTime(it.time, delta) }));
+  saveState();
+  renderCurrentView();
+  showToast(delta ? `Jam rundown digeser ${delta > 0 ? '+' : ''}${delta}m.` : 'Jam rundown sudah pas.');
+}
+function rdRepeatFieldHtml(schId, row) {
+  const sch = APP_STATE.schedules.find(s => s.id === schId);
+  const starts = rdServiceStarts(sch);
+  if (starts.length < 2) return '';
+  const on = row ? rdRowRepeats(row, starts) : true;
+  return `<label class="flex items-start gap-2 pt-1 text-[11px] text-sky-200 cursor-pointer">
+    <input type="checkbox" id="rdRowRepeat" ${on ? 'checked' : ''} class="accent-sky-400 mt-0.5" />
+    <span><span>Ulangi di Ibadah 2</span> (${formatMinutesToTime(starts[1])}). <span class="opacity-75">Jam Ibadah 2 dihitung otomatis.</span></span>
+  </label>`;
+}
+function rdReadRepeatField(row, schId) {
+  const el = document.getElementById('rdRowRepeat');
+  const starts = rdServiceStarts(APP_STATE.schedules.find(s => s.id === schId));
+  if (!el || starts.length < 2) return row;
+  if (el.checked === rdRowRepeatsAuto(row, starts)) delete row.repeat; else row.repeat = el.checked;
+  return row;
+}
+
 function parseDurationToMinutes(durStr) {
   if (!durStr) return 0;
   const num = parseInt(durStr.replace(/[^\d]/g, ''), 10);
@@ -13427,40 +13553,122 @@ function autoUpdateRundownEndTime(startId = 'edRdStartTime', durId = 'edRdDur', 
   }
 }
 
-function renderPicSelectorChips(inputElId) {
-  const members = APP_STATE.teamMembers || [];
-  const presets = ['Tim EO & Tim MM', 'Tim EO', 'Tim MM', 'Tim Sound', 'PW Team', 'Hamba Tuhan / EO', 'Tim Usher'];
-  
-  const memberChips = members.map(m => {
-    let photoUrl = m.photo || m.avatarUrl;
-    if (!photoUrl && m.email && APP_STATE.currentUser?.email && m.email.toLowerCase() === APP_STATE.currentUser.email.toLowerCase()) {
-      photoUrl = APP_STATE.currentUser?.photo;
-    }
-    if (!photoUrl) {
-      photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(m.nickname || m.fullName)}&background=E5B567&color=090C11&bold=true`;
-    }
-    return `
-      <button type="button" onclick="appendPicToInput('${inputElId}', '${m.nickname}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-rpGold hover:text-black border border-white/10 text-xs font-semibold transition cursor-pointer">
-        <img src="${photoUrl}" alt="${m.nickname}" class="w-4 h-4 rounded-full object-cover shrink-0" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(m.nickname)}&background=E5B567&color=090C11&bold=true';" />
-        <span>${m.nickname}</span>
-      </button>
-    `;
-  }).join('');
+// ----- Pemilih PIC rundown: terhubung ke RP TEAM (anggota & yang bertugas), Pembicara, Hamba Tuhan bertugas & Tim tambahan -----
+const rdPicSplit = v => String(v || '').split(',').map(x => x.trim()).filter(x => x && x !== '-');
+function rdPicAvatar(name, photo) {
+  const fb = `https://ui-avatars.com/api/?name=${encodeURIComponent(name || '?')}&background=E5B567&color=090C11&bold=true`;
+  return `<img src="${escapeHtml(photo || fb)}" alt="" class="w-4 h-4 rounded-full object-cover shrink-0" onerror="this.onerror=null;this.src='${fb}'" />`;
+}
+function rdMemberPhoto(m) {
+  if (!m) return '';
+  let ph = m.photo || m.avatarUrl;
+  const me = (APP_STATE.currentUser?.email || '').toLowerCase();
+  if (!ph && me && (m.email || '').toLowerCase() === me) ph = APP_STATE.currentUser?.photo;
+  return ph || '';
+}
+// Kelompok pilihan: [{key, title, items:[{v, sub, icon, photo}]}]; nama yang sama hanya muncul sekali (di kelompok pertama).
+function rdPicGroups(schId) {
+  const sch = APP_STATE.schedules.find(s => s.id === schId) || null;
+  const rd = sch ? APP_STATE.rundowns?.[sch.id] : null;
+  const ppl = window.__ppl?.list || [];
+  const find = id => ppl.find(p => p.id === id) || null;
+  const label = p => typeof pplLabel === 'function' ? pplLabel(p) : (p?.name || '');
+  const seen = new Set();
+  const take = (arr, it) => { const k = String(it.v || '').trim().toLowerCase(); if (!k || seen.has(k)) return; seen.add(k); arr.push(it); };
+  const isGroupName = n => /^tim\s/i.test(String(n || ''));
 
-  const presetChips = presets.map(p => `
-    <button type="button" onclick="appendPicToInput('${inputElId}', '${p}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.05] hover:bg-white/15 border border-white/10 text-xs font-medium text-amber-200 transition cursor-pointer">
-      <span>+</span> <span>${p}</span>
-    </button>
-  `).join('');
+  const service = [];
+  if (rd) {
+    const sp = find(rd.preacherId) || (typeof pplByLabel === 'function' ? pplByLabel(rd.preacher, 'speaker') : null);
+    if (sp) take(service, { v: label(sp), sub: 'Pembicara', icon: '🎤', photo: sp.photo });
+    else if (rd.preacher && !/^Pembicara \/ Hamba Tuhan/i.test(rd.preacher)) take(service, { v: rd.preacher, sub: 'Pembicara', icon: '🎤' });
+    [['opening', 'Membuka ibadah'], ['closing', 'Menutup ibadah']].forEach(([k, sub]) => {
+      const p = find(rd[k + 'Id']);
+      if (p) take(service, { v: label(p), sub, icon: '🙏', photo: p.photo });
+      else if (rd[k]) take(service, { v: rd[k], sub, icon: '🙏' });
+    });
+    (rd.extraCrewIds || []).map(find).filter(Boolean).forEach(p => take(service, { v: p.name, sub: p.position || 'Tim tambahan', icon: '👥', photo: p.photo }));
+  }
 
-  const outside = (window.__ppl?.list || []).filter(p => (p.roles || []).some(r => r === 'pastor' || r === 'crew'));
-  const outsideChips = outside.map(p => `
-    <button type="button" onclick="appendPicToInput('${inputElId}', '${escapeJsArg(p.name)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/10 hover:bg-sky-500/25 border border-sky-400/25 text-xs font-medium text-sky-200 transition cursor-pointer" title="${escapeHtml(p.position || '')}">
-      <span>${(p.roles || []).includes('pastor') ? '🙏' : '👥'}</span> <span>${escapeHtml(p.name)}</span>
-    </button>
-  `).join('');
+  const duty = [];
+  Object.entries(sch?.assignments || {}).forEach(([pos, names]) => (names || []).forEach(n => {
+    const nm = String(n || '').trim();
+    if (!nm) return;
+    const m = typeof findMemberByAssignedName === 'function' ? findMemberByAssignedName(nm) : null;
+    take(duty, { v: m?.nickname || nm, sub: pos, member: !!m, photo: rdMemberPhoto(m), icon: isGroupName(nm) ? '👥' : '' });
+  }));
 
-  return memberChips + outsideChips + presetChips;
+  const members = [];
+  (APP_STATE.teamMembers || []).filter(m => !isGroupName(m.nickname)).slice().sort((x, y) => String(x.nickname || x.fullName).localeCompare(String(y.nickname || y.fullName)))
+    .forEach(m => take(members, { v: m.nickname || m.fullName, sub: (m.positions || []).slice(0, 2).join(', '), member: true, photo: rdMemberPhoto(m) }));
+
+  const dir = [];
+  const icon = { speaker: '🎤', pastor: '🙏', crew: '👥' };
+  const roleName = { speaker: 'Pembicara', pastor: 'Hamba Tuhan bertugas', crew: 'Tim tambahan' };
+  ['speaker', 'pastor', 'crew'].forEach(r => ppl.filter(p => (p.roles || []).includes(r)).forEach(p =>
+    take(dir, { v: r === 'crew' ? p.name : label(p), sub: [roleName[r], p.position || p.church].filter(Boolean).join(' • '), icon: icon[r], photo: p.photo })));
+
+  const teams = [];
+  ['Tim EO & Tim MM', 'Tim EO', 'Tim MM', 'Tim Sound', 'PW Team', 'Hamba Tuhan / EO', 'Tim Usher'].forEach(v => take(teams, { v, team: true }));
+
+  return [
+    { key: 'service', title: 'Pembicara & Hamba Tuhan di rundown ini', items: service },
+    { key: 'duty', title: 'Bertugas di jadwal ini', items: duty },
+    { key: 'dir', title: 'Pembicara, Hamba Tuhan & Tim tambahan', items: dir },
+    { key: 'members', title: 'Anggota RP TEAM', items: members },
+    { key: 'teams', title: 'Tim', items: teams }
+  ].filter(g => g.items.length);
+}
+function rdPicChipsHtml(inputElId, schId, current) {
+  const on = new Set(rdPicSplit(current).map(x => x.toLowerCase()));
+  const loading = !(window.__ppl?.at) && APP_STATE.currentUser?.isLoggedIn;
+  return rdPicGroups(schId).map(g => `
+    <div class="rd-pic-group" data-group="${g.key}">
+      <div class="text-[10px] uppercase tracking-wider font-bold opacity-60 mb-1">${g.title}</div>
+      <div class="flex flex-wrap gap-1.5">${g.items.map(it => {
+        const sel = on.has(String(it.v).toLowerCase());
+        const tone = it.team ? 'text-amber-200' : it.member ? '' : 'text-sky-200';
+        return `<button type="button" data-pic="${escapeHtml(it.v)}" data-find="${escapeHtml(`${it.v} ${it.sub || ''}`.toLowerCase())}" aria-pressed="${sel}" onclick="appendPicToInput('${escapeJsArg(inputElId)}', '${escapeJsArg(it.v)}')" class="rd-pic-chip ${tone}" ${it.sub ? `title="${escapeHtml(it.sub)}"` : ''}>
+          ${it.team ? '<span aria-hidden="true">+</span>' : it.icon && !it.photo ? `<span aria-hidden="true">${it.icon}</span>` : rdPicAvatar(it.v, it.photo)}
+          <span data-no-i18n>${escapeHtml(it.v)}</span>${it.sub && g.key !== 'members' ? `<span class="rd-pic-sub">${escapeHtml(it.sub)}</span>` : ''}
+        </button>`;
+      }).join('')}</div>
+    </div>`).join('') + (loading ? '<div class="text-[11px] opacity-60">Memuat daftar Pembicara & Hamba Tuhan…</div>' : '');
+}
+function rdPicPickerHtml(inputElId, schId, current) {
+  if (typeof pplLoad === 'function') pplLoad();
+  return `<div class="pt-1.5 space-y-1.5">
+    <input type="search" oninput="rdPicFilter('${escapeJsArg(inputElId)}', this.value)" placeholder="Cari nama anggota, pembicara, hamba Tuhan…" class="w-full px-3 py-1.5 rounded-xl bg-black/30 border border-white/10 text-xs focus:border-rpGold focus:outline-none" />
+    <div id="${inputElId}Chips" data-pic-for="${escapeHtml(inputElId)}" data-sch="${escapeHtml(schId || '')}" class="rd-pic-box space-y-2.5 max-h-56 overflow-y-auto p-2 bg-black/30 rounded-xl border border-white/10">
+      ${rdPicChipsHtml(inputElId, schId, current)}
+    </div>
+  </div>`;
+}
+// Kompatibel dengan pemanggil lama
+function renderPicSelectorChips(inputElId, schId) {
+  return rdPicChipsHtml(inputElId, schId || window.__selectedRundownSchId, document.getElementById(inputElId)?.value || '');
+}
+function rdPicFilter(inputElId, q) {
+  const box = document.getElementById(inputElId + 'Chips');
+  if (!box) return;
+  const t = String(q || '').trim().toLowerCase();
+  box.querySelectorAll('.rd-pic-chip').forEach(b => { b.hidden = !!t && !b.dataset.find.includes(t); });
+  box.querySelectorAll('.rd-pic-group').forEach(g => { g.hidden = ![...g.querySelectorAll('.rd-pic-chip')].some(b => !b.hidden); });
+}
+function rdPicSync(inputElId) {
+  const box = document.getElementById(inputElId + 'Chips');
+  if (!box) return;
+  const on = new Set(rdPicSplit(document.getElementById(inputElId)?.value).map(x => x.toLowerCase()));
+  box.querySelectorAll('.rd-pic-chip').forEach(b => b.setAttribute('aria-pressed', String(on.has(String(b.dataset.pic).toLowerCase()))));
+}
+// Dipanggil setelah daftar Pembicara/Hamba Tuhan selesai dimuat saat pemilih sedang terbuka
+function rdPicRefresh() {
+  document.querySelectorAll('[data-pic-for]').forEach(box => {
+    const id = box.dataset.picFor;
+    box.innerHTML = rdPicChipsHtml(id, box.dataset.sch, document.getElementById(id)?.value || '');
+    const q = box.parentElement?.querySelector('input[type="search"]')?.value;
+    if (q) rdPicFilter(id, q);
+  });
 }
 
 function appendPicToInput(inputId, val) {
@@ -13477,6 +13685,7 @@ function appendPicToInput(inputId, val) {
       el.value = cur + ', ' + val;
     }
   }
+  rdPicSync(inputId);
 }
 
 function renderRundownPicHtml(picStr) {
@@ -13498,6 +13707,11 @@ function renderRundownPicHtml(picStr) {
             photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(m.nickname || p)}&background=E5B567&color=090C11&bold=true`;
           }
           return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-xs font-medium"><img src="${photoUrl}" alt="${p}" class="w-5 h-5 rounded-full object-cover border border-rpGold/30 shrink-0" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(p)}&background=E5B567&color=090C11&bold=true';" /><span>${p}</span></span>`;
+        }
+        const op = typeof pplByLabel === 'function' ? pplByLabel(p) : null;
+        if (op) {
+          const fb = `https://ui-avatars.com/api/?name=${encodeURIComponent(op.name)}&background=E5B567&color=090C11&bold=true`;
+          return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/10 border border-sky-400/25 text-xs font-medium" title="${escapeHtml((op.roles || []).map(r => (typeof PPL_ROLES !== 'undefined' && PPL_ROLES[r]) || r).join(', '))}"><img src="${escapeHtml(op.photo || fb)}" alt="" class="w-5 h-5 rounded-full object-cover border border-sky-300/30 shrink-0" onerror="this.onerror=null;this.src='${fb}'" /><span data-no-i18n>${escapeHtml(p)}</span></span>`;
         }
         let icon = '👥';
         const low = p.toLowerCase();
@@ -13541,6 +13755,7 @@ function openAddRundownRowModal(schId) {
             <input id="addRdDur" type="text" value="${defaultDur}" oninput="autoUpdateRundownEndTime('addRdStartTime', 'addRdDur', 'addRdEndTime')" placeholder="5m" class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/20 text-xs font-semibold focus:border-rpGold focus:outline-none" />
           </div>
         </div>
+        ${rdRepeatFieldHtml(schId, null)}
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -13567,10 +13782,8 @@ function openAddRundownRowModal(schId) {
           <label class="block text-xs font-bold text-rpGold">PIC (Orang / Tim Bertanggung Jawab)</label>
           <span class="text-[10px] opacity-65">Klik nama untuk memilih</span>
         </div>
-        <input id="addRdPic" type="text" placeholder="Pilih dari daftar tim di bawah atau ketik..." class="w-full px-3.5 py-2 rounded-xl bg-black/35 border border-white/20 text-xs font-semibold focus:border-rpGold focus:outline-none" />
-        <div class="pt-1.5 flex flex-wrap gap-1.5 max-h-32 overflow-y-auto no-scrollbar p-1.5 bg-black/30 rounded-xl border border-white/10">
-          ${renderPicSelectorChips('addRdPic')}
-        </div>
+        <input id="addRdPic" type="text" oninput="rdPicSync('addRdPic')" placeholder="Pilih dari daftar tim di bawah atau ketik..." class="w-full px-3.5 py-2 rounded-xl bg-black/35 border border-white/20 text-xs font-semibold focus:border-rpGold focus:outline-none" />
+        ${rdPicPickerHtml('addRdPic', schId)}
       </div>
 
       <div>
@@ -13592,7 +13805,7 @@ function saveNewRundownRow(schId) {
   const durVal = document.getElementById('addRdDur').value.trim();
   const timeFormatted = eVal ? `${sVal}–${eVal}` : sVal;
 
-  rd.items.push({
+  rd.items.push(rdReadRepeatField({
     time: timeFormatted || '08.00',
     duration: durVal || '5m',
     segment: document.getElementById('rdRowSeg').value.trim() || 'Segmen Ibadah',
@@ -13601,7 +13814,7 @@ function saveNewRundownRow(schId) {
     location: document.getElementById('rdRowLoc').value.trim() || 'Main Hall',
     pic: document.getElementById('addRdPic').value.trim() || '-',
     tech: document.getElementById('rdRowTech').value.trim() || '-'
-  });
+  }, schId));
   saveState();
   closeModal();
   renderCurrentView();
@@ -13639,6 +13852,7 @@ function openEditRundownRowModal(schId, idx) {
             <input id="edRdDur" type="text" value="${row.duration || ''}" oninput="autoUpdateRundownEndTime()" placeholder="5m / 7m" class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/20 text-xs font-semibold focus:border-rpGold focus:outline-none" />
           </div>
         </div>
+        ${rdRepeatFieldHtml(schId, row)}
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -13667,10 +13881,8 @@ function openEditRundownRowModal(schId, idx) {
           <label class="block text-xs font-bold text-rpGold">PIC (Orang / Tim Bertanggung Jawab)</label>
           <span class="text-[10px] opacity-65">Klik nama di bawah untuk menambah/hapus</span>
         </div>
-        <input id="edRdPic" type="text" value="${row.pic || ''}" placeholder="Pilih dari daftar tim di bawah atau ketik kustom..." class="w-full px-3.5 py-2 rounded-xl bg-black/35 border border-white/20 text-xs font-semibold focus:border-rpGold focus:outline-none" />
-        <div class="pt-1.5 flex flex-wrap gap-1.5 max-h-32 overflow-y-auto no-scrollbar p-1.5 bg-black/30 rounded-xl border border-white/10">
-          ${renderPicSelectorChips('edRdPic')}
-        </div>
+        <input id="edRdPic" type="text" value="${escapeHtml(row.pic || '')}" oninput="rdPicSync('edRdPic')" placeholder="Pilih dari daftar tim di bawah atau ketik kustom..." class="w-full px-3.5 py-2 rounded-xl bg-black/35 border border-white/20 text-xs font-semibold focus:border-rpGold focus:outline-none" />
+        ${rdPicPickerHtml('edRdPic', schId, row.pic)}
       </div>
 
       <div>
@@ -13701,7 +13913,7 @@ function saveEditedRundownRow(schId, idx) {
   const newEndMin = parseTimeToMinutes(eVal);
   const deltaMin = (oldEndMin > 0 && newEndMin > 0) ? (newEndMin - oldEndMin) : 0;
 
-  rd.items[idx] = {
+  rd.items[idx] = rdReadRepeatField({
     time: timeFormatted,
     duration: durVal || '5m',
     segment: document.getElementById('edRdSeg').value.trim(),
@@ -13710,7 +13922,7 @@ function saveEditedRundownRow(schId, idx) {
     location: document.getElementById('edRdLoc').value.trim(),
     pic: document.getElementById('edRdPic').value.trim(),
     tech: document.getElementById('edRdTech').value.trim()
-  };
+  }, schId);
 
   const autoShift = document.getElementById('edRdAutoShift')?.checked ?? true;
   if (autoShift && deltaMin !== 0) {

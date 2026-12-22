@@ -143,6 +143,8 @@ const RP_GUIDE_SECTIONS = [
     ["Jam bergeser otomatis.", "Saat mengubah jam atau durasi satu segmen, centang pergeseran otomatis supaya segmen berikutnya menyesuaikan."],
     ["Tampilan HP atau desktop.", "Tampilan HP menyusun tiap segmen sebagai kartu; tampilan desktop memakai tabel lengkap. Saat dicetak, rundown selalu memakai tabel."],
     ["Info & Crew", "mengisi pembicara, Hamba Tuhan pembuka dan penutup ibadah, serta tim tambahan dari RP TEAM → Pembicara & Tim Tambahan."],
+    ["Dua jam ibadah.", "Untuk jadwal seperti 08.00 & 10.30, tulis jam segmen untuk Ibadah 1. Jam Ibadah 2 dihitung otomatis; segmen sebelum Ibadah 1 dihitung persiapan. Pakai Selaraskan jam ke Ibadah 1 bila jamnya belum pas."],
+    ["Memilih PIC", "langsung dari Pembicara dan Hamba Tuhan di rundown, yang bertugas di jadwal itu, anggota RP TEAM, serta daftar Pembicara & Tim Tambahan. Ketik di kolom cari untuk menemukan nama."],
     ["Bagikan ke tim", "lewat Kirim Briefing, atau Unduh PDF (A4 landscape). Print ada di menu Lainnya."]
   ] },
   { who: "wl", icon: "🔔", title: "SOP & DEADLINE setlist", tab: "sop", label: "Buka SOP & DEADLINE", steps: [
@@ -189,7 +191,7 @@ const RP_GUIDE_SECTIONS = [
   ] }
 ];
 const RP_GUIDE_GROUPS = [['all', 'Untuk semua anggota'], ['wl', 'Khusus WL / MD'], ['rpm', 'Khusus RPM']];
-const RP_GUIDE_NEWS = [["Profil dengan papan ucapan, catatan, dan kudos", "team"], ["Daftar Contact di RP TEAM", "team"], ["Rekaman latihan di SETLIST", "setlist"], ["Pembicara & Tim Tambahan", "team"], ["Poin, badge, dan kudos", "weekly"], ["Rundown bisa diunduh sebagai PDF", "rundown"], ["Catatan versi di menu VERSION", "version"], ["Notifikasi pengumuman, undangan, dan tugas", "notif"], ["Ketersediaan tugas bulan depan", "weekly"], ["Aplikasi bisa dipasang di HP", ""]];
+const RP_GUIDE_NEWS = [["Rundown untuk dua jam ibadah & PIC dari RP TEAM", "rundown"], ["Profil dengan papan ucapan, catatan, dan kudos", "team"], ["Daftar Contact di RP TEAM", "team"], ["Rekaman latihan di SETLIST", "setlist"], ["Pembicara & Tim Tambahan", "team"], ["Poin, badge, dan kudos", "weekly"], ["Rundown bisa diunduh sebagai PDF", "rundown"], ["Catatan versi di menu VERSION", "version"], ["Notifikasi pengumuman, undangan, dan tugas", "notif"], ["Ketersediaan tugas bulan depan", "weekly"], ["Aplikasi bisa dipasang di HP", ""]];
 
 const RP_APPS_FAQ_ITEMS = [
   {
