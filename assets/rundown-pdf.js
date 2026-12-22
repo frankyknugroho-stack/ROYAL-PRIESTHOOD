@@ -88,7 +88,11 @@ async function downloadRundownPdf(schId) {
     }
     // Tabel segmen
     const pic = v => rdpClean(v).split(/\s*[,;]\s*/).filter(x => x && x !== '-').join(', ');
-    const rows = (rd.items || []).map(r => [r.time, r.duration, r.segment, String(r.detail || '').replace(/\s*•\s*(?:Nuansa|Tujuan):[^•]*/g, ''), pic(r.pic), r.equipment, r.location || 'Main Hall', r.tech].map(v => { const t = rdpClean(v); return t === '-' ? '' : t; }));
+    // Ibadah dua jam: tampilkan jam setiap ibadah dalam satu sel
+    const dual = typeof rdServiceStarts === 'function' && rdServiceStarts(sch).length > 1;
+    const sessL = l => l === 'Persiapan' ? rdpL('Persiapan', 'Prep') : l.replace('Ibadah', rdpL('Ibadah', 'Service'));
+    const timeOf = r => dual ? rdRowTimes(r, sch).map(t => `${sessL(t.label)}: ${t.time}`).join('\n') : r.time;
+    const rows = (rd.items || []).map(r => [timeOf(r), r.duration, r.segment, String(r.detail || '').replace(/\s*•\s*(?:Nuansa|Tujuan):[^•]*/g, ''), pic(r.pic), r.equipment, r.location || 'Main Hall', r.tech].map(v => { const t = rdpClean(v); return t === '-' ? '' : t; }));
     doc.autoTable({
       startY: y, margin: { left: M, right: M, bottom: 14 },
       head: [[rdpL('Waktu', 'Time'), rdpL('Durasi', 'Duration'), rdpL('Segmen', 'Segment'), 'Detail', 'PIC', 'Equipment', rdpL('Lokasi', 'Location'), rdpL('Multimedia / Cue', 'Multimedia / Cue')]],
@@ -96,7 +100,7 @@ async function downloadRundownPdf(schId) {
       styles: { fontSize: 8.4, cellPadding: 1.8, textColor: ink, lineColor: [226, 220, 208], lineWidth: 0.15, valign: 'top', overflow: 'linebreak' },
       headStyles: { fillColor: ink, textColor: [245, 217, 168], fontStyle: 'bold', fontSize: 8.4 },
       alternateRowStyles: { fillColor: [250, 247, 241] },
-      columnStyles: { 0: { cellWidth: 20, fontStyle: 'bold', textColor: gold }, 1: { cellWidth: 15 }, 2: { cellWidth: 36, fontStyle: 'bold' }, 3: { cellWidth: 'auto' }, 4: { cellWidth: 34 }, 5: { cellWidth: 30 }, 6: { cellWidth: 24 }, 7: { cellWidth: 40 } }
+      columnStyles: { 0: { cellWidth: dual ? 33 : 20, fontStyle: 'bold', textColor: gold }, 1: { cellWidth: 15 }, 2: { cellWidth: 36, fontStyle: 'bold' }, 3: { cellWidth: 'auto' }, 4: { cellWidth: 34 }, 5: { cellWidth: 30 }, 6: { cellWidth: 24 }, 7: { cellWidth: 40 } }
     });
 
     // Kaki halaman

@@ -43,6 +43,7 @@ async function pplLoad(force) {
   try {
     pplApply(await pplCall());
     if (APP_STATE.activeTab === 'rundown' && !(typeof isAppModalOpen === 'function' && isAppModalOpen())) renderCurrentView();
+    if (typeof rdPicRefresh === 'function') rdPicRefresh();
     pplRefreshPage();
   } catch (err) { s.error = err.message; pplRefreshPage(); }
   finally { s.loading = false; }
